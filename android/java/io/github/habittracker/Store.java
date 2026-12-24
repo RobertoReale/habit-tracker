@@ -50,7 +50,7 @@ final class Store {
         prefs.edit().putStringSet("apps", new HashSet<>(apps)).apply();
     }
 
-    /** Day → milliseconds in the chosen apps. */
+    /** Finished day → milliseconds in the chosen apps. */
     Map<LocalDate, Long> usage() {
         Map<LocalDate, Long> out = new TreeMap<>();
         try {
@@ -65,10 +65,13 @@ final class Store {
         return out;
     }
 
-    /** The system forgets events after a few days, so the totals are kept here. */
-    synchronized void addUsage(Map<LocalDate, Long> fresh) {
+    /**
+     * The system forgets events after a few days, so the totals are kept here. Only days that are over:
+     * a partial total kept for later would look like a complete one.
+     */
+    synchronized void addUsage(Map<LocalDate, Long> finished) {
         Map<LocalDate, Long> all = usage();
-        all.putAll(fresh);
+        all.putAll(finished);
         LocalDate oldest = LocalDate.now().minusDays(KEEP_DAYS);
         JSONObject json = new JSONObject();
         try {

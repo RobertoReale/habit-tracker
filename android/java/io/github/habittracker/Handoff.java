@@ -28,11 +28,8 @@ final class Handoff {
         LocalDate from = LocalDate.now().minusDays(DAYS - 1);
         JSONObject days = new JSONObject();
         try {
-            UsageReader.update(context);
-            if (UsageReader.allowed(context) && !store.apps().isEmpty()) {
-                for (Map.Entry<LocalDate, Long> e : store.usage().entrySet()) {
-                    if (!e.getKey().isBefore(from)) put(days, e.getKey(), "phone", round2(e.getValue() / 3_600_000.0));
-                }
+            for (Map.Entry<LocalDate, Long> e : UsageReader.update(context).entrySet()) {
+                if (!e.getKey().isBefore(from)) put(days, e.getKey(), "phone", round2(e.getValue() / 3_600_000.0));
             }
             for (Map.Entry<LocalDate, Double> e : HealthReader.nights(context, from).entrySet()) {
                 put(days, e.getKey(), "sleep", round2(e.getValue()));

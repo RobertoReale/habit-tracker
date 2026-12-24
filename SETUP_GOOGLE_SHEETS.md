@@ -47,19 +47,19 @@ A small app (Android 14 or later) that:
 
 It has no internet access and needs no password or key. Each time you open the tracker from its icon or from the reminder, it opens your page in the browser and adds the daily totals of the last 14 days to the address, after the `#`. That part of an address stays in the browser: your page reads it, removes it and saves the values. So open the tracker from the app, not from an old link.
 
-### Build it
+### Get it
 
-On a computer with Node.js, a JDK (17 or later) and the Android SDK (platform `android-36`, build tools `36.0.0`), with `JAVA_HOME` and `ANDROID_HOME` set:
+Download `habit-tracker.apk` from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest), or build it yourself. On a computer with Node.js, a JDK (17 or later) and the Android SDK (platform `android-36`, build tools `36.0.0`), with `JAVA_HOME` and `ANDROID_HOME` set:
 
 ```bash
 npm run build:apk
 ```
 
-The app is `android/build/habit-tracker.apk`. The first time, the signing key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.
+The app is `android/build/habit-tracker.apk`. An app you built cannot update one from the releases, because the signing key is different: uninstall the other first. The first time, your key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.
 
 ### Install it
 
-1. On the phone, turn on **Developer options → USB debugging**, connect the cable and run `adb install -r android/build/habit-tracker.apk`. Or copy the file to the phone and open it.
+1. On the phone, turn on **Developer options → USB debugging**, connect the cable and run `adb install -r habit-tracker.apk`. Or copy the file to the phone and open it.
 2. Open **Habit Tracker** and follow the five steps: paste the address of your page (the one that ends with `/exec`), choose the time of the reminder and allow what you want filled in. Every permission is optional.
 3. If the switch for usage access is grey, open the phone's **Settings → Apps → Habit Tracker → ⋮ → Allow restricted settings** and try again.
 4. For sleep and steps from a Fitbit, turn on Health Connect in the Google Health app too.
