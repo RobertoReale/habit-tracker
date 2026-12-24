@@ -3,6 +3,7 @@
 
   var Seed = root.TrackerSeed;
   var Analytics = root.TrackerAnalytics;
+  var Auto = root.TrackerAuto;
   var Charts = root.TrackerCharts;
   var StorageApi = root.TrackerStorage;
 
@@ -106,7 +107,8 @@
         no_symptoms_confirmed: false,
         symptom_time: '',
         symptom_context: '',
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
+        auto: ''
       };
       state.dailyCore.push(rec);
       state.coreMap[ymd] = rec;
@@ -248,7 +250,14 @@
   }
 
   /** Metrics added by the user: values live in Daily_Log like any other item. */
-  function renderCustomMetrics(dayLog) {
+  /** `field`: sleep_hours, screen_hours or item:<id>. */
+  function autoPill(core, dayLog, field) {
+    return Auto.isAutomatic(core, dayLog, field)
+      ? '<span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
+      : '';
+  }
+
+  function renderCustomMetrics(core, dayLog) {
     return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
       .filter(function (v) { return v.item_id !== 'met_screen'; })
       .map(function (v) {
@@ -260,7 +269,7 @@
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="Increase ' + esc(v.name) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">Yes</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><span class="metric-label">' + esc(v.name) + '</span></div>' + body + '</div>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, 'item:' + v.item_id) + '</span></div>' + body + '</div>';
       }).join('');
   }
 
@@ -477,7 +486,7 @@
         var screenNo = screenVal !== '' && Number(screenVal) === 0;
         screenHtml =
           '<div class="metric-box">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + '</span><span class="pill-badge">Yes / No</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">Yes / No</span></div>' +
           '<div class="quick-chips">' +
           '<button type="button" class="btn btn-sm ' + (screenNo ? 'btn-positive' : '') + '" data-action="set-screen" data-val="0">No / A little</button>' +
           '<button type="button" class="btn btn-sm ' + (screenYes ? 'btn-primary' : '') + '" data-action="set-screen" data-val="1">Yes</button>' +
@@ -490,7 +499,7 @@
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + '</span><span class="pill-badge">Hours</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">Hours</span></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="Remove 15 minutes">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatHoursValue(screenVal)) + '" placeholder="hours" aria-label="' + esc(screenCfg.name + ' in hours, for example 1.5 or 1:30') + '" />' +
@@ -633,7 +642,7 @@
         '</div>';
     }
 
-    var extraMetrics = screenHtml + renderCustomMetrics(dayLog);
+    var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
     var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
       (core.note && core.note.trim() !== '' ? 1 : 0);
     var moreOpen = Boolean(prefs.moreOpen);
@@ -648,7 +657,7 @@
       '<div class="card-header"><h2 class="card-title">' + (isToday ? 'How are you today?' : 'How did it go? · ' + esc(formatShortDate(ymd))) + '</h2></div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       '<div class="metric-box with-chips">' +
-      '<div class="metric-box-head"><span class="metric-label">Sleep (last night)</span>' +
+      '<div class="metric-box-head"><span class="metric-label">Sleep (last night)' + autoPill(core, dayLog, 'sleep_hours') + '</span>' +
       (core.sleep_source === 'fitbit_import' ? '<span class="pill-badge accent">⌚ Fitbit</span>' : '<span class="pill-badge">Hours</span>') +
       '</div>' +
       '<div class="stepper-row">' +
@@ -2568,11 +2577,17 @@
       // replacing the HTML at that moment would lose the tap.
       el.removeAttribute('aria-invalid');
       el.value = formatHoursValue(val);
-      Array.prototype.forEach.call(el.closest('.metric-box').querySelectorAll('.qchip'), function (chip) {
+      var box = el.closest('.metric-box');
+      Array.prototype.forEach.call(box.querySelectorAll('.qchip'), function (chip) {
         var on = val !== '' && Number(chip.getAttribute('data-val')) === val;
         chip.classList.toggle('active', on);
         chip.setAttribute('aria-pressed', on);
       });
+      var label = box.querySelector('.metric-label');
+      var pill = label.querySelector('.auto-pill');
+      if (pill) pill.remove();
+      var field = isMetric ? 'item:' + el.getAttribute('data-metric-id') : el.id === 'sleep-input' ? 'sleep_hours' : 'screen_hours';
+      label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
 
     document.addEventListener('change', function (e) {

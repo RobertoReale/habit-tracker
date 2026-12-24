@@ -15,6 +15,8 @@
   var OUTBOX_KEY = 'tracker_gas_outbox_v2';
   var PREFS_KEY = 'tracker_prefs_v1';
 
+  var PARTS = ['core', 'log', 'auto'];
+
   var DEBOUNCE_MS = 400;
   var RETRY_MS = 20000;
 
@@ -85,8 +87,22 @@
       no_symptoms_confirmed: false,
       symptom_time: '',
       symptom_context: '',
-      updated_at: ''
+      updated_at: '',
+      auto: ''
     };
+  }
+
+  /**
+   * Merges automatic values (TrackerAuto.merge) into the day as it is in `db`.
+   * `typed`: the day's changes still in the outbox, which win as they do on the server.
+   */
+  function applyAutoValues(db, ymd, incoming, typed) {
+    var core;
+    var log = {};
+    db.dailyCore.forEach(function (c) { if (c.date === ymd) core = c; });
+    db.dailyLog.forEach(function (l) { if (l.date === ymd) log[l.item_id] = l.value; });
+    var res = root.TrackerAuto.merge(core, log, incoming, typed && root.TrackerAuto.typedFields(typed.core, typed.log));
+    return applyPatch(db, ymd, res.corePatch, res.logPatch);
   }
 
   /** Applies a daily change to a { configItems, dailyCore, dailyLog } database. */
@@ -180,9 +196,22 @@
 
     /* ---------- Queue of changes not confirmed yet (Google only) ---------- */
 
+    /** Each day has a `core`, `log` and `auto` part; an outbox from an older version has no `auto`. */
     function readOutbox() {
       var box = readJson(OUTBOX_KEY, null);
-      return box && box.days ? box : { days: {}, config: null };
+      if (!box || !box.days) return { days: {}, config: null };
+      Object.keys(box.days).forEach(function (ymd) {
+        outboxDay(box, ymd);
+      });
+      return box;
+    }
+
+    function outboxDay(box, ymd) {
+      var day = box.days[ymd] || (box.days[ymd] = {});
+      PARTS.forEach(function (part) {
+        if (!day[part]) day[part] = {};
+      });
+      return day;
     }
 
     function outboxIsEmpty(box) {
@@ -194,6 +223,7 @@
       if (box.config) db.configItems = clone(box.config);
       Object.keys(box.days).forEach(function (ymd) {
         applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log);
+        applyAutoValues(db, ymd, box.days[ymd].auto, box.days[ymd]);
       });
       return db;
     }
@@ -204,14 +234,13 @@
       Object.keys(sent.days).forEach(function (ymd) {
         var cur = box.days[ymd];
         if (!cur) return;
-        ['core', 'log'].forEach(function (part) {
+        PARTS.forEach(function (part) {
           Object.keys(sent.days[ymd][part]).forEach(function (k) {
             if (cur[part][k] === sent.days[ymd][part][k]) delete cur[part][k];
           });
         });
-        if (Object.keys(cur.core).length === 0 && Object.keys(cur.log).length === 0) {
-          delete box.days[ymd];
-        }
+        var left = PARTS.some(function (part) { return Object.keys(cur[part]).length > 0; });
+        if (!left) delete box.days[ymd];
       });
       if (sent.config && JSON.stringify(sent.config) === JSON.stringify(box.config)) {
         box.config = null;
@@ -247,7 +276,7 @@
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
-            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log };
+            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
           }));
         })
         .then(function () {
@@ -267,9 +296,9 @@
       writeDb(applyPatch(readDb(), ymd, corePatch, logPatches));
       if (!gasMode) return;
       var box = readOutbox();
-      if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
-      Object.assign(box.days[ymd].core, corePatch || {});
-      Object.assign(box.days[ymd].log, logPatches || {});
+      var day = outboxDay(box, ymd);
+      Object.assign(day.core, corePatch || {});
+      Object.assign(day.log, logPatches || {});
       writeJson(OUTBOX_KEY, box);
       notify('saving');
       scheduleFlush();
@@ -281,8 +310,29 @@
       var box = readOutbox();
       Object.keys(byDate).forEach(function (ymd) {
         applyPatch(db, ymd, null, byDate[ymd]);
-        if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
-        Object.assign(box.days[ymd].log, byDate[ymd]);
+        Object.assign(outboxDay(box, ymd).log, byDate[ymd]);
+      });
+      writeDb(db);
+      if (gasMode) {
+        writeJson(OUTBOX_KEY, box);
+        notify('saving');
+        scheduleFlush();
+      }
+      return snapshot(db);
+    }
+
+    /**
+     * Automatic values of many days: { date: { sleep_hours, screen_phone, screen_pc, 'item:<id>' } }.
+     * The local copy follows TrackerAuto.merge; in Google mode the server merges them again against
+     * its own rows, so a value typed elsewhere in the meantime wins.
+     */
+    function queueAutoValues(byDate) {
+      var db = readDb();
+      var box = readOutbox();
+      Object.keys(byDate).forEach(function (ymd) {
+        var day = outboxDay(box, ymd);
+        applyAutoValues(db, ymd, byDate[ymd], gasMode ? day : null);
+        Object.assign(day.auto, byDate[ymd]);
       });
       writeDb(db);
       if (gasMode) {
@@ -372,8 +422,7 @@
       entries.forEach(function (e) {
         var patch = { sleep_hours: e.sleep_hours, sleep_source: 'fitbit_import' };
         applyPatch(db, e.date, patch, null);
-        if (!box.days[e.date]) box.days[e.date] = { core: {}, log: {} };
-        Object.assign(box.days[e.date].core, patch);
+        Object.assign(outboxDay(box, e.date).core, patch);
       });
       writeDb(db);
       if (gasMode) {
@@ -418,6 +467,7 @@
       queueDayPatch: queueDayPatch,
       flush: flush,
       queueLogChanges: queueLogChanges,
+      queueAutoValues: queueAutoValues,
       saveConfigItems: saveConfigItems,
       importBackup: importBackup,
       importSleepEntries: importSleepEntries,

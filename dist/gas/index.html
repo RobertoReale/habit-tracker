@@ -637,6 +637,13 @@ button:disabled {
   font-weight: 700;
 }
 
+.metric-label .auto-pill {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
 .stepper-row {
   display: flex;
   align-items: center;
@@ -2161,7 +2168,7 @@ body.picking .app-main {
   .with-chips .stepper-row {
     margin: 0;
   }
-  .with-chips .metric-box-head .pill-badge:not(.accent) {
+  .with-chips .metric-box-head .pill-badge:not(.accent):not(.auto-pill) {
     display: none;
   }
   .with-chips .stepper-row {
@@ -2856,6 +2863,171 @@ body.picking .app-main {
 
   </script>
   <script>
+    /**
+ * Values filled in automatically (sleep, screen time, logged items), shared by the page and Code.gs.
+ *
+ * The `auto` column of a day holds, as JSON, the last automatic value of each source. A field follows
+ * the automatic value only while it is empty and never filled, or still equal to the previous automatic
+ * value: a typed value, or a field emptied by hand, stays as it is.
+ */
+(function (root) {
+  'use strict';
+
+  var CORE_SOURCES = ['sleep_hours', 'screen_phone', 'screen_pc'];
+
+  function round2(n) {
+    return Math.round(n * 100) / 100;
+  }
+
+  function quarter(n) {
+    return Math.round(n * 4) / 4;
+  }
+
+  function isEmpty(v) {
+    return v === '' || v === null || v === undefined || (typeof v === 'number' && isNaN(v));
+  }
+
+  function isValidValue(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0;
+  }
+
+  function isItemKey(key) {
+    return key.indexOf('item:') === 0 && key.length > 5;
+  }
+
+  function isSource(key) {
+    return CORE_SOURCES.indexOf(key) !== -1 || isItemKey(key);
+  }
+
+  /** Broken or missing JSON counts as empty. An item at 0 is no value: 0 means "no answer" in the log. */
+  function parseAuto(raw) {
+    if (!raw) return {};
+    var obj = raw;
+    if (typeof raw === 'string') {
+      try {
+        obj = JSON.parse(raw);
+      } catch (e) {
+        return {};
+      }
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    var out = {};
+    Object.keys(obj).forEach(function (key) {
+      if (isSource(key) && isValidValue(obj[key]) && !(isItemKey(key) && round2(obj[key]) === 0)) out[key] = obj[key];
+    });
+    return out;
+  }
+
+  /** The automatic value of a field, as it would be stored, or undefined. */
+  function autoValue(auto, field) {
+    if (field === 'sleep_hours') {
+      return auto.sleep_hours === undefined ? undefined : quarter(auto.sleep_hours);
+    }
+    if (field === 'screen_hours') {
+      if (auto.screen_phone === undefined && auto.screen_pc === undefined) return undefined;
+      return round2((auto.screen_phone || 0) + (auto.screen_pc || 0));
+    }
+    return auto[field] === undefined ? undefined : round2(auto[field]);
+  }
+
+  /** In the log 0 means "no answer". */
+  function currentValue(core, log, field) {
+    if (isItemKey(field)) {
+      var v = log ? log[field.slice(5)] : undefined;
+      return isEmpty(v) || Number(v) === 0 ? '' : Number(v);
+    }
+    var c = core ? core[field] : undefined;
+    return isEmpty(c) ? '' : Number(c);
+  }
+
+  function sameValue(a, b) {
+    return a !== undefined && b !== '' && round2(Number(a)) === round2(Number(b));
+  }
+
+  function isAutomatic(core, log, field) {
+    var cur = currentValue(core, log, field);
+    return cur !== '' && sameValue(autoValue(parseAuto(core && core.auto), field), cur);
+  }
+
+  function fieldOf(key) {
+    if (key === 'screen_phone' || key === 'screen_pc') return 'screen_hours';
+    return key;
+  }
+
+  /** The fields a change sets or clears by hand: sleep_hours, screen_hours, item:<id>. */
+  function typedFields(corePatch, logPatch) {
+    var out = [];
+    ['sleep_hours', 'screen_hours'].forEach(function (field) {
+      if (corePatch && Object.prototype.hasOwnProperty.call(corePatch, field)) out.push(field);
+    });
+    Object.keys(logPatch || {}).forEach(function (id) {
+      out.push('item:' + id);
+    });
+    return out;
+  }
+
+  /**
+   * @param {Object|undefined} core  the day's Daily_Core row
+   * @param {Object} log             item_id → value for that day
+   * @param {Object} incoming        any of sleep_hours, screen_phone, screen_pc, item:<id> → number >= 0
+   * @param {Array<string>} [typed]  fields set or cleared by hand along with these values (typedFields):
+   *                                 they win, only `auto` records the new value
+   * @returns {{corePatch: Object, logPatch: Object}}
+   */
+  function merge(core, log, incoming, typed) {
+    var before = parseAuto(core && core.auto);
+    var after = Object.assign({}, before);
+    var fields = [];
+    var changedAuto = false;
+
+    Object.keys(incoming || {}).forEach(function (key) {
+      var val = incoming[key];
+      if (!isValidValue(val) || !isSource(key)) return;
+      val = round2(val);
+      if (isItemKey(key) && val === 0) return;
+      if (after[key] !== val) {
+        after[key] = val;
+        changedAuto = true;
+      }
+      var field = fieldOf(key);
+      if (fields.indexOf(field) === -1 && (!typed || typed.indexOf(field) === -1)) fields.push(field);
+    });
+
+    var corePatch = {};
+    var logPatch = {};
+    fields.forEach(function (field) {
+      var cur = currentValue(core, log, field);
+      var prev = autoValue(before, field);
+      var follows = cur === '' ? prev === undefined : sameValue(prev, cur);
+      var next = autoValue(after, field);
+      if (!follows || sameValue(next, cur)) return;
+      if (isItemKey(field)) {
+        logPatch[field.slice(5)] = next;
+      } else {
+        corePatch[field] = next;
+        if (field === 'sleep_hours') corePatch.sleep_source = 'health_connect';
+      }
+    });
+
+    if (changedAuto) corePatch.auto = JSON.stringify(after);
+    return { corePatch: corePatch, logPatch: logPatch };
+  }
+
+  var TrackerAuto = {
+    merge: merge,
+    typedFields: typedFields,
+    isAutomatic: isAutomatic,
+    parseAuto: parseAuto
+  };
+
+  root.TrackerAuto = TrackerAuto;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TrackerAuto;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+  </script>
+  <script>
     (function (root) {
   'use strict';
 
@@ -2887,6 +3059,11 @@ body.picking .app-main {
 
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
+  }
+
+  /** Loaded before this file in the page and in Code.gs; required in Node. */
+  function Auto() {
+    return root.TrackerAuto || require('./auto.js');
   }
 
   function hasValue(v) {
@@ -3020,24 +3197,25 @@ body.picking .app-main {
 
   /**
    * The user really logged the day. A day with sleep only (for example imported from Fitbit)
-   * does not count: otherwise it would look "symptom-free" and "without habits".
+   * or with automatic values only does not count: otherwise it would look "symptom-free" and
+   * "without habits".
    */
   function isCheckinDay(ymd, coreMap, logMap) {
     var core = coreMap && coreMap[ymd];
+    var dayLogs = logMap && logMap[ymd];
     if (core) {
       if (hasValue(core.mood) && Number(core.mood) >= 1) return true;
-      if (hasValue(core.screen_hours)) return true;
+      if (hasValue(core.screen_hours) && !Auto().isAutomatic(core, dayLogs, 'screen_hours')) return true;
       if (core.note && String(core.note).trim() !== '') return true;
       if (core.symptom_time && String(core.symptom_time).trim() !== '') return true;
       if (core.symptom_context && String(core.symptom_context).trim() !== '') return true;
       if (core.no_symptoms_confirmed === true || core.no_symptoms_confirmed === 'TRUE') return true;
     }
-    var dayLogs = logMap && logMap[ymd];
     if (dayLogs) {
       var keys = Object.keys(dayLogs);
       for (var i = 0; i < keys.length; i++) {
         // "Not done" (-1) is an answer too.
-        if (Number(dayLogs[keys[i]])) return true;
+        if (Number(dayLogs[keys[i]]) && !Auto().isAutomatic(core, dayLogs, 'item:' + keys[i])) return true;
       }
     }
     return false;
@@ -4788,6 +4966,11 @@ body.picking .app-main {
     return Number.isFinite(n) && n >= min && n <= max ? n : '';
   }
 
+  function autoText(raw) {
+    var auto = Auto().parseAuto(raw);
+    return Object.keys(auto).length > 0 ? JSON.stringify(auto) : '';
+  }
+
   /**
    * Checks and cleans a backup before it replaces the existing data.
    * @returns {{ok: boolean, error: string, data: object|null, days: number}}
@@ -4833,13 +5016,14 @@ body.picking .app-main {
         date: c.date,
         mood: numberInRange(c.mood, 1, 5),
         sleep_hours: numberInRange(c.sleep_hours, 0, 24),
-        sleep_source: oneOf(c.sleep_source, ['manual', 'fitbit_import'], 'manual'),
+        sleep_source: oneOf(c.sleep_source, ['manual', 'fitbit_import', 'health_connect'], 'manual'),
         screen_hours: numberInRange(c.screen_hours, 0, 24),
         note: String(c.note || ''),
         no_symptoms_confirmed: c.no_symptoms_confirmed === true || c.no_symptoms_confirmed === 'TRUE',
         symptom_time: String(c.symptom_time || ''),
         symptom_context: String(c.symptom_context || ''),
-        updated_at: String(c.updated_at || '')
+        updated_at: String(c.updated_at || ''),
+        auto: autoText(c.auto)
       };
     });
 
@@ -5575,6 +5759,8 @@ body.picking .app-main {
   var OUTBOX_KEY = 'tracker_gas_outbox_v2';
   var PREFS_KEY = 'tracker_prefs_v1';
 
+  var PARTS = ['core', 'log', 'auto'];
+
   var DEBOUNCE_MS = 400;
   var RETRY_MS = 20000;
 
@@ -5645,8 +5831,22 @@ body.picking .app-main {
       no_symptoms_confirmed: false,
       symptom_time: '',
       symptom_context: '',
-      updated_at: ''
+      updated_at: '',
+      auto: ''
     };
+  }
+
+  /**
+   * Merges automatic values (TrackerAuto.merge) into the day as it is in `db`.
+   * `typed`: the day's changes still in the outbox, which win as they do on the server.
+   */
+  function applyAutoValues(db, ymd, incoming, typed) {
+    var core;
+    var log = {};
+    db.dailyCore.forEach(function (c) { if (c.date === ymd) core = c; });
+    db.dailyLog.forEach(function (l) { if (l.date === ymd) log[l.item_id] = l.value; });
+    var res = root.TrackerAuto.merge(core, log, incoming, typed && root.TrackerAuto.typedFields(typed.core, typed.log));
+    return applyPatch(db, ymd, res.corePatch, res.logPatch);
   }
 
   /** Applies a daily change to a { configItems, dailyCore, dailyLog } database. */
@@ -5740,9 +5940,22 @@ body.picking .app-main {
 
     /* ---------- Queue of changes not confirmed yet (Google only) ---------- */
 
+    /** Each day has a `core`, `log` and `auto` part; an outbox from an older version has no `auto`. */
     function readOutbox() {
       var box = readJson(OUTBOX_KEY, null);
-      return box && box.days ? box : { days: {}, config: null };
+      if (!box || !box.days) return { days: {}, config: null };
+      Object.keys(box.days).forEach(function (ymd) {
+        outboxDay(box, ymd);
+      });
+      return box;
+    }
+
+    function outboxDay(box, ymd) {
+      var day = box.days[ymd] || (box.days[ymd] = {});
+      PARTS.forEach(function (part) {
+        if (!day[part]) day[part] = {};
+      });
+      return day;
     }
 
     function outboxIsEmpty(box) {
@@ -5754,6 +5967,7 @@ body.picking .app-main {
       if (box.config) db.configItems = clone(box.config);
       Object.keys(box.days).forEach(function (ymd) {
         applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log);
+        applyAutoValues(db, ymd, box.days[ymd].auto, box.days[ymd]);
       });
       return db;
     }
@@ -5764,14 +5978,13 @@ body.picking .app-main {
       Object.keys(sent.days).forEach(function (ymd) {
         var cur = box.days[ymd];
         if (!cur) return;
-        ['core', 'log'].forEach(function (part) {
+        PARTS.forEach(function (part) {
           Object.keys(sent.days[ymd][part]).forEach(function (k) {
             if (cur[part][k] === sent.days[ymd][part][k]) delete cur[part][k];
           });
         });
-        if (Object.keys(cur.core).length === 0 && Object.keys(cur.log).length === 0) {
-          delete box.days[ymd];
-        }
+        var left = PARTS.some(function (part) { return Object.keys(cur[part]).length > 0; });
+        if (!left) delete box.days[ymd];
       });
       if (sent.config && JSON.stringify(sent.config) === JSON.stringify(box.config)) {
         box.config = null;
@@ -5807,7 +6020,7 @@ body.picking .app-main {
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
-            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log };
+            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
           }));
         })
         .then(function () {
@@ -5827,9 +6040,9 @@ body.picking .app-main {
       writeDb(applyPatch(readDb(), ymd, corePatch, logPatches));
       if (!gasMode) return;
       var box = readOutbox();
-      if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
-      Object.assign(box.days[ymd].core, corePatch || {});
-      Object.assign(box.days[ymd].log, logPatches || {});
+      var day = outboxDay(box, ymd);
+      Object.assign(day.core, corePatch || {});
+      Object.assign(day.log, logPatches || {});
       writeJson(OUTBOX_KEY, box);
       notify('saving');
       scheduleFlush();
@@ -5841,8 +6054,29 @@ body.picking .app-main {
       var box = readOutbox();
       Object.keys(byDate).forEach(function (ymd) {
         applyPatch(db, ymd, null, byDate[ymd]);
-        if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
-        Object.assign(box.days[ymd].log, byDate[ymd]);
+        Object.assign(outboxDay(box, ymd).log, byDate[ymd]);
+      });
+      writeDb(db);
+      if (gasMode) {
+        writeJson(OUTBOX_KEY, box);
+        notify('saving');
+        scheduleFlush();
+      }
+      return snapshot(db);
+    }
+
+    /**
+     * Automatic values of many days: { date: { sleep_hours, screen_phone, screen_pc, 'item:<id>' } }.
+     * The local copy follows TrackerAuto.merge; in Google mode the server merges them again against
+     * its own rows, so a value typed elsewhere in the meantime wins.
+     */
+    function queueAutoValues(byDate) {
+      var db = readDb();
+      var box = readOutbox();
+      Object.keys(byDate).forEach(function (ymd) {
+        var day = outboxDay(box, ymd);
+        applyAutoValues(db, ymd, byDate[ymd], gasMode ? day : null);
+        Object.assign(day.auto, byDate[ymd]);
       });
       writeDb(db);
       if (gasMode) {
@@ -5932,8 +6166,7 @@ body.picking .app-main {
       entries.forEach(function (e) {
         var patch = { sleep_hours: e.sleep_hours, sleep_source: 'fitbit_import' };
         applyPatch(db, e.date, patch, null);
-        if (!box.days[e.date]) box.days[e.date] = { core: {}, log: {} };
-        Object.assign(box.days[e.date].core, patch);
+        Object.assign(outboxDay(box, e.date).core, patch);
       });
       writeDb(db);
       if (gasMode) {
@@ -5978,6 +6211,7 @@ body.picking .app-main {
       queueDayPatch: queueDayPatch,
       flush: flush,
       queueLogChanges: queueLogChanges,
+      queueAutoValues: queueAutoValues,
       saveConfigItems: saveConfigItems,
       importBackup: importBackup,
       importSleepEntries: importSleepEntries,
@@ -6006,6 +6240,7 @@ body.picking .app-main {
 
   var Seed = root.TrackerSeed;
   var Analytics = root.TrackerAnalytics;
+  var Auto = root.TrackerAuto;
   var Charts = root.TrackerCharts;
   var StorageApi = root.TrackerStorage;
 
@@ -6109,7 +6344,8 @@ body.picking .app-main {
         no_symptoms_confirmed: false,
         symptom_time: '',
         symptom_context: '',
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
+        auto: ''
       };
       state.dailyCore.push(rec);
       state.coreMap[ymd] = rec;
@@ -6251,7 +6487,14 @@ body.picking .app-main {
   }
 
   /** Metrics added by the user: values live in Daily_Log like any other item. */
-  function renderCustomMetrics(dayLog) {
+  /** `field`: sleep_hours, screen_hours or item:<id>. */
+  function autoPill(core, dayLog, field) {
+    return Auto.isAutomatic(core, dayLog, field)
+      ? '<span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
+      : '';
+  }
+
+  function renderCustomMetrics(core, dayLog) {
     return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
       .filter(function (v) { return v.item_id !== 'met_screen'; })
       .map(function (v) {
@@ -6263,7 +6506,7 @@ body.picking .app-main {
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="Increase ' + esc(v.name) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">Yes</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><span class="metric-label">' + esc(v.name) + '</span></div>' + body + '</div>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, 'item:' + v.item_id) + '</span></div>' + body + '</div>';
       }).join('');
   }
 
@@ -6480,7 +6723,7 @@ body.picking .app-main {
         var screenNo = screenVal !== '' && Number(screenVal) === 0;
         screenHtml =
           '<div class="metric-box">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + '</span><span class="pill-badge">Yes / No</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">Yes / No</span></div>' +
           '<div class="quick-chips">' +
           '<button type="button" class="btn btn-sm ' + (screenNo ? 'btn-positive' : '') + '" data-action="set-screen" data-val="0">No / A little</button>' +
           '<button type="button" class="btn btn-sm ' + (screenYes ? 'btn-primary' : '') + '" data-action="set-screen" data-val="1">Yes</button>' +
@@ -6493,7 +6736,7 @@ body.picking .app-main {
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + '</span><span class="pill-badge">Hours</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">Hours</span></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="Remove 15 minutes">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatHoursValue(screenVal)) + '" placeholder="hours" aria-label="' + esc(screenCfg.name + ' in hours, for example 1.5 or 1:30') + '" />' +
@@ -6636,7 +6879,7 @@ body.picking .app-main {
         '</div>';
     }
 
-    var extraMetrics = screenHtml + renderCustomMetrics(dayLog);
+    var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
     var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
       (core.note && core.note.trim() !== '' ? 1 : 0);
     var moreOpen = Boolean(prefs.moreOpen);
@@ -6651,7 +6894,7 @@ body.picking .app-main {
       '<div class="card-header"><h2 class="card-title">' + (isToday ? 'How are you today?' : 'How did it go? · ' + esc(formatShortDate(ymd))) + '</h2></div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       '<div class="metric-box with-chips">' +
-      '<div class="metric-box-head"><span class="metric-label">Sleep (last night)</span>' +
+      '<div class="metric-box-head"><span class="metric-label">Sleep (last night)' + autoPill(core, dayLog, 'sleep_hours') + '</span>' +
       (core.sleep_source === 'fitbit_import' ? '<span class="pill-badge accent">⌚ Fitbit</span>' : '<span class="pill-badge">Hours</span>') +
       '</div>' +
       '<div class="stepper-row">' +
@@ -8571,11 +8814,17 @@ body.picking .app-main {
       // replacing the HTML at that moment would lose the tap.
       el.removeAttribute('aria-invalid');
       el.value = formatHoursValue(val);
-      Array.prototype.forEach.call(el.closest('.metric-box').querySelectorAll('.qchip'), function (chip) {
+      var box = el.closest('.metric-box');
+      Array.prototype.forEach.call(box.querySelectorAll('.qchip'), function (chip) {
         var on = val !== '' && Number(chip.getAttribute('data-val')) === val;
         chip.classList.toggle('active', on);
         chip.setAttribute('aria-pressed', on);
       });
+      var label = box.querySelector('.metric-label');
+      var pill = label.querySelector('.auto-pill');
+      if (pill) pill.remove();
+      var field = isMetric ? 'item:' + el.getAttribute('data-metric-id') : el.id === 'sleep-input' ? 'sleep_hours' : 'screen_hours';
+      label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
 
     document.addEventListener('change', function (e) {

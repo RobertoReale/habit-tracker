@@ -31,6 +31,11 @@
     return n < 10 ? '0' + n : String(n);
   }
 
+  /** Loaded before this file in the page and in Code.gs; required in Node. */
+  function Auto() {
+    return root.TrackerAuto || require('./auto.js');
+  }
+
   function hasValue(v) {
     return v !== '' && v !== null && v !== undefined && !(typeof v === 'number' && Number.isNaN(v));
   }
@@ -162,24 +167,25 @@
 
   /**
    * The user really logged the day. A day with sleep only (for example imported from Fitbit)
-   * does not count: otherwise it would look "symptom-free" and "without habits".
+   * or with automatic values only does not count: otherwise it would look "symptom-free" and
+   * "without habits".
    */
   function isCheckinDay(ymd, coreMap, logMap) {
     var core = coreMap && coreMap[ymd];
+    var dayLogs = logMap && logMap[ymd];
     if (core) {
       if (hasValue(core.mood) && Number(core.mood) >= 1) return true;
-      if (hasValue(core.screen_hours)) return true;
+      if (hasValue(core.screen_hours) && !Auto().isAutomatic(core, dayLogs, 'screen_hours')) return true;
       if (core.note && String(core.note).trim() !== '') return true;
       if (core.symptom_time && String(core.symptom_time).trim() !== '') return true;
       if (core.symptom_context && String(core.symptom_context).trim() !== '') return true;
       if (core.no_symptoms_confirmed === true || core.no_symptoms_confirmed === 'TRUE') return true;
     }
-    var dayLogs = logMap && logMap[ymd];
     if (dayLogs) {
       var keys = Object.keys(dayLogs);
       for (var i = 0; i < keys.length; i++) {
         // "Not done" (-1) is an answer too.
-        if (Number(dayLogs[keys[i]])) return true;
+        if (Number(dayLogs[keys[i]]) && !Auto().isAutomatic(core, dayLogs, 'item:' + keys[i])) return true;
       }
     }
     return false;
@@ -1930,6 +1936,11 @@
     return Number.isFinite(n) && n >= min && n <= max ? n : '';
   }
 
+  function autoText(raw) {
+    var auto = Auto().parseAuto(raw);
+    return Object.keys(auto).length > 0 ? JSON.stringify(auto) : '';
+  }
+
   /**
    * Checks and cleans a backup before it replaces the existing data.
    * @returns {{ok: boolean, error: string, data: object|null, days: number}}
@@ -1975,13 +1986,14 @@
         date: c.date,
         mood: numberInRange(c.mood, 1, 5),
         sleep_hours: numberInRange(c.sleep_hours, 0, 24),
-        sleep_source: oneOf(c.sleep_source, ['manual', 'fitbit_import'], 'manual'),
+        sleep_source: oneOf(c.sleep_source, ['manual', 'fitbit_import', 'health_connect'], 'manual'),
         screen_hours: numberInRange(c.screen_hours, 0, 24),
         note: String(c.note || ''),
         no_symptoms_confirmed: c.no_symptoms_confirmed === true || c.no_symptoms_confirmed === 'TRUE',
         symptom_time: String(c.symptom_time || ''),
         symptom_context: String(c.symptom_context || ''),
-        updated_at: String(c.updated_at || '')
+        updated_at: String(c.updated_at || ''),
+        auto: autoText(c.auto)
       };
     });
 

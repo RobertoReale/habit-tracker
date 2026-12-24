@@ -6,8 +6,9 @@ var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
 var FakeGoogle = require('./helpers/fake-google.js');
+var Auto = require('../src/core/auto.js');
 
-var SOURCES = ['../src/data/seed.js', '../src/ui/storage-adapter.js'].map(function (f) {
+var SOURCES = ['../src/data/seed.js', '../src/core/auto.js', '../src/ui/storage-adapter.js'].map(function (f) {
   return fs.readFileSync(path.join(__dirname, f), 'utf8');
 });
 
@@ -52,7 +53,12 @@ function createServer() {
     }
     if (name === 'apiSaveDays') {
       srv.saves++;
-      arg.forEach(function (d) { srv.days[d.date] = Object.assign(srv.days[d.date] || {}, d.corePatch); });
+      arg.forEach(function (d) {
+        srv.days[d.date] = Object.assign(srv.days[d.date] || {}, d.corePatch);
+        // Like Code.gs: automatic values are merged with the row as it is now
+        var typed = Auto.typedFields(d.corePatch, d.logPatches);
+        srv.days[d.date] = Object.assign(srv.days[d.date], Auto.merge(srv.days[d.date], {}, d.autoValues || {}, typed).corePatch);
+      });
       return { ok: true };
     }
     throw new Error('unexpected: ' + name);
@@ -152,4 +158,85 @@ test('Rewriting many days at once keeps other values and reaches the server', as
   assert.equal(snap.dailyLog.find(function (l) { return l.item_id === 'hab_exercise'; }).value, 1);
   await tab.adapter.flush();
   assert.deepEqual(sent[0].logPatches, { sym_headache: 5, hab_exercise: 1 });
+});
+
+test('Local: automatic values fill empty fields and keep typed ones', function () {
+  var store = {};
+  var tab = openTab(store);
+  tab.adapter.queueDayPatch('2026-12-22', { sleep_hours: 6 }, null);
+  var snap = plain(tab.adapter.queueAutoValues({
+    '2026-12-22': { sleep_hours: 8 },
+    '2026-12-23': { sleep_hours: 7.4, screen_pc: 2, 'item:met_steps': 3000 }
+  }));
+  assert.deepEqual(snap.dailyCore.map(function (c) { return [c.date, c.sleep_hours]; }), [['2026-12-22', 6], ['2026-12-23', 7.5]]);
+  assert.equal(snap.dailyCore[1].screen_hours, 2);
+  assert.deepEqual(snap.dailyLog.map(function (l) { return [l.item_id, l.value]; }), [['met_steps', 3000]]);
+  assert.equal(openTab(store).adapter.getCachedBootstrap().dailyCore[1].sleep_source, 'health_connect');
+});
+
+test('Google: a value typed elsewhere wins over an automatic value queued offline', async function () {
+  var store = {};
+  var srv = createServer();
+  var sent = [];
+  var server = function (name, arg) {
+    if (name === 'apiSaveDays') sent.push(plain(arg));
+    return srv.call(name, arg);
+  };
+  srv.online = false;
+  var phone = openTab(store, { server: server });
+  var local = plain(phone.adapter.queueAutoValues({ '2026-12-23': { sleep_hours: 8, screen_phone: 1 } }));
+  assert.equal(local.dailyCore[0].sleep_hours, 8);
+  await phone.adapter.flush();
+  assert.equal(phone.statuses.at(-1), 'error');
+  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days['2026-12-23'], { core: {}, log: {}, auto: { sleep_hours: 8, screen_phone: 1 } });
+
+  srv.days['2026-12-23'] = { sleep_hours: 6, sleep_source: 'manual' }; // typed on the PC meanwhile
+  srv.online = true;
+  var reopened = openTab(store, { server: server });
+  var snap = plain(await reopened.adapter.loadBootstrap());
+  assert.equal(snap.dailyCore[0].sleep_hours, 6);
+  assert.equal(snap.dailyCore[0].screen_hours, 1);
+  await reopened.adapter.flush();
+  assert.deepEqual(sent.at(-1)[0].autoValues, { sleep_hours: 8, screen_phone: 1 });
+  assert.equal(srv.days['2026-12-23'].sleep_hours, 6);
+  assert.equal(srv.days['2026-12-23'].screen_hours, 1);
+  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days, {});
+  assert.equal(reopened.statuses.at(-1), 'saved');
+});
+
+test('Google: a field emptied offline stays empty when the app reopens and syncs', async function () {
+  var store = {};
+  var srv = createServer();
+  srv.online = false;
+  var phone = openTab(store, { server: srv.call });
+  phone.adapter.queueAutoValues({ '2026-12-23': { sleep_hours: 8, screen_phone: 1 } });
+  phone.adapter.queueDayPatch('2026-12-23', { sleep_hours: '', sleep_source: 'manual' }, null);
+  // A later automatic value queued before any sync does not fill it again
+  var local = plain(phone.adapter.queueAutoValues({ '2026-12-23': { sleep_hours: 8.5 } }));
+  assert.equal(local.dailyCore[0].sleep_hours, '');
+  await phone.adapter.flush();
+
+  srv.online = true;
+  var reopened = openTab(store, { server: srv.call });
+  var snap = plain(await reopened.adapter.loadBootstrap());
+  assert.equal(snap.dailyCore[0].sleep_hours, '');
+  assert.equal(snap.dailyCore[0].screen_hours, 1);
+  await reopened.adapter.flush();
+  assert.equal(srv.days['2026-12-23'].sleep_hours, '');
+  assert.equal(srv.days['2026-12-23'].screen_hours, 1);
+  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days, {});
+});
+
+test('Google: an outbox saved by the previous version still loads and is sent', async function () {
+  var store = {
+    tracker_gas_outbox_v2: JSON.stringify({ days: { '2026-12-20': { core: { mood: 4 }, log: { hab_exercise: 1 } } }, config: null })
+  };
+  var srv = createServer();
+  var tab = openTab(store, { server: srv.call });
+  var snap = plain(await tab.adapter.loadBootstrap());
+  assert.equal(snap.dailyCore[0].mood, 4);
+  assert.deepEqual(snap.dailyLog.map(function (l) { return l.item_id; }), ['hab_exercise']);
+  await tab.adapter.flush();
+  assert.equal(srv.days['2026-12-20'].mood, 4);
+  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days, {});
 });

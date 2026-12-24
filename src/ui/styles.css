@@ -626,6 +626,13 @@ button:disabled {
   font-weight: 700;
 }
 
+.metric-label .auto-pill {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
 .stepper-row {
   display: flex;
   align-items: center;
@@ -2150,7 +2157,7 @@ body.picking .app-main {
   .with-chips .stepper-row {
     margin: 0;
   }
-  .with-chips .metric-box-head .pill-badge:not(.accent) {
+  .with-chips .metric-box-head .pill-badge:not(.accent):not(.auto-pill) {
     display: none;
   }
   .with-chips .stepper-row {
