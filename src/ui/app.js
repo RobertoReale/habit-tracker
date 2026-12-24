@@ -40,6 +40,7 @@
     symptomsExpandedOverride: {},
     noteExpanded: {},
     hiddenSectionOpen: false,
+    diaryWhat: 'social',
     configItems: [],
     dailyCore: [],
     dailyLog: [],
@@ -1605,6 +1606,14 @@
       '<button type="button" class="btn btn-sm" data-action="export-csv">Export CSV</button>' +
       '<label class="btn btn-sm file-btn">Import Fitbit sleep<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label>' +
       '</div>' +
+      '<div class="toolbar-group" style="margin-bottom:12px;">' +
+      '<select class="select-input" id="import-diary-what" aria-label="What to import as screen time" style="width:auto;min-height:34px;padding:4px 10px;">' +
+      [['social', 'Social media only'], ['youtube', 'YouTube only'], ['all', 'All online time']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (state.diaryWhat === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') +
+      '</select>' +
+      '<label class="btn btn-sm file-btn">Import Online Time Diary<input type="file" id="import-diary-input" accept=".json,application/json" /></label>' +
+      '</div>' +
       '<div class="toolbar-group">' +
       (globalThis.TRACKER_INFO_BOX ? '<label class="toggle-label"><input type="checkbox" id="pref-hide-support"' + (prefs.hideSupportBox ? ' checked' : '') + '/> Hide the info box</label>' : '') +
       '<button type="button" class="btn btn-sm" data-action="restore-list">Restore initial list</button>' +
@@ -2641,6 +2650,11 @@
       } else if (id === 'import-fitbit-input' && e.target.files && e.target.files[0]) {
         importSleep(Array.prototype.slice.call(e.target.files));
         e.target.value = '';
+      } else if (id === 'import-diary-what') {
+        state.diaryWhat = e.target.value;
+      } else if (id === 'import-diary-input' && e.target.files && e.target.files[0]) {
+        importTimeDiary(e.target.files[0], state.diaryWhat);
+        e.target.value = '';
       }
     });
 
@@ -2746,6 +2760,34 @@
       if (!window.confirm('Found ' + entries.length + ' nights (' + entries[0].date + ' → ' + entries[entries.length - 1].date + ').' +
           (overwritten > 0 ? ' For ' + overwritten + ' of them the existing value will be replaced.' : '') + ' Import?')) return;
       reloadFrom(adapter.importSleepEntries(entries));
+    });
+  }
+
+  /** Daily totals of the Online Time Diary extension, as PC screen time. Typed values stay. */
+  function importTimeDiary(file, what) {
+    leaveDemo();
+    var screenCfg = getItemById('met_screen');
+    if (!screenCfg || !screenCfg.active) {
+      window.alert(screenCfg
+        ? 'The ' + screenCfg.name + ' item is hidden. Show it again in Items, then import.'
+        : 'There is no Screen time item: use "Restore initial list" to add it back, then import.');
+      return;
+    }
+    file.text().then(function (text) {
+      var parsed = Analytics.parseTimeDiaryBackup(text, what);
+      if (parsed.error) {
+        window.alert(parsed.error);
+        return;
+      }
+      var c = Analytics.countScreenImport(parsed.entries, state.coreMap);
+      if (!window.confirm('Found ' + c.days + ' days (' + c.first + ' → ' + c.last + '). ' +
+          c.changed + ' will change' +
+          (c.kept > 0 ? ', ' + c.kept + ' keep the value you typed' : '') + '. Import?')) return;
+      var byDate = {};
+      parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
+      reloadFrom(adapter.queueAutoValues(byDate));
+    }).catch(function (err) {
+      window.alert('Import failed: ' + err.message);
     });
   }
 
