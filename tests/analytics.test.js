@@ -638,3 +638,63 @@ test('Phone app: values in the address are checked, converted and filtered', fun
     assert.deepEqual(analytics.parsePhoneValues(hash, '2026-12-24', items, {}), {});
   });
 });
+
+/** Strength of one habit after `pattern`: x done, - not done, . nothing logged that day. */
+function strengthAfter(pattern, goal) {
+  var cfg = [{ item_id: 'h', name: 'H', block: 'habits', input_type: 'boolean', active: true, order: 1, weekly_goal: goal || '' }];
+  var core = [];
+  var log = [];
+  pattern.split('').forEach(function (c, i) {
+    var d = analytics.addDays('2026-01-01', i);
+    if (c !== '.') core.push({ date: d, mood: 3 });
+    if (c === 'x') log.push({ date: d, item_id: 'h', value: 1 });
+  });
+  var m = analytics.buildMaps(core, log);
+  var last = analytics.addDays('2026-01-01', pattern.length - 1);
+  return analytics.computeActivitiesGoalsAndStreaks([last], last, cfg, m.coreMap, m.logMap, false).activities[0].strength;
+}
+
+test('Strength: a month of days makes about 80, one miss costs little', function () {
+  var month = 'x'.repeat(30);
+  assert.equal(strengthAfter(month), 80);
+  var missed = strengthAfter(month + '-x');
+  assert.ok(missed < 80 && missed > 74, 'after a miss: ' + missed);
+  assert.ok(strengthAfter(month + '-'.repeat(30)) < 20);
+  assert.equal(strengthAfter('-----'), 0);
+});
+
+test('Strength: days not logged and today still open change nothing', function () {
+  var month = 'x'.repeat(30);
+  assert.equal(strengthAfter(month + '.....'), 80);
+  assert.equal(strengthAfter(month + '-'), 80);
+});
+
+test('Strength: a weekly goal kept counts as done every day', function () {
+  var kept = strengthAfter('x-x-x--'.repeat(8), 3);
+  assert.ok(kept > 80, 'three times a week with a goal of 3: ' + kept);
+  assert.ok(strengthAfter('x-x-x--'.repeat(8)) < 50);
+  assert.ok(strengthAfter('x------'.repeat(8), 3) < 40);
+});
+
+test('Notes: every word, any case, accents ignored, newest first', function () {
+  var core = [
+    { date: '2026-01-01', mood: 4, note: 'Long walk to the Café' },
+    { date: '2026-01-03', mood: '', note: 'cafe with friends' },
+    { date: '2026-01-02', mood: 3, note: '  ' }
+  ];
+  var dates = function (q) { return analytics.findNotes(core, q).map(function (n) { return n.date; }); };
+  assert.deepEqual(dates(''), ['2026-01-03', '2026-01-01']);
+  assert.deepEqual(dates('CAFE'), ['2026-01-03', '2026-01-01']);
+  assert.deepEqual(dates('café walk'), ['2026-01-01']);
+  assert.deepEqual(dates('beach'), []);
+});
+
+test('Backup reminder: counts only days logged by hand after the last copy', function () {
+  var m = analytics.buildMaps([
+    { date: '2026-01-01', mood: 3 },
+    { date: '2026-01-02', mood: 3 },
+    { date: '2026-01-03', sleep_hours: 7, auto: '{"sleep_hours":7}' }
+  ], [{ date: '2026-01-04', item_id: 'h', value: -1 }]);
+  assert.equal(analytics.countCheckinsAfter('', m.coreMap, m.logMap), 3);
+  assert.equal(analytics.countCheckinsAfter('2026-01-01', m.coreMap, m.logMap), 2);
+});

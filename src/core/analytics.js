@@ -201,6 +201,56 @@
   }
 
   /**
+   * How settled a habit is, 0-100. Every day moves the score a little: doing it every day takes about a
+   * month to reach 80, and a single miss costs a few points instead of starting over like a streak.
+   * With a weekly goal, being on track over the last 7 days counts as done. Days with nothing logged
+   * leave it as it is.
+   */
+  function habitStrength(item, dates, refDateYMD, coreMap, logMap, wasTracked) {
+    function done(d) {
+      return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0;
+    }
+    var goal = Math.min(7, Math.max(0, Number(item.weekly_goal) || 0));
+    var keep = Math.pow(0.5, Math.sqrt((goal || 7) / 7) / 13);
+    var score = 0;
+    var started = false;
+    dates.forEach(function (d) {
+      if (d > refDateYMD) return;
+      if (done(d)) started = true;
+      if (!started || !isCheckinDay(d, coreMap, logMap) || !wasTracked(item.item_id, d)) return;
+      if (d === refDateYMD && !done(d)) return; // the day is not over
+      var hit = done(d) ? 1 : 0;
+      if (goal) hit = Math.min(1, listDatesBetween(addDays(d, -6), d).filter(done).length / goal);
+      score = score * keep + hit * (1 - keep);
+    });
+    return Math.round(score * 100);
+  }
+
+  /** Lower case without accents, so "cafe" finds "Café". */
+  function plainText(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  /** Days whose note contains every word of the query, newest first. */
+  function findNotes(dailyCore, query) {
+    var words = plainText(query).split(/\s+/).filter(Boolean);
+    return dailyCore.filter(function (c) {
+      if (!c.note || String(c.note).trim() === '') return false;
+      var text = plainText(c.note);
+      return words.every(function (w) { return text.indexOf(w) !== -1; });
+    }).map(function (c) {
+      return { date: c.date, mood: c.mood, note: String(c.note).trim() };
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+
+  /** Days logged by hand after `since` (all of them when it is empty). */
+  function countCheckinsAfter(since, coreMap, logMap) {
+    return Object.keys(Object.assign({}, coreMap, logMap)).filter(function (d) {
+      return d > since && isCheckinDay(d, coreMap, logMap);
+    }).length;
+  }
+
+  /**
    * Returns a function (itemId, ymd) → was the item tracked that day?
    * Before creation and after archiving, "missing" means "unknown", not "not done".
    */
@@ -691,7 +741,8 @@
         pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
         avgIntensity: count > 0 ? valSum / count : 0,
         currentStreak: currentStreak,
-        maxStreak: maxStreak
+        maxStreak: maxStreak,
+        strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
 
@@ -2166,6 +2217,8 @@
     isDayCompiled: isDayCompiled,
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
+    findNotes: findNotes,
+    countCheckinsAfter: countCheckinsAfter,
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     normalizeBackup: normalizeBackup,

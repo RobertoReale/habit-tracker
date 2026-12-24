@@ -13,6 +13,7 @@
   var state = {
     mode: adapter.isGas ? 'gas' : 'local',
     demo: false,
+    noteQuery: '',
     loading: true,
     loadError: '',
     today: Analytics.todayYMD(),
@@ -222,13 +223,37 @@
         '</div>'
       );
     }
-    if (state.dailyCore.length > 0 || state.dailyLog.length > 0) return '';
+    if (state.dailyCore.length > 0 || state.dailyLog.length > 0) return renderBackupBanner();
     return (
       '<div class="local-banner">' +
       '<div>Everything stays in this browser. Want to see the grid and charts first?</div>' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="load-demo">View demo</button>' +
       '</div>'
     );
+  }
+
+  var BACKUP_EVERY = 14;
+
+  /** Local version only: a browser clean-up deletes the data, so after two weeks of days it asks for a copy. */
+  function renderBackupBanner() {
+    var last = prefs.lastBackup || '';
+    var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
+    if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
+    return (
+      '<div class="local-banner">' +
+      '<div><strong>' + (last ? 'Last backup: ' + esc(formatShortDate(last)) + '.' : 'You have no backup yet.') + '</strong> Your days are only in this browser.</div>' +
+      '<div class="local-banner-actions">' +
+      '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">Download backup</button>' +
+      '<button type="button" class="btn btn-sm" data-action="backup-later">Later</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** The days saved so far are now in a file. */
+  function markBackup() {
+    if (state.demo) return;
+    prefs.lastBackup = state.today;
+    adapter.savePrefs(prefs);
   }
 
   function reloadFrom(data) {
@@ -1253,6 +1278,7 @@
       return (
         '<div class="activity-line">' +
         '<div><strong>' + esc(a.name) + '</strong><small>' + (a.currentStreak > 0 ? a.currentStreak + (a.currentStreak === 1 ? ' day' : ' days') + ' in a row · ' : '') + 'best ' + a.maxStreak + '</small></div>' +
+        '<div class="strength" role="img" aria-label="Strength ' + a.strength + ' out of 100"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
       );
@@ -1296,7 +1322,7 @@
       '</div>' +
 
       '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:8px;">How often</h3>' + (activitiesHtml || '<div class="card-subtitle">No activity in this period.</div>') + '</section>' +
+      '<section class="card"><h3 class="card-title">How often</h3><div class="card-subtitle" style="margin-bottom:8px;">The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day</div>' + (activitiesHtml || '<div class="card-subtitle">No activity in this period.</div>') + '</section>' +
       '<section class="card"><h3 class="card-title" style="margin-bottom:8px;">Often together</h3><div class="card-subtitle" style="margin-bottom:8px;">What comes up most often when you feel:</div><div class="toolbar-group">' + oftenButtons + '</div>' + oftenList + '</section>' +
       '</div>'
     );
@@ -1497,7 +1523,33 @@
       '</section>' +
 
       '<section class="card"><div class="card-header"><div><h3 class="card-title">Symptom report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + symBody + '</section>' +
-      '<section class="card"><div class="card-header"><div><h3 class="card-title">Sleep report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + sleepBody + '</section>'
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">Sleep report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + sleepBody + '</section>' +
+      renderNotesCard()
+    );
+  }
+
+  /** The notes of every day, not only of the chosen period: looking for one matters more than when it was. */
+  function renderNotesList() {
+    var found = Analytics.findNotes(state.dailyCore, state.noteQuery);
+    if (found.length === 0) return '<div class="card-subtitle">No note with these words.</div>';
+    return limitRows('notes', found.map(function (n) {
+      var mood = Seed.MOOD_BY_VALUE[n.mood];
+      return (
+        '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(n.date) + '">' +
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) + '</small>' +
+        '<span>' + esc(n.note) + '</span></button>'
+      );
+    }), 8);
+  }
+
+  function renderNotesCard() {
+    var total = Analytics.findNotes(state.dailyCore, '').length;
+    if (total === 0) return '';
+    return (
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">Notes</h3>' +
+      '<div class="card-subtitle">All ' + total + ', newest first. Tap one to open its day</div></div></div>' +
+      '<input type="search" class="text-input" id="note-search" value="' + esc(state.noteQuery) + '" placeholder="Search your notes" aria-label="Search your notes" />' +
+      '<div id="note-list">' + renderNotesList() + '</div></section>'
     );
   }
 
@@ -1599,11 +1651,17 @@
       '</section>' +
 
       '<section class="card">' +
-      '<h3 class="card-title" style="margin-bottom:10px;">Backup and export</h3>' +
+      '<h3 class="card-title">Backup and export</h3>' +
+      '<div class="card-subtitle" style="margin-bottom:10px;">' +
+      (state.mode === 'gas' ? 'Your Google Sheet also keeps its own version history. ' : '') +
+      (prefs.lastBackup ? 'Last backup from this device: ' + esc(formatShortDate(prefs.lastBackup)) : 'No backup from this device yet') + '</div>' +
       '<div class="toolbar-group" style="margin-bottom:12px;">' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">Download backup</button>' +
       '<label class="btn btn-sm file-btn">Restore backup<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
       '<button type="button" class="btn btn-sm" data-action="export-csv">Export CSV</button>' +
+      '</div>' +
+      '<h4 class="sub-heading">Import</h4>' +
+      '<div class="toolbar-group" style="margin-bottom:12px;">' +
       '<label class="btn btn-sm file-btn">Import Fitbit sleep<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label>' +
       '</div>' +
       '<div class="toolbar-group" style="margin-bottom:12px;">' +
@@ -1614,6 +1672,7 @@
       '</select>' +
       '<label class="btn btn-sm file-btn">Import Online Time Diary<input type="file" id="import-diary-input" accept=".json,application/json" /></label>' +
       '</div>' +
+      '<h4 class="sub-heading">Your list</h4>' +
       '<div class="toolbar-group">' +
       (globalThis.TRACKER_INFO_BOX ? '<label class="toggle-label"><input type="checkbox" id="pref-hide-support"' + (prefs.hideSupportBox ? ' checked' : '') + '/> Hide the info box</label>' : '') +
       '<button type="button" class="btn btn-sm" data-action="restore-list">Restore initial list</button>' +
@@ -2468,6 +2527,12 @@
         dailyLog: state.dailyLog
       };
       downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', JSON.stringify(payload, null, 2), 'application/json');
+      markBackup();
+      render();
+    } else if (action === 'backup-later') {
+      prefs.backupLater = state.today;
+      adapter.savePrefs(prefs);
+      render();
     } else if (action === 'export-csv') {
       downloadFile('tracker_export_' + state.today + '.csv', buildFullCsv(), 'text/csv;charset=utf-8');
     } else if (action === 'print-report') {
@@ -2559,7 +2624,10 @@
     // While typing, save without redrawing
     document.addEventListener('input', function (e) {
       var ymd = state.selectedDate;
-      if (e.target.id === 'daily-note-input') {
+      if (e.target.id === 'note-search') {
+        state.noteQuery = e.target.value;
+        document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
@@ -2733,6 +2801,7 @@
           ' items. It will replace the ' + current + ' days you have now. Continue?')) return null;
       return adapter.importBackup(backup.data).then(function (data) {
         state.picker = null;
+        markBackup();
         reloadFrom(data);
         updateSyncBadge();
         window.alert('Backup restored.');

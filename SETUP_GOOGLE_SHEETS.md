@@ -64,6 +64,8 @@ The app is `android/build/habit-tracker.apk`. An app you built cannot update one
 3. If the switch for usage access is grey, open the phone's **Settings → Apps → Habit Tracker → ⋮ → Allow restricted settings** and try again.
 4. For sleep and steps from a Fitbit, turn on Health Connect in the Google Health app too.
 
+If sleep arrives but steps don't, open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band: Health Connect counts steps only from the apps in that list.
+
 Steps are saved only if the **Steps** item is on in **Items**, in thousands. To change the settings later, hold the app's icon and choose **Settings**.
 
 ### What to know

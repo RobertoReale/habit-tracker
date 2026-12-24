@@ -144,8 +144,11 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 14px;
+}
+
+.brand-mark svg {
+  width: 18px;
+  height: 18px;
 }
 
 .desktop-nav {
@@ -1998,6 +2001,81 @@ body.picking .app-main {
   display: block;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.activity-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.strength-bar {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.strength-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.strength small {
+  width: 22px;
+  text-align: right;
+}
+
+.activity-line > span {
+  min-width: 68px;
+  text-align: right;
+}
+
+/* Notes */
+#note-list {
+  margin-top: 8px;
+}
+
+.note-line {
+  display: block;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-line small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.note-line small i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.note-line span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 /* Year in color */

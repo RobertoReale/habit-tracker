@@ -6,7 +6,11 @@ A simple habit tracker: pick what you want to follow, tick it off every day, and
 | :---: | :---: |
 | <img src="docs/today.png" alt="Today view on a phone" width="260"> | <img src="docs/month.png" alt="Month grid on a PC" width="620"> |
 
-*Screenshots show the built-in demo, with made-up data.*
+| Filled in by the phone | Stats |
+| :---: | :---: |
+| <img src="docs/auto.png" alt="Sleep, screen time and steps marked as automatic" width="260"> | <img src="docs/stats.png" alt="Stats page on a PC with averages and a chart" width="620"> |
+
+*Every screenshot uses the built-in demo or sample values: no real data.*
 
 ## What you can track
 
@@ -26,6 +30,8 @@ You choose the list on the first run and can change it any time. Some of the bui
 - **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Each item can be a plain tick or an intensity scale, 0–3 or 0–10.
 - **Month**: the whole month on one page, with sleep and mood lined up with the days.
 - **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports. Can be printed to PDF.
+- **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
+- **Notes**: all in one list, with search.
 - **Items**: add, rename, reorder or hide items. Hiding never deletes history.
 - Backup and restore, CSV export, Fitbit sleep import, screen time import from the Online Time Diary browser extension, dark and light theme.
 
@@ -33,13 +39,19 @@ You choose the list on the first run and can change it any time. Some of the bui
 
 Download [`dist/tracker.html`](dist/tracker.html), double-click it and press **View the demo first**. Nothing to install.
 
-In this mode the data lives only in that browser: clearing your browsing data deletes it, so download a backup from **Items** now and then.
+In this mode the data lives only in that browser: clearing your browsing data deletes it, so download a backup from **Items** now and then: after two weeks of days without one, the page reminds you.
 
 ## Use it on phone and PC
 
 It takes about ten minutes and a Google account: follow the [setup guide](SETUP_GOOGLE_SHEETS.md). The data goes into a Google Sheet of yours, and only you can open the page.
 
-There is also a small [Android app](SETUP_GOOGLE_SHEETS.md#the-android-app-optional) with a daily reminder. It fills in screen time, sleep and steps from the phone, and never replaces what you typed.
+## Android app
+
+An optional small [app](SETUP_GOOGLE_SHEETS.md#the-android-app-optional) for Android 14 or later, to use with the Google version. It shows a daily reminder and fills in screen time, sleep and steps from the phone, without ever replacing what you typed. Download it from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest).
+
+| Settings | Daily reminder |
+| :---: | :---: |
+| <img src="docs/android-settings.png" alt="The five steps of the app's settings" width="260"> | <img src="docs/android-reminder.png" alt="The reminder among the notifications" width="260"> |
 
 ## Privacy
 

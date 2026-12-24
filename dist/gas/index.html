@@ -8,6 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="color-scheme" content="dark light" />
   <title>Habit Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23134e4a'/%3E%3Cpath d='M6 12.8l3.8 3.8L18 8' fill='none' stroke='%232dd4bf' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
     :root,
 [data-theme="dark"] {
@@ -155,8 +156,11 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 14px;
+}
+
+.brand-mark svg {
+  width: 18px;
+  height: 18px;
 }
 
 .desktop-nav {
@@ -2011,6 +2015,81 @@ body.picking .app-main {
   font-size: 12px;
 }
 
+.activity-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.strength-bar {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.strength-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.strength small {
+  width: 22px;
+  text-align: right;
+}
+
+.activity-line > span {
+  min-width: 68px;
+  text-align: right;
+}
+
+/* Notes */
+#note-list {
+  margin-top: 8px;
+}
+
+.note-line {
+  display: block;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-line small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.note-line small i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.note-line span {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Year in color */
 .year-grid {
   display: grid;
@@ -2521,7 +2600,7 @@ body.picking .app-main {
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <span class="brand-mark">1%</span>
+        <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg></span>
         <span>Habit Tracker</span>
       </div>
 
@@ -3253,6 +3332,56 @@ body.picking .app-main {
   }
 
   /**
+   * How settled a habit is, 0-100. Every day moves the score a little: doing it every day takes about a
+   * month to reach 80, and a single miss costs a few points instead of starting over like a streak.
+   * With a weekly goal, being on track over the last 7 days counts as done. Days with nothing logged
+   * leave it as it is.
+   */
+  function habitStrength(item, dates, refDateYMD, coreMap, logMap, wasTracked) {
+    function done(d) {
+      return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0;
+    }
+    var goal = Math.min(7, Math.max(0, Number(item.weekly_goal) || 0));
+    var keep = Math.pow(0.5, Math.sqrt((goal || 7) / 7) / 13);
+    var score = 0;
+    var started = false;
+    dates.forEach(function (d) {
+      if (d > refDateYMD) return;
+      if (done(d)) started = true;
+      if (!started || !isCheckinDay(d, coreMap, logMap) || !wasTracked(item.item_id, d)) return;
+      if (d === refDateYMD && !done(d)) return; // the day is not over
+      var hit = done(d) ? 1 : 0;
+      if (goal) hit = Math.min(1, listDatesBetween(addDays(d, -6), d).filter(done).length / goal);
+      score = score * keep + hit * (1 - keep);
+    });
+    return Math.round(score * 100);
+  }
+
+  /** Lower case without accents, so "cafe" finds "Café". */
+  function plainText(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  /** Days whose note contains every word of the query, newest first. */
+  function findNotes(dailyCore, query) {
+    var words = plainText(query).split(/\s+/).filter(Boolean);
+    return dailyCore.filter(function (c) {
+      if (!c.note || String(c.note).trim() === '') return false;
+      var text = plainText(c.note);
+      return words.every(function (w) { return text.indexOf(w) !== -1; });
+    }).map(function (c) {
+      return { date: c.date, mood: c.mood, note: String(c.note).trim() };
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+
+  /** Days logged by hand after `since` (all of them when it is empty). */
+  function countCheckinsAfter(since, coreMap, logMap) {
+    return Object.keys(Object.assign({}, coreMap, logMap)).filter(function (d) {
+      return d > since && isCheckinDay(d, coreMap, logMap);
+    }).length;
+  }
+
+  /**
    * Returns a function (itemId, ymd) → was the item tracked that day?
    * Before creation and after archiving, "missing" means "unknown", not "not done".
    */
@@ -3743,7 +3872,8 @@ body.picking .app-main {
         pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
         avgIntensity: count > 0 ? valSum / count : 0,
         currentStreak: currentStreak,
-        maxStreak: maxStreak
+        maxStreak: maxStreak,
+        strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
 
@@ -5218,6 +5348,8 @@ body.picking .app-main {
     isDayCompiled: isDayCompiled,
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
+    findNotes: findNotes,
+    countCheckinsAfter: countCheckinsAfter,
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     normalizeBackup: normalizeBackup,
@@ -6408,6 +6540,7 @@ body.picking .app-main {
   var state = {
     mode: adapter.isGas ? 'gas' : 'local',
     demo: false,
+    noteQuery: '',
     loading: true,
     loadError: '',
     today: Analytics.todayYMD(),
@@ -6617,13 +6750,37 @@ body.picking .app-main {
         '</div>'
       );
     }
-    if (state.dailyCore.length > 0 || state.dailyLog.length > 0) return '';
+    if (state.dailyCore.length > 0 || state.dailyLog.length > 0) return renderBackupBanner();
     return (
       '<div class="local-banner">' +
       '<div>Everything stays in this browser. Want to see the grid and charts first?</div>' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="load-demo">View demo</button>' +
       '</div>'
     );
+  }
+
+  var BACKUP_EVERY = 14;
+
+  /** Local version only: a browser clean-up deletes the data, so after two weeks of days it asks for a copy. */
+  function renderBackupBanner() {
+    var last = prefs.lastBackup || '';
+    var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
+    if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
+    return (
+      '<div class="local-banner">' +
+      '<div><strong>' + (last ? 'Last backup: ' + esc(formatShortDate(last)) + '.' : 'You have no backup yet.') + '</strong> Your days are only in this browser.</div>' +
+      '<div class="local-banner-actions">' +
+      '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">Download backup</button>' +
+      '<button type="button" class="btn btn-sm" data-action="backup-later">Later</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** The days saved so far are now in a file. */
+  function markBackup() {
+    if (state.demo) return;
+    prefs.lastBackup = state.today;
+    adapter.savePrefs(prefs);
   }
 
   function reloadFrom(data) {
@@ -7648,6 +7805,7 @@ body.picking .app-main {
       return (
         '<div class="activity-line">' +
         '<div><strong>' + esc(a.name) + '</strong><small>' + (a.currentStreak > 0 ? a.currentStreak + (a.currentStreak === 1 ? ' day' : ' days') + ' in a row · ' : '') + 'best ' + a.maxStreak + '</small></div>' +
+        '<div class="strength" role="img" aria-label="Strength ' + a.strength + ' out of 100"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
       );
@@ -7691,7 +7849,7 @@ body.picking .app-main {
       '</div>' +
 
       '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:8px;">How often</h3>' + (activitiesHtml || '<div class="card-subtitle">No activity in this period.</div>') + '</section>' +
+      '<section class="card"><h3 class="card-title">How often</h3><div class="card-subtitle" style="margin-bottom:8px;">The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day</div>' + (activitiesHtml || '<div class="card-subtitle">No activity in this period.</div>') + '</section>' +
       '<section class="card"><h3 class="card-title" style="margin-bottom:8px;">Often together</h3><div class="card-subtitle" style="margin-bottom:8px;">What comes up most often when you feel:</div><div class="toolbar-group">' + oftenButtons + '</div>' + oftenList + '</section>' +
       '</div>'
     );
@@ -7892,7 +8050,33 @@ body.picking .app-main {
       '</section>' +
 
       '<section class="card"><div class="card-header"><div><h3 class="card-title">Symptom report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + symBody + '</section>' +
-      '<section class="card"><div class="card-header"><div><h3 class="card-title">Sleep report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + sleepBody + '</section>'
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">Sleep report</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + sleepBody + '</section>' +
+      renderNotesCard()
+    );
+  }
+
+  /** The notes of every day, not only of the chosen period: looking for one matters more than when it was. */
+  function renderNotesList() {
+    var found = Analytics.findNotes(state.dailyCore, state.noteQuery);
+    if (found.length === 0) return '<div class="card-subtitle">No note with these words.</div>';
+    return limitRows('notes', found.map(function (n) {
+      var mood = Seed.MOOD_BY_VALUE[n.mood];
+      return (
+        '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(n.date) + '">' +
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) + '</small>' +
+        '<span>' + esc(n.note) + '</span></button>'
+      );
+    }), 8);
+  }
+
+  function renderNotesCard() {
+    var total = Analytics.findNotes(state.dailyCore, '').length;
+    if (total === 0) return '';
+    return (
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">Notes</h3>' +
+      '<div class="card-subtitle">All ' + total + ', newest first. Tap one to open its day</div></div></div>' +
+      '<input type="search" class="text-input" id="note-search" value="' + esc(state.noteQuery) + '" placeholder="Search your notes" aria-label="Search your notes" />' +
+      '<div id="note-list">' + renderNotesList() + '</div></section>'
     );
   }
 
@@ -7994,11 +8178,17 @@ body.picking .app-main {
       '</section>' +
 
       '<section class="card">' +
-      '<h3 class="card-title" style="margin-bottom:10px;">Backup and export</h3>' +
+      '<h3 class="card-title">Backup and export</h3>' +
+      '<div class="card-subtitle" style="margin-bottom:10px;">' +
+      (state.mode === 'gas' ? 'Your Google Sheet also keeps its own version history. ' : '') +
+      (prefs.lastBackup ? 'Last backup from this device: ' + esc(formatShortDate(prefs.lastBackup)) : 'No backup from this device yet') + '</div>' +
       '<div class="toolbar-group" style="margin-bottom:12px;">' +
       '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">Download backup</button>' +
       '<label class="btn btn-sm file-btn">Restore backup<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
       '<button type="button" class="btn btn-sm" data-action="export-csv">Export CSV</button>' +
+      '</div>' +
+      '<h4 class="sub-heading">Import</h4>' +
+      '<div class="toolbar-group" style="margin-bottom:12px;">' +
       '<label class="btn btn-sm file-btn">Import Fitbit sleep<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label>' +
       '</div>' +
       '<div class="toolbar-group" style="margin-bottom:12px;">' +
@@ -8009,6 +8199,7 @@ body.picking .app-main {
       '</select>' +
       '<label class="btn btn-sm file-btn">Import Online Time Diary<input type="file" id="import-diary-input" accept=".json,application/json" /></label>' +
       '</div>' +
+      '<h4 class="sub-heading">Your list</h4>' +
       '<div class="toolbar-group">' +
       (globalThis.TRACKER_INFO_BOX ? '<label class="toggle-label"><input type="checkbox" id="pref-hide-support"' + (prefs.hideSupportBox ? ' checked' : '') + '/> Hide the info box</label>' : '') +
       '<button type="button" class="btn btn-sm" data-action="restore-list">Restore initial list</button>' +
@@ -8863,6 +9054,12 @@ body.picking .app-main {
         dailyLog: state.dailyLog
       };
       downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', JSON.stringify(payload, null, 2), 'application/json');
+      markBackup();
+      render();
+    } else if (action === 'backup-later') {
+      prefs.backupLater = state.today;
+      adapter.savePrefs(prefs);
+      render();
     } else if (action === 'export-csv') {
       downloadFile('tracker_export_' + state.today + '.csv', buildFullCsv(), 'text/csv;charset=utf-8');
     } else if (action === 'print-report') {
@@ -8954,7 +9151,10 @@ body.picking .app-main {
     // While typing, save without redrawing
     document.addEventListener('input', function (e) {
       var ymd = state.selectedDate;
-      if (e.target.id === 'daily-note-input') {
+      if (e.target.id === 'note-search') {
+        state.noteQuery = e.target.value;
+        document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
@@ -9128,6 +9328,7 @@ body.picking .app-main {
           ' items. It will replace the ' + current + ' days you have now. Continue?')) return null;
       return adapter.importBackup(backup.data).then(function (data) {
         state.picker = null;
+        markBackup();
         reloadFrom(data);
         updateSyncBadge();
         window.alert('Backup restored.');
