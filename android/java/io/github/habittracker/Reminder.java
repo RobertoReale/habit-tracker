@@ -20,13 +20,12 @@ public final class Reminder extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (SHOW.equals(intent.getAction())
-            || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) && missedToday(new Store(context))) show(context);
-        schedule(context);
+        if (SHOW.equals(intent.getAction())) show(context);
+        schedule(context, missedToday(new Store(context)));
         UsageJob.schedule(context);
     }
 
-    /** The phone was off at the time of the reminder. */
+    /** The phone was off, or its clock jumped, at the time of the reminder. */
     private static boolean missedToday(Store store) {
         ZonedDateTime now = ZonedDateTime.now();
         return store.reminderOn() && !now.toLocalTime().isBefore(LocalTime.of(store.hour(), store.minute()))
@@ -34,6 +33,11 @@ public final class Reminder extends BroadcastReceiver {
     }
 
     static void schedule(Context context) {
+        schedule(context, false);
+    }
+
+    /** A missed reminder waits two minutes: Android can lose a notification sent while it is still starting. */
+    private static void schedule(Context context, boolean missed) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0,
             new Intent(context, Reminder.class).setAction(SHOW),
@@ -45,7 +49,8 @@ public final class Reminder extends BroadcastReceiver {
         }
         ZonedDateTime now = ZonedDateTime.now();
         ZonedDateTime next = now.withHour(store.hour()).withMinute(store.minute()).withSecond(0).withNano(0);
-        if (!next.isAfter(now)) next = next.plusDays(1);
+        if (missed) next = now.plusMinutes(2);
+        else if (!next.isAfter(now)) next = next.plusDays(1);
         long time = next.toInstant().toEpochMilli();
         if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);

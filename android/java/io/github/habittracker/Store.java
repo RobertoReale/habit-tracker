@@ -7,6 +7,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -40,6 +41,8 @@ final class Store {
 
     void setReminder(boolean on, int hour, int minute) {
         prefs.edit().putBoolean("reminder", on).putInt("hour", hour).putInt("minute", minute).apply();
+        // A time that is already past today starts tomorrow: today's was not missed.
+        if (on && !LocalTime.now().isBefore(LocalTime.of(hour, minute))) setReminded(LocalDate.now());
     }
 
     /** The last day the reminder was shown, to make up for one missed while the phone was off. */
