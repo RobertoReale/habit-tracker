@@ -23,7 +23,6 @@ final class Ui {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(20), dp(12), dp(20), dp(24));
         ScrollView scroll = new ScrollView(activity);
-        scroll.setClipToPadding(false);
         scroll.addView(column);
         scroll.setOnApplyWindowInsetsListener((v, all) -> {
             Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
