@@ -63,35 +63,115 @@
     }
   };
 
+  function nodeCrypto() {
+    return require('node:crypto');
+  }
+
+  /** Text and JSON answers of ContentService. */
+  function TextOutput(text) {
+    this.content = text;
+    this.mimeType = 'TEXT';
+  }
+  TextOutput.prototype = {
+    getContent: function () { return this.content; },
+    getMimeType: function () { return this.mimeType; },
+    setMimeType: function (m) { this.mimeType = m; return this; }
+  };
+
+  /**
+   * The caller is the owner by default. Set `activeUser` to '' for an anonymous visitor, or to another
+   * address for another account. `inSheet` = run from the Sheet's menu: otherwise getUi() throws, as it
+   * does in a web app. Every alert is kept in `alerts` and answered with `uiAnswer`.
+   */
   function createServices() {
     var sheets = {};
     var props = {};
-    return {
+    var services;
+    var ui = {
+      ButtonSet: { OK: 'OK', YES_NO: 'YES_NO' },
+      Button: { OK: 'OK', YES: 'YES', NO: 'NO' },
+      alert: function () {
+        services.alerts.push(Array.prototype.join.call(arguments, '\n'));
+        return services.uiAnswer;
+      },
+      createMenu: function () {
+        var menu = {
+          addItem: function (label, fn) { services.menu.push(fn); return menu; },
+          addSeparator: function () { return menu; },
+          addToUi: function () {}
+        };
+        return menu;
+      }
+    };
+    services = {
       sheets: sheets,
+      properties: props,
+      activeUser: 'owner@example.com',
+      effectiveUser: 'owner@example.com',
+      inSheet: false,
+      uiAnswer: 'YES',
+      alerts: [],
+      menu: [],
+      // Times the spreadsheet was opened: 0 means no sheet was read or written.
+      opened: 0,
       SpreadsheetApp: {
         getActiveSpreadsheet: function () {
+          services.opened++;
           return {
             getSheetByName: function (n) { return sheets[n] || null; },
             insertSheet: function (n) { sheets[n] = new FakeSheet(n); return sheets[n]; }
           };
+        },
+        getUi: function () {
+          if (!services.inSheet) throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
+          return ui;
         }
       },
       PropertiesService: {
         getDocumentProperties: function () {
           return {
             getProperty: function (k) { return props[k] || null; },
-            setProperty: function (k, v) { props[k] = v; }
+            setProperty: function (k, v) { props[k] = v; },
+            deleteProperty: function (k) { delete props[k]; }
           };
         }
       },
       LockService: { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } },
-      Session: { getScriptTimeZone: function () { return 'Etc/UTC'; } },
+      Session: {
+        getScriptTimeZone: function () { return 'Etc/UTC'; },
+        getActiveUser: function () { return { getEmail: function () { return services.activeUser; } }; },
+        getEffectiveUser: function () { return { getEmail: function () { return services.effectiveUser; } }; }
+      },
+      ScriptApp: {
+        getService: function () { return { getUrl: function () { return 'https://script.google.com/macros/s/example/exec'; } }; }
+      },
+      HtmlService: {
+        createHtmlOutputFromFile: function (file) {
+          var page = { file: file };
+          ['setTitle', 'addMetaTag'].forEach(function (m) { page[m] = function () { return page; }; });
+          return page;
+        }
+      },
+      ContentService: {
+        MimeType: { TEXT: 'TEXT', JSON: 'JSON' },
+        createTextOutput: function (text) { return new TextOutput(text); }
+      },
       Utilities: {
+        DigestAlgorithm: { SHA_256: 'sha256' },
+        Charset: { UTF_8: 'utf8' },
         formatDate: function (d) {
           return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        },
+        getUuid: function () { return nodeCrypto().randomUUID(); },
+        // Like Google: bytes are signed, from -128 to 127.
+        computeDigest: function (algorithm, text, charset) {
+          return Array.prototype.map.call(nodeCrypto().createHash(algorithm).update(text, charset).digest(), function (b) {
+            return b > 127 ? b - 256 : b;
+          });
         }
       }
     };
+    return services;
   }
 
   /** Mimics google.script.run: `call(name, argument)` runs the backend or throws. */
