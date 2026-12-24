@@ -59,6 +59,13 @@ final class MathTest {
             event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:10", off, "a", "1"),
             event("2026-12-10T10:10", on, "a", "2"), event("2026-12-10T10:11", UsageMath.STOPPED, "a", "1"),
             event("2026-12-10T10:30", off, "a", "2")));
+        check("one screen over another of the same kind, and back", "10=31", minutes("2026-12-10T20:00",
+            event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:01", off, "a", "1"),
+            event("2026-12-10T10:01", on, "a", "1"), event("2026-12-10T10:02", UsageMath.STOPPED, "a", "1"),
+            event("2026-12-10T10:20", off, "a", "1"), event("2026-12-10T10:20", on, "a", "1"),
+            event("2026-12-10T10:21", UsageMath.STOPPED, "a", "1"), event("2026-12-10T10:31", off, "a", "1")));
+        check("closed without a pause", "10=5", minutes("2026-12-10T20:00",
+            event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:05", UsageMath.STOPPED, "a", "1")));
         check("two chosen apps side by side count once", "10=40", minutes("2026-12-10T20:00",
             event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:10", on, "b", "1"),
             event("2026-12-10T10:30", off, "a", "1"), event("2026-12-10T10:40", off, "b", "1")));
@@ -98,6 +105,13 @@ final class MathTest {
         check("an interrupted night", "{2026-12-10=7.0}", NightMath.perDay(List.of(
             slept("2026-12-10T00:00", "2026-12-10T03:00", 3, "w"),
             slept("2026-12-10T04:00", "2026-12-10T08:00", 4, "w"))).toString());
+        check("interrupted around midnight", "{2026-12-10=7.75}", NightMath.perDay(List.of(
+            slept("2026-12-10T00:30", "2026-12-10T07:00", 6.5, "w"),
+            slept("2026-12-09T22:30", "2026-12-09T23:45", 1.25, "w"))).toString());
+        check("a long nap after a night in pieces", "{2026-12-10=5.0}", NightMath.perDay(List.of(
+            slept("2026-12-10T00:00", "2026-12-10T02:30", 2.5, "w"),
+            slept("2026-12-10T03:00", "2026-12-10T05:30", 2.5, "w"),
+            slept("2026-12-10T14:00", "2026-12-10T16:45", 2.75, "w"))).toString());
         check("two apps with the same night", "{2026-12-10=7.0}", NightMath.perDay(List.of(
             slept("2026-12-09T23:00", "2026-12-10T06:30", 7, "w"),
             slept("2026-12-09T23:05", "2026-12-10T06:30", 6.8, "p"))).toString());

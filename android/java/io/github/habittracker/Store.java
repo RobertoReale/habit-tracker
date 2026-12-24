@@ -42,6 +42,10 @@ final class Store {
         prefs.edit().putBoolean("reminder", on).putInt("hour", hour).putInt("minute", minute).apply();
     }
 
+    /** The last day the reminder was shown, to make up for one missed while the phone was off. */
+    String reminded() { return prefs.getString("reminded", ""); }
+    void setReminded(LocalDate day) { prefs.edit().putString("reminded", day.toString()).apply(); }
+
     Set<String> apps() {
         return new HashSet<>(prefs.getStringSet("apps", Collections.emptySet()));
     }

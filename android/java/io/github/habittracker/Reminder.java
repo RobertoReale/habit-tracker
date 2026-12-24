@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
 
 /** The daily notification. Alarms are lost at every restart, so the system events set them again. */
@@ -18,9 +20,17 @@ public final class Reminder extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (SHOW.equals(intent.getAction())) show(context);
+        if (SHOW.equals(intent.getAction())
+            || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) && missedToday(new Store(context))) show(context);
         schedule(context);
         UsageJob.schedule(context);
+    }
+
+    /** The phone was off at the time of the reminder. */
+    private static boolean missedToday(Store store) {
+        ZonedDateTime now = ZonedDateTime.now();
+        return store.reminderOn() && !now.toLocalTime().isBefore(LocalTime.of(store.hour(), store.minute()))
+            && !store.reminded().equals(now.toLocalDate().toString());
     }
 
     static void schedule(Context context) {
@@ -41,7 +51,8 @@ public final class Reminder extends BroadcastReceiver {
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
     }
 
-    static void show(Context context) {
+    private static void show(Context context) {
+        new Store(context).setReminded(LocalDate.now());
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(
             new NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT));

@@ -70,6 +70,8 @@ Steps are saved only if the **Steps** item is on in **Items**, in thousands. To 
 
 - A value you typed, or an automatic one you emptied, stays as it is. Values filled in by the app show **auto**.
 - Android remembers which apps you used for only a few days. The app saves the totals twice a day on the phone, so opening the tracker every now and then is enough: up to 14 days are filled in.
+- The browser may keep the address, with those totals, in its history, which may be synced with your account.
+- After you change the apps to count, the last few days are counted again with the new list.
 - Today's values are partial, and are updated the next time you open the tracker from the app.
 - Naps are not counted as sleep.
 - Hours imported from Online Time Diary are added to the hours in apps. If you import them, leave Chrome out of the apps to count, or the same time may count twice.

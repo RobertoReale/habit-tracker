@@ -2,7 +2,7 @@
  * Builds the Android app with the Android SDK tools alone: no Gradle and no libraries.
  *
  *   node scripts/build-apk.js          → android/build/habit-tracker.apk, signed with your own key
- *   node scripts/build-apk.js --debug  → same, with a throwaway key: only to check that it works
+ *   node scripts/build-apk.js --debug  → habit-tracker-debug.apk, with a throwaway key: only to check that it works
  *   node scripts/build-apk.js --test   → only the tests of the calculations, on the PC
  *
  * Needs JAVA_HOME (JDK 17 or later) and, except for --test, ANDROID_HOME with the platform and the
@@ -68,6 +68,10 @@ function signingKey(debug) {
   var store = debug ? path.join(OUT, 'debug.keystore') : KEYSTORE;
   var passwordFile = debug ? path.join(OUT, 'debug-password.txt') : KEY_PASSWORD;
   if (!fs.existsSync(store)) {
+    if (!debug && fs.existsSync(passwordFile)) {
+      throw new Error('personal/android.keystore is missing but its password is there: put your copy of the key back. ' +
+        'For a new key, move android-key-password.txt away first.');
+    }
     fs.mkdirSync(path.dirname(store), { recursive: true });
     fs.writeFileSync(passwordFile, crypto.randomBytes(24).toString('hex'));
     jdk('keytool', ['-genkeypair', '-keystore', store, '-storetype', 'PKCS12', '-storepass:file', passwordFile,
@@ -100,7 +104,7 @@ function build(debug) {
   jdk('jar', ['--update', '--file', file('unsigned.apk'), '--no-manifest', '-C', OUT, 'classes.dex']);
 
   var key = signingKey(debug);
-  var apk = file('habit-tracker.apk');
+  var apk = file(debug ? 'habit-tracker-debug.apk' : 'habit-tracker.apk');
   run(path.join(tools, 'zipalign' + EXE), ['4', file('unsigned.apk'), apk]);
   var signer = path.join(tools, 'lib', 'apksigner.jar');
   jdk('java', ['-jar', signer, 'sign', '--ks', key.store, '--ks-pass', 'file:' + key.passwordFile, apk]);

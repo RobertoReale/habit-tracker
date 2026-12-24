@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,48 +37,44 @@ final class NightMath {
 
     /** Naps are left out, and when several apps report the same night only one is used. */
     static Map<LocalDate, Double> perDay(List<Session> sessions) {
-        Map<LocalDate, Map<String, List<Session>>> byDay = new TreeMap<>();
+        Map<String, List<Session>> bySource = new HashMap<>();
         for (Session s : sessions) {
-            if (s.asleep <= 0 || s.end <= s.start) continue;
-            byDay.computeIfAbsent(local(s.end, s.offset).toLocalDate(), d -> new HashMap<>())
-                .computeIfAbsent(s.source, k -> new ArrayList<>()).add(s);
+            if (s.asleep > 0 && s.end > s.start) bySource.computeIfAbsent(s.source, k -> new ArrayList<>()).add(s);
         }
         Map<LocalDate, Double> out = new TreeMap<>();
-        for (Map.Entry<LocalDate, Map<String, List<Session>>> day : byDay.entrySet()) {
-            long best = 0;
-            for (List<Session> list : day.getValue().values()) best = Math.max(best, night(list));
-            if (best > 0) out.put(day.getKey(), Math.min(24, best / 3_600_000.0));
+        for (List<Session> list : bySource.values()) {
+            for (List<Session> block : blocks(list)) {
+                Session first = block.get(0);
+                Session last = block.get(block.size() - 1);
+                long asleep = 0;
+                for (Session s : block) asleep += s.asleep;
+                int hour = local(first.start, first.offset).getHour();
+                if (asleep < SURELY_A_NIGHT && hour >= 6 && hour < 20) continue;
+                out.merge(local(last.end, last.offset).toLocalDate(), Math.min(24, asleep / 3_600_000.0), Math::max);
+            }
         }
         return out;
     }
 
-    /** The longest session, plus those next to it: a night with a long interruption is still one night. */
-    private static long night(List<Session> list) {
-        List<Session> rest = new ArrayList<>(list);
-        Session main = rest.get(0);
-        for (Session s : rest) if (s.asleep > main.asleep) main = s;
-        int hour = local(main.start, main.offset).getHour();
-        if (main.asleep < SURELY_A_NIGHT && hour >= 6 && hour < 20) return 0;
-
-        rest.remove(main);
-        long start = main.start;
-        long end = main.end;
-        long total = main.asleep;
-        for (boolean grew = true; grew; ) {
-            grew = false;
-            for (Session s : new ArrayList<>(rest)) {
-                if (s.end > start && s.start < end) {
-                    rest.remove(s); // the same sleep, reported twice
-                } else if (s.start - end <= MAX_GAP && start - s.end <= MAX_GAP) {
-                    rest.remove(s);
-                    start = Math.min(start, s.start);
-                    end = Math.max(end, s.end);
-                    total += s.asleep;
-                    grew = true;
-                }
-            }
+    /** Sessions next to each other go together: a night with a long interruption is still one night. */
+    private static List<List<Session>> blocks(List<Session> list) {
+        List<Session> longest = new ArrayList<>(list);
+        longest.sort(Comparator.comparingLong((Session s) -> s.asleep).reversed());
+        List<Session> kept = new ArrayList<>();
+        for (Session s : longest) {
+            // Two sessions at the same time are the same sleep, reported twice.
+            if (kept.stream().noneMatch(k -> s.end > k.start && s.start < k.end)) kept.add(s);
         }
-        return total;
+        kept.sort(Comparator.comparingLong(s -> s.start));
+
+        List<List<Session>> out = new ArrayList<>();
+        long end = 0;
+        for (Session s : kept) {
+            if (out.isEmpty() || s.start - end > MAX_GAP) out.add(new ArrayList<>());
+            out.get(out.size() - 1).add(s);
+            end = s.end;
+        }
+        return out;
     }
 
     private static LocalDateTime local(long time, ZoneOffset offset) {

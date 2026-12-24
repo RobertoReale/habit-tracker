@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         inFront = true;
         if (opened) {
-            finish();
+            finishAffinity(); // the settings too, if they were open below
             return;
         }
         if (busy) return;

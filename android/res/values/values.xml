@@ -37,7 +37,7 @@
     <string name="open_settings">Allow it from the app\'s settings.</string>
 
     <string name="privacy_title">How your data is used</string>
-    <string name="privacy_text">Habit Tracker reads the hours you slept and your steps to fill them in for you.\n\nIt has no internet access. When you open the tracker, it passes the daily totals of the last 14 days to your own private page in the browser, which saves them in your Google Sheet. They go nowhere else.\n\nYou can take the permission back at any time in Health Connect.</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept and your steps to fill them in for you.\n\nIt has no internet access. When you open the tracker, it passes the daily totals of the last 14 days to your own private page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
 
     <color name="background">#0f1117</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">

@@ -51,15 +51,24 @@ final class UsageMath {
         for (LocalDate d = first; !d.isAfter(today); d = d.plusDays(1)) out.put(d, 0L);
 
         Set<String> open = new HashSet<>();
+        Set<String> paused = new HashSet<>();
         long since = 0;
         for (Event e : events) {
             boolean wasOpen = !open.isEmpty();
             if (e.type == SCREEN_OFF || e.type == SHUTDOWN || e.type == STARTUP) {
                 open.clear();
+                paused.clear();
             } else if (apps.contains(e.app)) {
                 String key = e.app + '/' + e.screen;
-                if (e.type == RESUMED) open.add(key);
-                else if (e.type == PAUSED || e.type == STOPPED) open.remove(key);
+                if (e.type == RESUMED) {
+                    open.add(key);
+                } else if (e.type == PAUSED) {
+                    open.remove(key);
+                    paused.add(key);
+                } else if (e.type == STOPPED && !paused.contains(key)) {
+                    // After a pause it may be about an older screen of the same kind, under the one now open.
+                    open.remove(key);
+                }
             }
             if (!wasOpen && !open.isEmpty()) since = e.time;
             else if (wasOpen && open.isEmpty()) add(out, since, e.time, zone);
