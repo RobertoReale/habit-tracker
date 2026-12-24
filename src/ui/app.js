@@ -253,7 +253,7 @@
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
-      ? '<span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
+      ? ' <span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
       : '';
   }
 
@@ -1665,8 +1665,12 @@
 
   /* ================= ITEM PICKER (first run and from Items) ================= */
 
+  /** Days with automatic values only do not count: the Android app may fill them in before the first run. */
   function hasAnyDay() {
-    return state.dailyCore.length > 0 || state.dailyLog.length > 0;
+    return state.dailyCore.concat(state.dailyLog).some(function (row) {
+      var core = state.coreMap[row.date];
+      return !core || !core.auto || Analytics.isCheckinDay(row.date, state.coreMap, state.logMap);
+    });
   }
 
   /** The first run starts by choosing what to track. */
@@ -2820,6 +2824,13 @@
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));
   }
 
+  /** A half-typed number is not saved yet: put it back in the field after redrawing. */
+  function keepDraft(redraw) {
+    var typing = document.activeElement;
+    var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
+    redraw();
+    if (draft && document.getElementById(draft.id)) document.getElementById(draft.id).value = draft.value;
+  }
 
   /** Reloads the date: on start and when coming back after using another device. */
   function sync() {
@@ -2827,15 +2838,13 @@
     return adapter.loadBootstrap().then(function (data) {
       state.loading = false;
       state.loadError = '';
-      // A half-typed number is not saved yet: put it back in the field.
-      var typing = document.activeElement;
-      var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
-      reloadFrom(data);
-      synced = true;
-      takePhoneValues();
-      maybeStartPicker();
-      if (state.picker) render();
-      if (draft && document.getElementById(draft.id)) document.getElementById(draft.id).value = draft.value;
+      keepDraft(function () {
+        reloadFrom(data);
+        synced = true;
+        maybeStartPicker();
+        takePhoneValues();
+        if (state.picker) render();
+      });
       updateSyncBadge();
     }).catch(function (err) {
       state.syncStatus = 'error';
@@ -2886,7 +2895,7 @@
       sync();
       adapter.readHandoff().then(function (hash) {
         phoneValues = hash;
-        if (synced) takePhoneValues();
+        if (synced) keepDraft(takePhoneValues);
       });
     } else {
       updateSyncBadge();

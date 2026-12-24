@@ -185,6 +185,10 @@ function ensureSingleSheet_(ss, name, expectedHeaders) {
       }
     }
     if (missing.length > 0) {
+      var maxCols = sheet.getMaxColumns();
+      if (lastCol + missing.length > maxCols) {
+        sheet.insertColumnsAfter(maxCols, lastCol + missing.length - maxCols);
+      }
       sheet
         .getRange(1, lastCol + 1, 1, missing.length)
         .setValues([missing]);

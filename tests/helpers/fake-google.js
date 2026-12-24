@@ -8,6 +8,7 @@
   function FakeSheet(name) {
     this.name = name;
     this.maxRows = 1000;
+    this.maxColumns = 26;
     this.cells = {};
     this.formats = {};
     this.writes = 0;
@@ -16,6 +17,8 @@
   FakeSheet.prototype = {
     getMaxRows: function () { return this.maxRows; },
     insertRowsAfter: function (after, count) { this.maxRows += count; },
+    getMaxColumns: function () { return this.maxColumns; },
+    insertColumnsAfter: function (after, count) { this.maxColumns += count; },
     setFrozenRows: function () {},
     lastIndex: function (part) {
       return Object.keys(this.cells).reduce(function (max, key) {
@@ -25,7 +28,7 @@
     getLastRow: function () { return this.lastIndex(0); },
     getLastColumn: function () { return this.lastIndex(1); },
     getRange: function (row, col, rows, cols) {
-      if (row < 1 || rows < 1 || row + rows - 1 > this.maxRows) {
+      if (row < 1 || rows < 1 || row + rows - 1 > this.maxRows || col + cols - 1 > this.maxColumns) {
         throw new Error('The coordinates of the range are outside the dimensions of the sheet.');
       }
       var sheet = this;

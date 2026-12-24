@@ -3,7 +3,8 @@
  *
  * The `auto` column of a day holds, as JSON, the last automatic value of each source. A field follows
  * the automatic value only while it is empty and never filled, or still equal to the previous automatic
- * value: a typed value, or a field emptied by hand, stays as it is.
+ * value: a typed value, or an automatic one emptied by hand, stays as it is. The fields changed by hand
+ * are listed under `typed`, so they stay even if an automatic value happens to be the same one day.
  */
 (function (root) {
   'use strict';
@@ -30,6 +31,14 @@
     return key.indexOf('item:') === 0 && key.length > 5;
   }
 
+  function isField(key) {
+    return key === 'sleep_hours' || key === 'screen_hours' || isItemKey(key);
+  }
+
+  function isTyped(auto, field) {
+    return Boolean(auto.typed) && auto.typed.indexOf(field) !== -1;
+  }
+
   function isSource(key) {
     return CORE_SOURCES.indexOf(key) !== -1 || isItemKey(key);
   }
@@ -50,6 +59,10 @@
     Object.keys(obj).forEach(function (key) {
       if (isSource(key) && isValidValue(obj[key]) && !(isItemKey(key) && round2(obj[key]) === 0)) out[key] = obj[key];
     });
+    if (Array.isArray(obj.typed)) {
+      var typed = obj.typed.filter(function (f, i, all) { return typeof f === 'string' && isField(f) && all.indexOf(f) === i; });
+      if (typed.length > 0) out.typed = typed;
+    }
     return out;
   }
 
@@ -60,7 +73,7 @@
     }
     if (field === 'screen_hours') {
       if (auto.screen_phone === undefined && auto.screen_pc === undefined) return undefined;
-      return round2((auto.screen_phone || 0) + (auto.screen_pc || 0));
+      return Math.min(24, round2((auto.screen_phone || 0) + (auto.screen_pc || 0)));
     }
     return auto[field] === undefined ? undefined : round2(auto[field]);
   }
@@ -81,7 +94,8 @@
 
   function isAutomatic(core, log, field) {
     var cur = currentValue(core, log, field);
-    return cur !== '' && sameValue(autoValue(parseAuto(core && core.auto), field), cur);
+    var auto = parseAuto(core && core.auto);
+    return cur !== '' && !isTyped(auto, field) && sameValue(autoValue(auto, field), cur);
   }
 
   function fieldOf(key) {
@@ -106,7 +120,7 @@
    * @param {Object} log             item_id → value for that day
    * @param {Object} incoming        any of sleep_hours, screen_phone, screen_pc, item:<id> → number >= 0
    * @param {Array<string>} [typed]  fields set or cleared by hand along with these values (typedFields):
-   *                                 they win, only `auto` records the new value
+   *                                 they win, `auto` only records the new value and that they were typed
    * @returns {{corePatch: Object, logPatch: Object}}
    */
   function merge(core, log, incoming, typed) {
@@ -114,6 +128,12 @@
     var after = Object.assign({}, before);
     var fields = [];
     var changedAuto = false;
+
+    function markTyped(field) {
+      if (isTyped(after, field)) return;
+      after.typed = (after.typed || []).concat(field);
+      changedAuto = true;
+    }
 
     Object.keys(incoming || {}).forEach(function (key) {
       var val = incoming[key];
@@ -125,16 +145,19 @@
         changedAuto = true;
       }
       var field = fieldOf(key);
-      if (fields.indexOf(field) === -1 && (!typed || typed.indexOf(field) === -1)) fields.push(field);
+      if (typed && typed.indexOf(field) !== -1) markTyped(field);
+      else if (fields.indexOf(field) === -1) fields.push(field);
     });
 
     var corePatch = {};
     var logPatch = {};
     fields.forEach(function (field) {
+      if (isTyped(before, field)) return;
       var cur = currentValue(core, log, field);
       var prev = autoValue(before, field);
       var follows = cur === '' ? prev === undefined : sameValue(prev, cur);
       var next = autoValue(after, field);
+      if (!follows) markTyped(field);
       if (!follows || sameValue(next, cur)) return;
       if (isItemKey(field)) {
         logPatch[field.slice(5)] = next;

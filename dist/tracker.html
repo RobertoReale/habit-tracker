@@ -638,7 +638,6 @@ button:disabled {
 }
 
 .metric-label .auto-pill {
-  margin-left: 6px;
   padding: 1px 7px;
   font-size: 11px;
   vertical-align: 1px;
@@ -2868,7 +2867,8 @@ body.picking .app-main {
  *
  * The `auto` column of a day holds, as JSON, the last automatic value of each source. A field follows
  * the automatic value only while it is empty and never filled, or still equal to the previous automatic
- * value: a typed value, or a field emptied by hand, stays as it is.
+ * value: a typed value, or an automatic one emptied by hand, stays as it is. The fields changed by hand
+ * are listed under `typed`, so they stay even if an automatic value happens to be the same one day.
  */
 (function (root) {
   'use strict';
@@ -2895,6 +2895,14 @@ body.picking .app-main {
     return key.indexOf('item:') === 0 && key.length > 5;
   }
 
+  function isField(key) {
+    return key === 'sleep_hours' || key === 'screen_hours' || isItemKey(key);
+  }
+
+  function isTyped(auto, field) {
+    return Boolean(auto.typed) && auto.typed.indexOf(field) !== -1;
+  }
+
   function isSource(key) {
     return CORE_SOURCES.indexOf(key) !== -1 || isItemKey(key);
   }
@@ -2915,6 +2923,10 @@ body.picking .app-main {
     Object.keys(obj).forEach(function (key) {
       if (isSource(key) && isValidValue(obj[key]) && !(isItemKey(key) && round2(obj[key]) === 0)) out[key] = obj[key];
     });
+    if (Array.isArray(obj.typed)) {
+      var typed = obj.typed.filter(function (f, i, all) { return typeof f === 'string' && isField(f) && all.indexOf(f) === i; });
+      if (typed.length > 0) out.typed = typed;
+    }
     return out;
   }
 
@@ -2925,7 +2937,7 @@ body.picking .app-main {
     }
     if (field === 'screen_hours') {
       if (auto.screen_phone === undefined && auto.screen_pc === undefined) return undefined;
-      return round2((auto.screen_phone || 0) + (auto.screen_pc || 0));
+      return Math.min(24, round2((auto.screen_phone || 0) + (auto.screen_pc || 0)));
     }
     return auto[field] === undefined ? undefined : round2(auto[field]);
   }
@@ -2946,7 +2958,8 @@ body.picking .app-main {
 
   function isAutomatic(core, log, field) {
     var cur = currentValue(core, log, field);
-    return cur !== '' && sameValue(autoValue(parseAuto(core && core.auto), field), cur);
+    var auto = parseAuto(core && core.auto);
+    return cur !== '' && !isTyped(auto, field) && sameValue(autoValue(auto, field), cur);
   }
 
   function fieldOf(key) {
@@ -2971,7 +2984,7 @@ body.picking .app-main {
    * @param {Object} log             item_id → value for that day
    * @param {Object} incoming        any of sleep_hours, screen_phone, screen_pc, item:<id> → number >= 0
    * @param {Array<string>} [typed]  fields set or cleared by hand along with these values (typedFields):
-   *                                 they win, only `auto` records the new value
+   *                                 they win, `auto` only records the new value and that they were typed
    * @returns {{corePatch: Object, logPatch: Object}}
    */
   function merge(core, log, incoming, typed) {
@@ -2979,6 +2992,12 @@ body.picking .app-main {
     var after = Object.assign({}, before);
     var fields = [];
     var changedAuto = false;
+
+    function markTyped(field) {
+      if (isTyped(after, field)) return;
+      after.typed = (after.typed || []).concat(field);
+      changedAuto = true;
+    }
 
     Object.keys(incoming || {}).forEach(function (key) {
       var val = incoming[key];
@@ -2990,16 +3009,19 @@ body.picking .app-main {
         changedAuto = true;
       }
       var field = fieldOf(key);
-      if (fields.indexOf(field) === -1 && (!typed || typed.indexOf(field) === -1)) fields.push(field);
+      if (typed && typed.indexOf(field) !== -1) markTyped(field);
+      else if (fields.indexOf(field) === -1) fields.push(field);
     });
 
     var corePatch = {};
     var logPatch = {};
     fields.forEach(function (field) {
+      if (isTyped(before, field)) return;
       var cur = currentValue(core, log, field);
       var prev = autoValue(before, field);
       var follows = cur === '' ? prev === undefined : sameValue(prev, cur);
       var next = autoValue(after, field);
+      if (!follows) markTyped(field);
       if (!follows || sameValue(next, cur)) return;
       if (isItemKey(field)) {
         logPatch[field.slice(5)] = next;
@@ -3058,7 +3080,7 @@ body.picking .app-main {
   ];
 
   // How far back the values sent by the phone app may go.
-  var PHONE_DAYS = 35;
+  var PHONE_DAYS = 14;
 
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
@@ -4949,7 +4971,7 @@ body.picking .app-main {
         return;
       }
       var auto = Tracker.parseAuto(core && core.auto);
-      var next = Math.round(((auto.screen_phone || 0) + en.hours) * 100) / 100;
+      var next = Math.min(24, Math.round(((auto.screen_phone || 0) + en.hours) * 100) / 100);
       var cur = core && hasValue(core.screen_hours) ? Math.round(Number(core.screen_hours) * 100) / 100 : '';
       if (cur !== next) out.kept++;
     });
@@ -6626,7 +6648,7 @@ body.picking .app-main {
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
-      ? '<span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
+      ? ' <span class="pill-badge auto-pill" title="Filled in automatically. Change it and your value stays.">auto</span>'
       : '';
   }
 
@@ -8038,8 +8060,12 @@ body.picking .app-main {
 
   /* ================= ITEM PICKER (first run and from Items) ================= */
 
+  /** Days with automatic values only do not count: the Android app may fill them in before the first run. */
   function hasAnyDay() {
-    return state.dailyCore.length > 0 || state.dailyLog.length > 0;
+    return state.dailyCore.concat(state.dailyLog).some(function (row) {
+      var core = state.coreMap[row.date];
+      return !core || !core.auto || Analytics.isCheckinDay(row.date, state.coreMap, state.logMap);
+    });
   }
 
   /** The first run starts by choosing what to track. */
@@ -9193,6 +9219,13 @@ body.picking .app-main {
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));
   }
 
+  /** A half-typed number is not saved yet: put it back in the field after redrawing. */
+  function keepDraft(redraw) {
+    var typing = document.activeElement;
+    var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
+    redraw();
+    if (draft && document.getElementById(draft.id)) document.getElementById(draft.id).value = draft.value;
+  }
 
   /** Reloads the date: on start and when coming back after using another device. */
   function sync() {
@@ -9200,15 +9233,13 @@ body.picking .app-main {
     return adapter.loadBootstrap().then(function (data) {
       state.loading = false;
       state.loadError = '';
-      // A half-typed number is not saved yet: put it back in the field.
-      var typing = document.activeElement;
-      var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
-      reloadFrom(data);
-      synced = true;
-      takePhoneValues();
-      maybeStartPicker();
-      if (state.picker) render();
-      if (draft && document.getElementById(draft.id)) document.getElementById(draft.id).value = draft.value;
+      keepDraft(function () {
+        reloadFrom(data);
+        synced = true;
+        maybeStartPicker();
+        takePhoneValues();
+        if (state.picker) render();
+      });
       updateSyncBadge();
     }).catch(function (err) {
       state.syncStatus = 'error';
@@ -9259,7 +9290,7 @@ body.picking .app-main {
       sync();
       adapter.readHandoff().then(function (hash) {
         phoneValues = hash;
-        if (synced) takePhoneValues();
+        if (synced) keepDraft(takePhoneValues);
       });
     } else {
       updateSyncBadge();

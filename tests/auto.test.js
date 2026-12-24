@@ -142,5 +142,42 @@ test('Auto: fields set or cleared by hand along with the values win', function (
   assert.equal(res.corePatch.sleep_hours, undefined);
   assert.equal(res.corePatch.sleep_source, undefined);
   assert.equal(res.corePatch.screen_hours, 1);
-  assert.deepEqual(JSON.parse(res.corePatch.auto), { sleep_hours: 8, screen_pc: 1, 'item:met_steps': 5000 });
+  assert.deepEqual(JSON.parse(res.corePatch.auto), { sleep_hours: 8, screen_pc: 1, 'item:met_steps': 5000, typed: ['sleep_hours', 'item:met_steps'] });
+});
+
+test('Auto: a typed value stays even if an automatic one was the same for a while', function () {
+  var day = { core: { sleep_hours: 7.5, screen_hours: 3 }, log: { met_steps: 6 } };
+  [
+    { sleep_hours: 7.45, screen_phone: 3, 'item:met_steps': 6 },
+    { sleep_hours: 8.1, screen_phone: 4.2, 'item:met_steps': 9 }
+  ].forEach(function (values) {
+    day = apply(day.core, day.log, Auto.merge(day.core, day.log, values));
+    assert.equal(day.core.sleep_hours, 7.5);
+    assert.equal(day.core.screen_hours, 3);
+    assert.equal(day.log.met_steps, 6);
+    ['sleep_hours', 'screen_hours', 'item:met_steps'].forEach(function (field) {
+      assert.equal(Auto.isAutomatic(day.core, day.log, field), false);
+    });
+  });
+  // Nothing new: nothing to save
+  assert.deepEqual(Auto.merge(day.core, day.log, { sleep_hours: 8.1 }), { corePatch: {}, logPatch: {} });
+});
+
+test('Auto: a value typed over an automatic one stays when the automatic one catches up', function () {
+  var day = apply(undefined, {}, Auto.merge(undefined, {}, { sleep_hours: 8 }));
+  day.core.sleep_hours = 7;
+  day = apply(day.core, day.log, Auto.merge(day.core, day.log, { sleep_hours: 7 }));
+  day = apply(day.core, day.log, Auto.merge(day.core, day.log, { sleep_hours: 9 }));
+  assert.equal(day.core.sleep_hours, 7);
+});
+
+test('Auto: phone and PC time together never exceed a day', function () {
+  var day = apply(undefined, {}, Auto.merge(undefined, {}, { screen_phone: 14, screen_pc: 11 }));
+  assert.equal(day.core.screen_hours, 24);
+  assert.equal(Auto.isAutomatic(day.core, day.log, 'screen_hours'), true);
+});
+
+test('Auto: the list of typed fields is cleaned', function () {
+  assert.deepEqual(Auto.parseAuto('{"typed":["sleep_hours","sleep_hours","mood",3,"item:a"]}'), { typed: ['sleep_hours', 'item:a'] });
+  assert.deepEqual(Auto.parseAuto('{"typed":"sleep_hours"}'), {});
 });

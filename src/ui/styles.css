@@ -627,7 +627,6 @@ button:disabled {
 }
 
 .metric-label .auto-pill {
-  margin-left: 6px;
   padding: 1px 7px;
   font-size: 11px;
   vertical-align: 1px;

@@ -157,10 +157,10 @@ test('Automatic values never fill a field set or cleared in the same call', func
   ]);
   var boot = b.call('apiGetBootstrap');
   assert.equal(boot.dailyCore[0].sleep_hours, '');
-  assert.deepEqual(JSON.parse(boot.dailyCore[0].auto), { sleep_hours: 8, 'item:met_steps': 5000 });
+  assert.deepEqual(JSON.parse(boot.dailyCore[0].auto), { sleep_hours: 8, 'item:met_steps': 5000, typed: ['sleep_hours', 'item:met_steps'] });
   assert.deepEqual(boot.dailyLog, []);
   assert.equal(boot.dailyCore[1].screen_hours, 2);
-  assert.deepEqual(JSON.parse(boot.dailyCore[1].auto), { screen_phone: 3 });
+  assert.deepEqual(JSON.parse(boot.dailyCore[1].auto), { screen_phone: 3, typed: ['screen_hours'] });
 
   // Later calls keep them, since `auto` now has a value for them
   b.call('apiSaveDays', [{ date: '2026-05-03', autoValues: { sleep_hours: 9 } }, { date: '2026-05-04', autoValues: { screen_phone: 4 } }]);
@@ -176,6 +176,7 @@ test('An old Sheet without the auto column gains it and keeps its data', functio
     ss.insertSheet('Config_Items');
     ss.insertSheet('Daily_Log');
     var core = ss.insertSheet('Daily_Core');
+    core.maxColumns = 10; // the unused columns were deleted
     core.formats[1] = '@';
     core.getRange(1, 1, 2, old.length).setValues([old, ['2026-04-01', 4, 7.5, 'manual', 2, 'old note', false, '', '', '']]);
   });
@@ -186,7 +187,7 @@ test('An old Sheet without the auto column gains it and keeps its data', functio
   assert.equal(core[0].mood, 4);
   assert.equal(core[0].note, 'old note');
   assert.equal(core[0].screen_hours, 2);
-  assert.deepEqual(JSON.parse(core[0].auto), { screen_phone: 5 });
+  assert.deepEqual(JSON.parse(core[0].auto), { screen_phone: 5, typed: ['screen_hours'] });
 });
 
 test('A year of automatic values makes one write per tab', function () {

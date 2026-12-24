@@ -28,7 +28,7 @@
   ];
 
   // How far back the values sent by the phone app may go.
-  var PHONE_DAYS = 35;
+  var PHONE_DAYS = 14;
 
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
@@ -1919,7 +1919,7 @@
         return;
       }
       var auto = Tracker.parseAuto(core && core.auto);
-      var next = Math.round(((auto.screen_phone || 0) + en.hours) * 100) / 100;
+      var next = Math.min(24, Math.round(((auto.screen_phone || 0) + en.hours) * 100) / 100);
       var cur = core && hasValue(core.screen_hours) ? Math.round(Number(core.screen_hours) * 100) / 100 : '';
       if (cur !== next) out.kept++;
     });
