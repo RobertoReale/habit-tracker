@@ -45,6 +45,7 @@
     coreMap: {},
     logMap: {},
     modalItem: null,
+    scalePick: null,
     picker: null,
     syncStatus: 'saved',
     syncError: ''
@@ -333,13 +334,23 @@
     return value === 0 ? 1 : -1;
   }
 
+  function isScale(item) {
+    return Boolean(item) && Analytics.scaleMax(item) > 1;
+  }
+
+  /** Eleven values are too many to reach tap after tap: the 0-10 scale opens a number pad. */
+  function usesPad(item) {
+    return Boolean(item) && item.input_type === 'scale_0_10';
+  }
+
   function habitMark(item, value) {
     if (value < 0) return ICON_NO;
     if (value === 0) return '';
-    return item.input_type === 'scale_0_3' ? String(value) : ICON_YES;
+    return isScale(item) ? String(value) : ICON_YES;
   }
 
-  function habitAnswerText(value) {
+  function habitAnswerText(item, value) {
+    if (value > 0 && isScale(item)) return value + ' out of ' + Analytics.scaleMax(item);
     return value > 0 ? 'done' : value < 0 ? 'not done' : 'not answered';
   }
 
@@ -396,7 +407,7 @@
           var skipped = value === 0 && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(h.item_id, d);
           return (
             '<button type="button" class="day-cell' + (value > 0 ? ' yes' : value < 0 ? ' no' : '') + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
-            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(value)) + '"><span>' + (skipped ? '·' : habitMark(h, value)) + '</span></button>'
+            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(h, value)) + '"><span>' + (skipped ? '·' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
         '</div>'
@@ -541,7 +552,7 @@
         var isOn = val > 0;
         var activeClass = '';
         if (isOn) {
-          activeClass = sym.input_type === 'scale_0_3' ? ' active-lvl-' + Math.min(3, Math.max(1, val)) : ' active-lvl-2';
+          activeClass = ' active-lvl-' + Analytics.scaleLevel(sym, val);
         }
         var intensityBar = '';
         if (sym.input_type === 'scale_0_3' && isOn) {
@@ -559,12 +570,12 @@
           '<div class="tap-chip sym-chip' + activeClass + '">' +
           '<button type="button" class="tap-chip-main" data-action="toggle-item" data-id="' + esc(sym.item_id) + '" aria-pressed="' + isOn + '">' +
           '<span class="tap-chip-left">' +
-          '<span class="check-circle">' + (isOn ? (sym.input_type === 'scale_0_3' ? val : '✓') : '') + '</span>' +
+          '<span class="check-circle">' + (isOn ? (isScale(sym) ? val : '✓') : '') + '</span>' +
           '<span class="tap-chip-name">' + esc(sym.name) + '</span>' +
           '</span>' +
           (isOn && sym.input_type === 'scale_0_3'
             ? '<span class="pill-badge warn">' + esc(Seed.SCALE_0_3_LABELS.negative[val] || val) + '</span>'
-            : '') +
+            : isOn && usesPad(sym) ? '<span class="pill-badge warn">' + val + ' / 10</span>' : '') +
           '</button>' +
           intensityBar +
           '</div>';
@@ -742,8 +753,8 @@
               mark = habitMark(item, val);
               btnCls += ' grid-mark-ok';
             } else {
-              mark = item.input_type === 'scale_0_3' ? String(val) : '✓';
-              btnCls += ' grid-sym-' + (item.input_type === 'scale_0_3' ? Math.min(3, Math.max(1, val)) : 2);
+              mark = isScale(item) ? String(val) : '✓';
+              btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
           } else if (val < 0) {
             mark = ICON_NO;
@@ -758,7 +769,7 @@
             '<td class="' + tdCls + '">' +
             '<button type="button" class="' + btnCls + '" data-action="' + (item.block === 'metrics' ? 'open-day' : 'grid-toggle') + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
             (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
-            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (item.block === 'habits' ? habitAnswerText(val) : val > 0 ? (item.input_type === 'boolean' ? 'yes' : formatHoursValue(val)) : 'no')) + '">' +
+            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (item.block === 'habits' ? habitAnswerText(item, val) : val > 0 ? (item.input_type === 'boolean' ? 'yes' : formatHoursValue(val)) : 'no')) + '">' +
             mark +
             '</button>' +
             '</td>'
@@ -796,7 +807,7 @@
     var sleepSvg = Charts.renderGridSleepChartSvg(dates, dayW, state.coreMap);
     var moodSvg = Charts.renderGridMoodChartSvg(dates, dayW, state.coreMap, function (d) {
       return allSymptoms.some(function (s) {
-        return Number((state.logMap[d] && state.logMap[d][s.item_id]) || 0) >= (s.input_type === 'scale_0_3' ? 2 : 1);
+        return Analytics.scaleLevel(s, (state.logMap[d] || {})[s.item_id]) >= 2;
       });
     });
 
@@ -1014,7 +1025,7 @@
           return (
             '<tr>' +
             '<td><strong>' + esc(formatShortDate(ep.date)) + '</strong></td>' +
-            '<td data-label="Intensity">' + (focus.input_type === 'scale_0_3' ? ep.level + '/3' : 'Yes') + '</td>' +
+            '<td data-label="Intensity">' + (isScale(focus) ? ep.level + '/' + Analytics.scaleMax(focus) : 'Yes') + '</td>' +
             '<td data-label="When">' + (ep.time ? esc(ep.time) : '—') + '</td>' +
             '<td data-label="Sleep (last night / before)">' + esc(sleepStr) + '</td>' +
             '<td class="wide-cell">' + (details.length > 0 ? esc(details.join(' · ')) : '<span style="color:var(--text-dim);">No notes</span>') + '</td>' +
@@ -1031,7 +1042,7 @@
       '<section class="card">' +
       '<div class="card-header"><div><h3 class="card-title">Focus: ' + name + '</h3><div class="card-subtitle">' + esc(range.label) + ' · When it shows up and what goes with it</div></div>' + picker + '</div>' +
       kpis +
-      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone())) +
+      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus))) +
       '<div class="card-subtitle" style="margin-top:6px;">Line = hours of sleep · Orange bars = days with ' + name + '</div>' +
       '</section>' +
 
@@ -1390,8 +1401,8 @@
   }
 
   function formatIntensity(row) {
-    if (row.daysCount === 0 || row.item.input_type !== 'scale_0_3') return '—';
-    return num(row.avgIntensity, 1) + ' / 3';
+    if (row.daysCount === 0 || !isScale(row.item)) return '—';
+    return num(row.avgIntensity, 1) + ' / ' + Analytics.scaleMax(row.item);
   }
 
   function renderStatsReports(range) {
@@ -1425,7 +1436,7 @@
         symRep.breakdown.filter(function (row) { return row.daysCount > 0; }).map(function (row) {
           var prefix = row.parent_id ? '↳ ' : '';
           return (
-            '<tr><td>' + esc(prefix + row.name) + (row.item.input_type === 'scale_0_3' ? '<small class="phone-only">intensity ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
+            '<tr><td>' + esc(prefix + row.name) + (isScale(row.item) ? '<small class="phone-only">intensity ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name, Analytics.scaleMax(row.item)) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
             formatIntensity(row) +
             '</td></tr>'
           );
@@ -1503,7 +1514,7 @@
         var groupTitle = titleBefore[v.item_id]
           ? '<div class="habit-group-title">' + esc(titleBefore[v.item_id]) + '</div>'
           : '';
-        var typeBadge = v.input_type === 'scale_0_3' ? '0–3 scale' : v.input_type === 'number' ? 'Hours / Number' : 'Yes/No tick';
+        var typeBadge = isScale(v) ? '0–' + Analytics.scaleMax(v) + ' scale' : v.input_type === 'number' ? 'Hours / Number' : 'Yes/No tick';
         var siblings = getSiblings(v);
         var sibIdx = siblings.findIndex(function (s) { return s.item_id === v.item_id; });
         return (
@@ -1533,6 +1544,7 @@
           '<div class="toolbar-group">' +
           '<button type="button" class="btn btn-sm" data-action="bulk-symptoms-mode" data-mode="boolean">All: yes/no tick</button>' +
           '<button type="button" class="btn btn-sm" data-action="bulk-symptoms-mode" data-mode="scale_0_3">All: 0–3 scale</button>' +
+          '<button type="button" class="btn btn-sm" data-action="bulk-symptoms-mode" data-mode="scale_0_10">All: 0–10 scale</button>' +
           '</div>';
       }
 
@@ -1811,7 +1823,7 @@
     show('m-goal', block === 'habits');
     show('m-parent', block === 'symptoms' && document.getElementById('m-parent').options.length > 1);
     Array.prototype.forEach.call(type.options, function (o) {
-      o.hidden = o.disabled = block === 'metrics' ? o.value === 'scale_0_3' : o.value === 'number';
+      o.hidden = o.disabled = block === 'metrics' ? o.value.indexOf('scale_') === 0 : o.value === 'number';
     });
     if (type.selectedOptions[0] && type.selectedOptions[0].disabled) {
       type.value = block === 'metrics' ? 'number' : 'boolean';
@@ -1820,11 +1832,77 @@
 
   function closeModal() {
     state.modalItem = null;
+    state.scalePick = null;
     renderModal();
   }
+
+  function openScalePad(itemId, ymd) {
+    state.scalePick = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  function renderScalePad(rootEl) {
+    var item = getItemById(state.scalePick.id);
+    var value = habitValue(item.item_id, state.scalePick.date);
+    var isHabit = item.block === 'habits';
+    var numbers = [];
+    for (var n = 0; n <= 10; n++) {
+      var selected = n === 0 ? value < 0 : value === n;
+      numbers.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit ? ' positive' : '') +
+        (selected ? ' selected' : '') + '" data-action="pick-scale" data-val="' + n + '" aria-pressed="' + selected + '">' + n + '</button>');
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(state.scalePick.date)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close">✕</button></div>' +
+      '<div class="scale-pad">' + numbers.join('') + '</div>' +
+      '<div class="scale-pad-ends"><span>0 = ' + (isHabit ? 'not done' : 'none') + '</span><span>10 = maximum</span></div>' +
+      (isHabit && value !== 0 ? '<button type="button" class="btn btn-sm" data-action="pick-scale" data-val="">Clear answer</button>' : '') +
+      '</div></div>';
+    (rootEl.querySelector('.pad-btn.selected') || rootEl.querySelector('.pad-btn')).focus();
+  }
+
+  /**
+   * Changes how items are logged. Moving to or from the 0-10 scale also rewrites the days already
+   * logged, so old and new values stay comparable. Returns false if the user cancels.
+   */
+  function changeInputType(items, newType) {
+    var byDate = {};
+    var losesDetail = false;
+    items.forEach(function (item) {
+      var oldType = item.input_type;
+      if (oldType === newType || oldType === 'number' || newType === 'number') return;
+      state.dailyLog.forEach(function (row) {
+        if (row.item_id !== item.item_id) return;
+        var next = Analytics.convertScaleValue(row.value, oldType, newType);
+        if (next === Number(row.value)) return;
+        if (oldType === 'scale_0_10') losesDetail = true;
+        if (!byDate[row.date]) byDate[row.date] = {};
+        byDate[row.date][item.item_id] = next;
+      });
+    });
+    var days = Object.keys(byDate).length;
+    if (days > 0) {
+      var rule = losesDetail
+        ? 'to 3 levels (1–3 → 1, 4–6 → 2, 7–10 → 3). The exact numbers cannot be recovered.'
+        : 'to the 0–10 scale (1 → 2, 2 → 5, 3 → 8, a plain tick → 5).';
+      if (!window.confirm(days + ' logged days will be converted ' + rule + ' Continue?')) return false;
+      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+      rebuildMaps();
+    }
+    items.forEach(function (item) { item.input_type = newType; });
+    return true;
+  }
+
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
+    if (state.scalePick) {
+      renderScalePad(rootEl);
+      return;
+    }
     if (!state.modalItem) {
       rootEl.innerHTML = '';
       return;
@@ -1854,6 +1932,7 @@
       '<div class="form-field"><label for="m-type">How you log it</label><select class="select-input" id="m-type">' +
       '<option value="boolean"' + (m.input_type === 'boolean' ? ' selected' : '') + '>Tick (yes / no)</option>' +
       '<option value="scale_0_3"' + (m.input_type === 'scale_0_3' ? ' selected' : '') + '>Intensity scale (0–3)</option>' +
+      '<option value="scale_0_10"' + (m.input_type === 'scale_0_10' ? ' selected' : '') + '>Intensity scale (0–10)</option>' +
       '<option value="number"' + (m.input_type === 'number' ? ' selected' : '') + '>Number (hours, amount)</option>' +
       '</select></div>' +
       '<div class="form-field"><label for="m-goal">Times per week (optional)</label><input type="number" min="1" max="7" class="text-input" id="m-goal" value="' + esc(m.weekly_goal) + '" /></div>' +
@@ -1972,7 +2051,7 @@
           '<p>Most frequent time of day: <strong>' + (foc.peakTimeOfDay ? esc(foc.peakTimeOfDay.label) : '—') + '</strong></p>' +
           '<table class="print-table"><thead><tr><th>Date</th><th>Intensity</th><th>When</th><th>Sleep</th><th>Notes/Themes</th></tr></thead><tbody>' +
           foc.episodesLog.map(function (ep) {
-            return '<tr><td>' + esc(ep.date) + '</td><td>' + (focus.input_type === 'scale_0_3' ? ep.level + '/3' : 'Yes') + '</td><td>' + esc(ep.time || '—') + '</td><td>' + (ep.sleepHours !== null ? ep.sleepHours + 'h' : '—') + '</td><td>' + esc([ep.context].concat(ep.themes, ep.note ? [ep.note] : []).filter(Boolean).join(' · ')) + '</td></tr>';
+            return '<tr><td>' + esc(ep.date) + '</td><td>' + (isScale(focus) ? ep.level + '/' + Analytics.scaleMax(focus) : 'Yes') + '</td><td>' + esc(ep.time || '—') + '</td><td>' + (ep.sleepHours !== null ? ep.sleepHours + 'h' : '—') + '</td><td>' + esc([ep.context].concat(ep.themes, ep.note ? [ep.note] : []).filter(Boolean).join(' · ')) + '</td></tr>';
           }).join('') +
           '</tbody></table></div>'
         : '') +
@@ -2133,6 +2212,10 @@
     } else if (action === 'toggle-item') {
       var itemId = el.getAttribute('data-id');
       var cfg = getItemById(itemId);
+      if (usesPad(cfg)) {
+        openScalePad(itemId, ymd);
+        return;
+      }
       var curVal = Number(dayLog[itemId] || 0);
       var nextVal;
       if (curVal > 0) {
@@ -2155,6 +2238,12 @@
     } else if (action === 'cycle-habit') {
       var cycleDate = el.getAttribute('data-date');
       var cycleItem = getItemById(el.getAttribute('data-id'));
+      if (usesPad(cycleItem)) {
+        state.selectedDate = cycleDate;
+        render();
+        openScalePad(cycleItem.item_id, cycleDate);
+        return;
+      }
       var cyclePatch = {};
       cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
       state.selectedDate = cycleDate;
@@ -2186,6 +2275,10 @@
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
+      if (usesPad(getItemById(kId))) {
+        openScalePad(kId, ymd);
+        return;
+      }
       var kCur = Number(dayLog[kId] || 0);
       var subPatch = {};
       subPatch[kId] = kCur > 0 ? 0 : 1;
@@ -2222,12 +2315,22 @@
     } else if (action === 'grid-current-month') {
       state.gridMonthYM = state.today.slice(0, 7);
       render();
-    } else if (action === 'grid-toggle') {
-      var gd = el.getAttribute('data-date');
-      var gid = el.getAttribute('data-id');
+    } else if (action === 'grid-toggle' && usesPad(getItemById(el.getAttribute('data-id')))) {
+      openScalePad(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'grid-toggle' || action === 'pick-scale') {
+      var pad = action === 'pick-scale' ? state.scalePick : null;
+      var gd = pad ? pad.date : el.getAttribute('data-date');
+      var gid = pad ? pad.id : el.getAttribute('data-id');
       var gCfg = getItemById(gid);
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
       var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
+      if (pad) {
+        // For a habit 0 means "not done"; an empty value clears the answer.
+        var picked = el.getAttribute('data-val');
+        gNext = picked === '0' && gCfg.block === 'habits' ? -1 : Number(picked);
+        closeModal();
+        if (gNext > 0 && gCfg.block === 'symptoms') state.symptomsExpandedOverride[gd] = true;
+      }
       var gPatch = {};
       gPatch[gid] = gNext;
       if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) === 0) {
@@ -2328,11 +2431,8 @@
       }
     } else if (action === 'bulk-symptoms-mode') {
       var newMode = el.getAttribute('data-mode');
-      state.configItems.forEach(function (v) {
-        if (v.block === 'symptoms' && !v.parent_id) {
-          v.input_type = newMode;
-        }
-      });
+      var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
+      if (!changeInputType(bulkItems, newMode)) return;
       adapter.saveConfigItems(state.configItems);
       render();
     } else if (action === 'toggle-hidden-section') {
@@ -2417,7 +2517,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem) return;
+      if (!state.modalItem && !state.scalePick) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -2558,6 +2658,7 @@
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
+          if (!changeInputType([existing], type)) return;
           existing.name = name;
           if (existing.block === block && existing.polarity) polarity = existing.polarity;
           existing.block = block;

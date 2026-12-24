@@ -216,6 +216,33 @@
     };
   }
 
+  /** Highest value an item can have: 10 or 3 for intensity scales, 1 for a tick. */
+  function scaleMax(item) {
+    var type = item ? item.input_type : '';
+    return type === 'scale_0_10' ? 10 : type === 'scale_0_3' ? 3 : 1;
+  }
+
+  /** Strength of a value in three steps, the same for both scales (a plain tick counts as 2). */
+  function scaleLevel(item, value) {
+    var v = Number(value) || 0;
+    if (v <= 0) return 0;
+    var max = scaleMax(item);
+    if (max === 1) return 2;
+    if (max === 10) return v <= 3 ? 1 : v <= 6 ? 2 : 3;
+    return Math.min(3, Math.max(1, Math.round(v)));
+  }
+
+  /** Rewrites a logged value when its item moves to or from the 0-10 scale. */
+  function convertScaleValue(value, fromType, toType) {
+    var v = Number(value) || 0;
+    if (v <= 0 || fromType === toType) return v;
+    if (toType === 'scale_0_10') {
+      if (fromType === 'boolean' && v === 1) return 5;
+      return v <= 1 ? 2 : v <= 2 ? 5 : 8;
+    }
+    return fromType === 'scale_0_10' ? scaleLevel({ input_type: fromType }, v) : v;
+  }
+
   function getFilteredItems(configItems, opts) {
     var options = opts || {};
     var includeHidden = Boolean(options.includeHidden);
@@ -829,7 +856,7 @@
     } else if (outcomeTarget !== 'mood') {
       targetItem = byId[outcomeTarget] || null;
       higherIsBetter = targetItem ? targetItem.polarity === 'positive' : false;
-      maxScale = targetItem && targetItem.input_type === 'scale_0_3' ? 3 : 1;
+      maxScale = scaleMax(targetItem);
       outcomeLabel = targetItem ? targetItem.name : outcomeTarget;
     }
 
@@ -844,7 +871,10 @@
       if (outcomeTarget === 'symptom_index') {
         var sum = 0;
         for (var si = 0; si < symptomItemsForIndex.length; si++) {
-          sum += Number((logMap[dOut] && logMap[dOut][symptomItemsForIndex[si].item_id]) || 0);
+          var symItem = symptomItemsForIndex[si];
+          var symVal = Number((logMap[dOut] && logMap[dOut][symItem.item_id]) || 0);
+          // Both scales weigh the same in the index.
+          sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : symVal;
         }
         return sum;
       }
@@ -1154,9 +1184,9 @@
           sum += v;
         }
       }
-      return { item_id: s.item_id, name: s.name, count: c, avgIntensity: c > 0 ? sum / c : 0 };
+      return { item_id: s.item_id, name: s.name, count: c, avgIntensity: c > 0 ? sum / c : 0, scaleMax: scaleMax(s) };
     }).filter(function (x) { return x.count > 0; })
-      .sort(function (a, b) { return b.count - a.count || b.avgIntensity - a.avgIntensity; });
+      .sort(function (a, b) { return b.count - a.count || b.avgIntensity / b.scaleMax - a.avgIntensity / a.scaleMax; });
 
     return {
       weekStart: monday,
@@ -1924,7 +1954,7 @@
         name: String(v.name || id),
         block: oneOf(v.block, ['metrics', 'habits', 'symptoms'], 'habits'),
         group: String(v.group || ''),
-        input_type: oneOf(v.input_type, ['boolean', 'scale_0_3', 'number'], 'boolean'),
+        input_type: oneOf(v.input_type, ['boolean', 'scale_0_3', 'scale_0_10', 'number'], 'boolean'),
         active: v.active !== false && v.active !== 'FALSE',
         order: Number(v.order) || i + 1,
         weekly_goal: numberInRange(v.weekly_goal, 1, 7),
@@ -2005,6 +2035,9 @@
     parseHours: parseHours,
     normalizeBackup: normalizeBackup,
     parseSleepFile: parseSleepFile,
+    scaleMax: scaleMax,
+    scaleLevel: scaleLevel,
+    convertScaleValue: convertScaleValue,
     getFilteredItems: getFilteredItems,
     orderWithChildrenGrouped: orderWithChildrenGrouped,
     resolveDateRange: resolveDateRange,

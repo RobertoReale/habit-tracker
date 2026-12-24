@@ -23,7 +23,7 @@ You choose the list on the first run and can change it any time. Some of the bui
 
 ## Features
 
-- **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it.
+- **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Each item can be a plain tick or an intensity scale, 0–3 or 0–10.
 - **Month**: the whole month on one page, with sleep and mood lined up with the days.
 - **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports. Can be printed to PDF.
 - **Items**: add, rename, reorder or hide items. Hiding never deletes history.

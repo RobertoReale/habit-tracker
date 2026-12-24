@@ -275,6 +275,24 @@
       scheduleFlush();
     }
 
+    /** Rewrites logged values on many days at once: { date: { item_id: value } }. */
+    function queueLogChanges(byDate) {
+      var db = readDb();
+      var box = readOutbox();
+      Object.keys(byDate).forEach(function (ymd) {
+        applyPatch(db, ymd, null, byDate[ymd]);
+        if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
+        Object.assign(box.days[ymd].log, byDate[ymd]);
+      });
+      writeDb(db);
+      if (gasMode) {
+        writeJson(OUTBOX_KEY, box);
+        notify('saving');
+        scheduleFlush();
+      }
+      return snapshot(db);
+    }
+
     function saveConfigItems(list) {
       var db = readDb();
       db.configItems = clone(list);
@@ -399,6 +417,7 @@
       loadBootstrap: loadBootstrap,
       queueDayPatch: queueDayPatch,
       flush: flush,
+      queueLogChanges: queueLogChanges,
       saveConfigItems: saveConfigItems,
       importBackup: importBackup,
       importSleepEntries: importSleepEntries,

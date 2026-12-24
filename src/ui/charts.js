@@ -508,7 +508,7 @@
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + grid.join('') + poly + dots.join('') + xLabels.join('') + '</svg>';
   }
 
-  function renderFocusTimelineSvg(symptomId, dates, coreMap, logMap, compact) {
+  function renderFocusTimelineSvg(symptomId, dates, coreMap, logMap, compact, max) {
     var width = compact ? 330 : 660;
     var height = 165;
     var padL = compact ? 28 : 34;
@@ -547,7 +547,9 @@
       var intensity = Number(dayLog[symptomId] || 0);
 
       if (intensity > 0) {
-        var bandH = intensity === 3 ? plotH : intensity === 2 ? plotH * 0.68 : plotH * 0.42;
+        var bandH = max === 10
+          ? plotH * (0.2 + 0.08 * Math.min(10, intensity))
+          : intensity >= 3 ? plotH : intensity === 2 ? plotH * 0.68 : plotH * 0.42;
         var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
@@ -589,7 +591,8 @@
    * Compact symptom trend: one bar per day (or per group of days for long periods).
    * A grey tick is a logged day without the symptom, a gap means "no data".
    */
-  function renderSymptomTrendSvg(series, label) {
+  function renderSymptomTrendSvg(series, label, max) {
+    var third = (max === 10 ? 10 : 3) / 3;
     var width = 180;
     var height = 30;
     var maxBars = 30;
@@ -604,8 +607,8 @@
     var barW = Math.max(2, Math.min(12, step * 0.7));
     var bars = groups.map(function (g, idx) {
       if (g.avg === null) return '';
-      var h = g.avg > 0 ? Math.max(4, (Math.min(3, g.avg) / 3) * (height - 2)) : 1.5;
-      var fill = g.avg === 0 ? 'var(--border-strong)' : g.avg > 2 ? 'var(--danger)' : g.avg > 1 ? 'var(--orange)' : 'var(--warn)';
+      var h = g.avg > 0 ? Math.max(4, (Math.min(3, g.avg / third) / 3) * (height - 2)) : 1.5;
+      var fill = g.avg === 0 ? 'var(--border-strong)' : g.avg > 2 * third ? 'var(--danger)' : g.avg > third ? 'var(--orange)' : 'var(--warn)';
       return '<rect x="' + (idx * step + (step - barW) / 2).toFixed(1) + '" y="' + (height - h).toFixed(1) +
         '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1" fill="' + fill + '"><title>' +
         esc((size > 1 ? 'from ' : '') + g.from + ': ' + g.avg.toFixed(1).replace('.0', '')) + '</title></rect>';

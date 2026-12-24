@@ -467,3 +467,42 @@ test('"Not done" (-1) is an answer, but changes no statistic', () => {
   assert.equal(analytics.isCheckinDay('2026-01-01', {}, { '2026-01-01': { hab_exercise: -1 } }), true);
   assert.equal(analytics.isCheckinDay('2026-01-01', {}, { '2026-01-01': { hab_exercise: 0 } }), false);
 });
+
+test('0-10 scale: levels, conversion and weight in the symptom index', () => {
+  const ten = { input_type: 'scale_0_10' };
+  assert.deepEqual([0, 1, 3, 4, 6, 7, 10].map((v) => analytics.scaleLevel(ten, v)), [0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([-1, 1, 2, 3].map((v) => analytics.convertScaleValue(v, 'scale_0_3', 'scale_0_10')), [-1, 2, 5, 8]);
+  assert.deepEqual([-1, 2, 5, 8].map((v) => analytics.convertScaleValue(v, 'scale_0_10', 'scale_0_3')), [-1, 1, 2, 3]);
+  assert.equal(analytics.convertScaleValue(1, 'boolean', 'scale_0_10'), 5);
+  assert.equal(analytics.convertScaleValue(2, 'scale_0_3', 'boolean'), 2);
+
+  const run = (type, high) => {
+    const items = [
+      { item_id: 'h', name: 'H', block: 'habits', input_type: 'boolean', active: true, polarity: 'positive' },
+      { item_id: 's', name: 'S', block: 'symptoms', input_type: type, active: true, polarity: 'negative' }
+    ];
+    const core = [];
+    const log = [];
+    for (let i = 1; i <= 8; i++) {
+      const date = '2026-12-0' + i;
+      core.push({ date, mood: 3 });
+      log.push({ date, item_id: i % 2 ? 'h' : 's', value: i % 2 ? 1 : high });
+    }
+    const maps = analytics.buildMaps(core, log);
+    return (outcomeTarget) => analytics.computeImpacts({
+      dates: core.map((c) => c.date), factorCategory: 'habits', outcomeTarget, lagDays: 0,
+      configItems: items, coreMap: maps.coreMap, logMap: maps.logMap
+    }).factors[0];
+  };
+  assert.equal(run('scale_0_10', 10)('symptom_index').meanWithout, run('scale_0_3', 3)('symptom_index').meanWithout);
+  assert.equal(run('scale_0_10', 10)('s').meanWithout, 10, 'a single symptom keeps its own scale');
+});
+
+test('Backup keeps the 0-10 scale', () => {
+  const res = analytics.normalizeBackup({
+    configItems: [{ item_id: 's', name: 'S', block: 'symptoms', input_type: 'scale_0_10' }],
+    dailyCore: [], dailyLog: [{ date: '2026-12-01', item_id: 's', value: 10 }]
+  });
+  assert.equal(res.data.configItems[0].input_type, 'scale_0_10');
+  assert.equal(res.data.dailyLog[0].value, 10);
+});

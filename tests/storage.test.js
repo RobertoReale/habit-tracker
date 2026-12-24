@@ -136,3 +136,20 @@ test('Google: changing your mind while saving keeps the last value', async funct
   assert.equal(srv.saves, 2);
   assert.equal(tab.statuses.at(-1), 'saved');
 });
+
+test('Rewriting many days at once keeps other values and reaches the server', async function () {
+  var srv = createServer();
+  var sent = [];
+  var tab = openTab({}, {
+    server: function (name, arg) {
+      if (name === 'apiSaveDays') sent = plain(arg);
+      return srv.call(name, arg);
+    }
+  });
+  tab.adapter.queueDayPatch('2026-12-22', { mood: 3 }, { sym_headache: 2, hab_exercise: 1 });
+  var snap = plain(tab.adapter.queueLogChanges({ '2026-12-22': { sym_headache: 5 } }));
+  assert.equal(snap.dailyLog.find(function (l) { return l.item_id === 'sym_headache'; }).value, 5);
+  assert.equal(snap.dailyLog.find(function (l) { return l.item_id === 'hab_exercise'; }).value, 1);
+  await tab.adapter.flush();
+  assert.deepEqual(sent[0].logPatches, { sym_headache: 5, hab_exercise: 1 });
+});

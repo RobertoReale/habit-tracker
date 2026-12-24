@@ -1497,6 +1497,58 @@ button:disabled {
   overflow-y: auto;
 }
 
+.scale-pad {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pad-btn {
+  min-height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-hover);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pad-lvl-1 {
+  background: var(--warn-soft);
+}
+
+.pad-lvl-2 {
+  background: var(--orange-soft);
+}
+
+.pad-lvl-3 {
+  background: var(--danger-soft);
+}
+
+.pad-btn.positive {
+  background: var(--surface-hover);
+}
+
+.pad-btn.selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.scale-pad-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .scale-pad {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .form-field {
   margin-bottom: 12px;
 }
