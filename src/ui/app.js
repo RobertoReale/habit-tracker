@@ -250,7 +250,6 @@
     return Analytics.hasValue(v) ? String(Math.round(Number(v) * 100) / 100) : '';
   }
 
-  /** Metrics added by the user: values live in Daily_Log like any other item. */
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
@@ -258,6 +257,7 @@
       : '';
   }
 
+  /** Metrics added by the user: values live in Daily_Log like any other item. */
   function renderCustomMetrics(core, dayLog) {
     return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
       .filter(function (v) { return v.item_id !== 'met_screen'; })
@@ -2808,6 +2808,18 @@
   }
 
   var lastSync = 0;
+  var synced = false;
+  var phoneValues = '';
+
+  /** What the Android app left in the address. It waits for the first good load, so it is never lost. */
+  function takePhoneValues() {
+    if (!phoneValues) return;
+    var byDate = Analytics.parsePhoneValues(phoneValues, state.today, state.configItems, state.coreMap);
+    phoneValues = '';
+    adapter.clearHandoff();
+    if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));
+  }
+
 
   /** Reloads the date: on start and when coming back after using another device. */
   function sync() {
@@ -2819,6 +2831,8 @@
       var typing = document.activeElement;
       var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
       reloadFrom(data);
+      synced = true;
+      takePhoneValues();
       maybeStartPicker();
       if (state.picker) render();
       if (draft && document.getElementById(draft.id)) document.getElementById(draft.id).value = draft.value;
@@ -2870,6 +2884,10 @@
     }
     if (adapter.isGas) {
       sync();
+      adapter.readHandoff().then(function (hash) {
+        phoneValues = hash;
+        if (synced) takePhoneValues();
+      });
     } else {
       updateSyncBadge();
       maybeStartPicker();

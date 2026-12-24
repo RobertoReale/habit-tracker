@@ -27,6 +27,9 @@
     { key: 'night', label: 'Night' }
   ];
 
+  // How far back the values sent by the phone app may go.
+  var PHONE_DAYS = 35;
+
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
   }
@@ -2003,6 +2006,48 @@
     return { entries: sumSleepByDate(records), skippedRows: skippedRows, errors: [] };
   }
 
+  /**
+   * The values the Android app puts in the address of the page: "auto=" + base64url of
+   * { v: 1, days: { "YYYY-MM-DD": { sleep: hours, phone: hours, steps: count } } }.
+   * Anyone could write such a link, so everything is checked and only recent days are taken.
+   * @returns {Object} date → automatic values for queueAutoValues, without those already known
+   */
+  function parsePhoneValues(hash, today, configItems, coreMap) {
+    var out = {};
+    var m = /^#?auto=([\w-]+)$/.exec(String(hash || ''));
+    if (!m) return out;
+    var days;
+    try {
+      var sent = JSON.parse(root.atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+      days = sent.v === 1 && sent.days;
+    } catch (e) {
+      return out;
+    }
+    if (!days || typeof days !== 'object') return out;
+
+    function isActive(id) {
+      return configItems.some(function (v) { return v.item_id === id && v.active; });
+    }
+    var fields = [{ from: 'sleep', to: 'sleep_hours', min: 0.25, max: 24 }];
+    if (isActive('met_screen')) fields.push({ from: 'phone', to: 'screen_phone', min: 0, max: 24 });
+    if (isActive('met_steps')) fields.push({ from: 'steps', to: 'item:met_steps', min: 10, max: 200000, divide: 1000 });
+
+    var oldest = addDays(today, -PHONE_DAYS);
+    Object.keys(days).forEach(function (ymd) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !parseYMD(ymd) || ymd > today || ymd < oldest) return;
+      var known = Auto().parseAuto(coreMap[ymd] && coreMap[ymd].auto);
+      fields.forEach(function (f) {
+        var val = days[ymd] && days[ymd][f.from];
+        if (typeof val !== 'number' || !(val >= f.min && val <= f.max)) return;
+        val = Math.round(val / (f.divide || 1) * 100) / 100;
+        if (known[f.to] === val) return;
+        if (!out[ymd]) out[ymd] = {};
+        out[ymd][f.to] = val;
+      });
+    });
+    return out;
+  }
+
   function oneOf(val, allowed, fallback) {
     return allowed.indexOf(val) !== -1 ? val : fallback;
   }
@@ -2122,6 +2167,7 @@
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
     parseHours: parseHours,
+    parsePhoneValues: parsePhoneValues,
     normalizeBackup: normalizeBackup,
     parseSleepFile: parseSleepFile,
     parseTimeDiaryBackup: parseTimeDiaryBackup,

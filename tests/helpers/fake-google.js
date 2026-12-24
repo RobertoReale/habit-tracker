@@ -63,11 +63,7 @@
     }
   };
 
-  function nodeCrypto() {
-    return require('node:crypto');
-  }
-
-  /** Text and JSON answers of ContentService. */
+  /** Text answers of ContentService. */
   function TextOutput(text) {
     this.content = text;
     this.mimeType = 'TEXT';
@@ -131,8 +127,7 @@
         getDocumentProperties: function () {
           return {
             getProperty: function (k) { return props[k] || null; },
-            setProperty: function (k, v) { props[k] = v; },
-            deleteProperty: function (k) { delete props[k]; }
+            setProperty: function (k, v) { props[k] = v; }
           };
         }
       },
@@ -157,17 +152,8 @@
         createTextOutput: function (text) { return new TextOutput(text); }
       },
       Utilities: {
-        DigestAlgorithm: { SHA_256: 'sha256' },
-        Charset: { UTF_8: 'utf8' },
         formatDate: function (d) {
           return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-        },
-        getUuid: function () { return nodeCrypto().randomUUID(); },
-        // Like Google: bytes are signed, from -128 to 127.
-        computeDigest: function (algorithm, text, charset) {
-          return Array.prototype.map.call(nodeCrypto().createHash(algorithm).update(text, charset).digest(), function (b) {
-            return b > 127 ? b - 256 : b;
-          });
         }
       }
     };

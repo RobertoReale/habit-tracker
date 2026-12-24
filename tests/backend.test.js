@@ -2,7 +2,6 @@
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var crypto = require('node:crypto');
 var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
@@ -225,44 +224,6 @@ function sheetUse(b) {
   };
 }
 
-function postBody(body) {
-  return { postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } };
-}
-
-/** Calls doPost as the phone app does: anonymous, through the deployment open to anyone. */
-function post(b, e) {
-  b.services.activeUser = '';
-  try {
-    var out = b.services.doPost(e);
-    assert.equal(out.getMimeType(), 'JSON');
-    return JSON.parse(out.getContent());
-  } finally {
-    b.services.activeUser = OWNER;
-  }
-}
-
-/** Runs "Connect phone app" from the Sheet; returns the key shown, if any. */
-function connectPhone(b, answer) {
-  b.services.inSheet = true;
-  b.services.uiAnswer = answer || 'YES';
-  try {
-    b.services.menuConnectPhone();
-  } finally {
-    b.services.inSheet = false;
-  }
-  var shown = b.services.alerts[b.services.alerts.length - 1].match(/\b[0-9a-f]{64}\b/);
-  return shown ? shown[0] : null;
-}
-
-function disconnectPhone(b) {
-  b.services.inSheet = true;
-  try {
-    b.services.menuDisconnectPhone();
-  } finally {
-    b.services.inSheet = false;
-  }
-}
-
 test('Access: the page is served only to the owner', function () {
   var b = startBackend();
   [['', OWNER], ['someone@example.com', OWNER], ['', '']].forEach(function (users) {
@@ -284,13 +245,12 @@ test('Access: every public function but the menu refuses anyone but the owner', 
   var b = startBackend();
   b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: { mood: 4 }, logPatches: {} }]);
   var names = publicFunctions(b).filter(function (name) { return !MENU.test(name); });
-  assert.deepEqual(names, ['apiGetBootstrap', 'apiImportBackup', 'apiSaveConfigItems', 'apiSaveDays', 'doGet', 'doPost']);
+  assert.deepEqual(names, ['apiGetBootstrap', 'apiImportBackup', 'apiSaveConfigItems', 'apiSaveDays', 'doGet']);
   // Valid arguments: only the check can stop them
   var args = {
     apiSaveDays: [{ date: '2026-05-02', corePatch: { mood: 1 }, logPatches: {} }],
     apiSaveConfigItems: seed.INITIAL_CONFIG_ITEMS.slice(0, 1),
-    apiImportBackup: { configItems: seed.INITIAL_CONFIG_ITEMS.slice(0, 1), dailyCore: [], dailyLog: [] },
-    doPost: postBody({ fn: 'apiGetBootstrap' })
+    apiImportBackup: { configItems: seed.INITIAL_CONFIG_ITEMS.slice(0, 1), dailyCore: [], dailyLog: [] }
   };
   var before = sheetUse(b);
 
@@ -304,7 +264,7 @@ test('Access: every public function but the menu refuses anyone but the owner', 
         assert.equal(e.message, 'Not allowed.', name);
         return;
       }
-      assert.match(out.getContent(), /^This page is private\.$|^\{"ok":false,"error":"Not allowed\."\}$/, name);
+      assert.equal(out.getContent(), 'This page is private.', name);
     });
   });
 
@@ -327,102 +287,4 @@ test('Access: menu functions do and reveal nothing outside the Sheet', function 
   b.services.inSheet = true;
   b.services.onOpen();
   assert.deepEqual(['onOpen'].concat(b.services.menu).sort(), menu);
-});
-
-test('Phone app: doPost works with the key, for the four functions of the page', function () {
-  var b = startBackend();
-  var key = connectPhone(b);
-  assert.match(key, /^[0-9a-f]{64}$/);
-
-  var saved = post(b, postBody({ key: key, fn: 'apiSaveDays', arg: [{ date: '2026-05-01', corePatch: { mood: 4 }, logPatches: { hab_exercise: 1 } }] }));
-  assert.equal(saved.ok, true);
-  assert.equal(typeof saved.result.updated_at, 'string');
-  var boot = post(b, postBody({ key: key, fn: 'apiGetBootstrap' }));
-  assert.equal(boot.ok, true);
-  assert.deepEqual(boot.result, b.call('apiGetBootstrap'));
-  assert.equal(boot.result.dailyCore[0].mood, 4);
-
-  assert.deepEqual(post(b, postBody({ key: key, fn: 'apiSaveConfigItems', arg: seed.INITIAL_CONFIG_ITEMS.slice(0, 2) })),
-    { ok: true, result: { ok: true, count: 2 } });
-  var restored = post(b, postBody({
-    key: key,
-    fn: 'apiImportBackup',
-    arg: { configItems: seed.INITIAL_CONFIG_ITEMS.slice(0, 3), dailyCore: [{ date: '2026-06-01', mood: 5 }], dailyLog: [] }
-  }));
-  assert.equal(restored.ok, true);
-  assert.equal(restored.result.configItems.length, 3);
-  assert.deepEqual(restored.result.dailyCore.map(function (c) { return c.date; }), ['2026-06-01']);
-
-  // A refused change is an answer too
-  assert.deepEqual(post(b, postBody({ key: key, fn: 'apiSaveDays', arg: 'nothing' })), { ok: false, error: 'Invalid data to save.' });
-});
-
-test('Phone app: doPost refuses everything else the same way, without touching the sheet', function () {
-  var b = startBackend();
-  b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: { mood: 4 }, logPatches: {} }]);
-  var day = [{ date: '2026-05-01', corePatch: { mood: 1 }, logPatches: {} }];
-  function assertRefused(e, why) {
-    var before = sheetUse(b);
-    assert.deepEqual(post(b, e), { ok: false, error: 'Not allowed.' }, why);
-    assert.deepEqual(sheetUse(b), before, why);
-  }
-
-  assertRefused(postBody({ key: crypto.randomBytes(32).toString('hex'), fn: 'apiSaveDays', arg: day }), 'no key on the server');
-  assertRefused(postBody({ key: '', fn: 'apiGetBootstrap' }), 'empty key, no key on the server');
-
-  var key = connectPhone(b);
-  assertRefused(postBody({ fn: 'apiSaveDays', arg: day }), 'no key');
-  [
-    '', null, 42, [key], { key: key }, key.toUpperCase(), key.slice(1), key + ' ',
-    crypto.randomBytes(32).toString('hex'),
-    b.services.properties.phone_key_sha256
-  ].forEach(function (wrong, i) {
-    assertRefused(postBody({ key: wrong, fn: 'apiSaveDays', arg: day }), 'wrong key #' + i);
-  });
-  ['doGet', 'doPost', 'menuConnectPhone', 'getBootstrap_', 'saveDays_', 'ensureSheetsInitialized_',
-    'constructor', '__proto__', 'hasOwnProperty', 'toString', ''].forEach(function (fn) {
-    assertRefused(postBody({ key: key, fn: fn, arg: day }), 'unknown function ' + fn);
-  });
-  assertRefused(postBody({ key: key, fn: ['apiSaveDays'], arg: day }), 'function name that is not text');
-  assertRefused(postBody({ key: key }), 'no function');
-  ['{', '', 'null', '[]', '"apiGetBootstrap"', key, '{"key":"' + key + '","fn":"apiGetBootstrap"'].forEach(function (text, i) {
-    assertRefused(postBody(text), 'broken JSON #' + i);
-  });
-  assertRefused(undefined, 'no request');
-  assertRefused({}, 'no body');
-  assertRefused({ postData: {} }, 'empty body');
-
-  // A new key replaces the old one
-  var newKey = connectPhone(b);
-  assert.notEqual(newKey, key);
-  assertRefused(postBody({ key: key, fn: 'apiGetBootstrap' }), 'replaced key');
-  assert.equal(post(b, postBody({ key: newKey, fn: 'apiGetBootstrap' })).ok, true);
-
-  disconnectPhone(b);
-  assertRefused(postBody({ key: newKey, fn: 'apiSaveDays', arg: day }), 'revoked key');
-  assertRefused(postBody({ key: newKey, fn: 'apiGetBootstrap' }), 'revoked key');
-
-  assert.deepEqual(b.call('apiGetBootstrap').dailyCore.map(function (c) { return [c.date, c.mood]; }), [['2026-05-01', 4]]);
-});
-
-test('Phone app: the key is shown once and only its SHA-256 is stored', function () {
-  var b = startBackend();
-  var key = connectPhone(b);
-  var stored = b.services.properties.phone_key_sha256;
-  assert.equal(stored, crypto.createHash('sha256').update(key).digest('hex'));
-  Object.keys(b.services.properties).forEach(function (name) {
-    assert.equal(String(b.services.properties[name]).indexOf(key), -1, name);
-  });
-  assert.equal(b.services.alerts.filter(function (a) { return a.indexOf(key) !== -1; }).length, 1);
-
-  // With a key already there, "Connect" asks first; "No" keeps the old key and shows nothing
-  var shown = b.services.alerts.length;
-  assert.equal(connectPhone(b, 'NO'), null);
-  assert.equal(b.services.alerts.length, shown + 1);
-  assert.match(b.services.alerts[shown], /already connected.*stops working/);
-  assert.equal(b.services.properties.phone_key_sha256, stored);
-  assert.equal(post(b, postBody({ key: key, fn: 'apiGetBootstrap' })).ok, true);
-
-  disconnectPhone(b);
-  assert.deepEqual(Object.keys(b.services.properties).filter(function (name) { return /phone/.test(name); }), []);
 });

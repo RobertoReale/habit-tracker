@@ -11,3 +11,5 @@ tracker_export_*.csv
 node_modules/
 .DS_Store
 Thumbs.db
+
+/android/build/

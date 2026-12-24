@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "node scripts/build.js",
+    "build:apk": "node scripts/build-apk.js",
     "check": "node scripts/build.js --check",
     "test": "node --test --test-force-exit \"tests/*.test.js\""
   }

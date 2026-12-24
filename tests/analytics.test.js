@@ -612,3 +612,29 @@ test('Backup keeps the 0-10 scale', () => {
   assert.equal(res.data.configItems[0].input_type, 'scale_0_10');
   assert.equal(res.data.dailyLog[0].value, 10);
 });
+
+test('Phone app: values in the address are checked, converted and filtered', function () {
+  var items = [{ item_id: 'met_screen', active: true }, { item_id: 'met_steps', active: true }];
+  function read(sent, list, coreMap) {
+    var hash = 'auto=' + Buffer.from(typeof sent === 'string' ? sent : JSON.stringify(sent)).toString('base64url');
+    return analytics.parsePhoneValues(hash, '2026-12-24', list || items, coreMap || {});
+  }
+  var day = { sleep: 7.254, phone: 0, steps: 6123 };
+  var full = { sleep_hours: 7.25, screen_phone: 0, 'item:met_steps': 6.12 };
+  assert.deepEqual(read({ v: 1, days: { '2026-12-23': day } }), { '2026-12-23': full });
+
+  // Items that are missing or hidden are not filled in behind the user's back
+  assert.deepEqual(read({ v: 1, days: { '2026-12-23': day } }, [{ item_id: 'met_screen', active: false }]), { '2026-12-23': { sleep_hours: 7.25 } });
+  // Values already known are not sent again; only what changed is
+  var known = { '2026-12-23': { auto: JSON.stringify(Object.assign({}, full, { screen_phone: 1 })) } };
+  assert.deepEqual(read({ v: 1, days: { '2026-12-23': day } }, null, known), { '2026-12-23': { screen_phone: 0 } });
+  // The future, the distant past, dates that do not exist and other names
+  assert.deepEqual(read({ v: 1, days: { '2026-12-25': day, '2026-11-18': day, '2026-02-30': day, constructor: day, __proto__x: day } }), {});
+  assert.deepEqual(read({ v: 1, days: { '2026-12-23': { sleep: 25, phone: -1, steps: '6000', mood: 1 }, '2026-12-22': null } }), {});
+  [{ v: 2, days: { '2026-12-23': day } }, { v: 1 }, 'null', '{', ''].forEach(function (bad) {
+    assert.deepEqual(read(bad), {});
+  });
+  ['', null, 'auto=', 'auto=%%%', 'other=abc'].forEach(function (hash) {
+    assert.deepEqual(analytics.parsePhoneValues(hash, '2026-12-24', items, {}), {});
+  });
+});

@@ -471,6 +471,17 @@
       saveConfigItems: saveConfigItems,
       importBackup: importBackup,
       importSleepEntries: importSleepEntries,
+      /** The part of the web app's address after "#", where the Android app puts its values. */
+      readHandoff: function () {
+        return new Promise(function (resolve) {
+          if (!gasMode || !google.script.url) return resolve('');
+          google.script.url.getLocation(function (loc) { resolve((loc && loc.hash) || ''); });
+        });
+      },
+      /** Removes it, so that reloading the page or saving its address does not repeat old values. */
+      clearHandoff: function () {
+        if (gasMode && google.script.history) google.script.history.replace(null, {}, '');
+      },
       startDemo: startDemo,
       stopDemo: stopDemo,
       resetLocalData: resetLocalData,
