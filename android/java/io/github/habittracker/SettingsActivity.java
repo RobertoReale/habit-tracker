@@ -7,7 +7,6 @@ import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.health.connect.HealthConnectManager;
 import android.health.connect.HealthPermissions;
 import android.net.Uri;
 import android.os.Bundle;
@@ -172,8 +171,7 @@ public final class SettingsActivity extends Activity {
         if (granted || results.length == 0) return;
         // After two refusals Android no longer asks: the only way left is its settings.
         Intent settings = request == ASK_HEALTH
-            ? new Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
-                .putExtra(Intent.EXTRA_PACKAGE_NAME, getPackageName())
+            ? new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS") // no constant in the SDK
             : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
         if (shouldShowRequestPermissionRationale(names[0])) return;
