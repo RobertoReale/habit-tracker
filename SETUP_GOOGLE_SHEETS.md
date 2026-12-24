@@ -20,10 +20,10 @@ The files to copy are in `dist/gas/`. If you built a version with your own items
 
 1. Top right: **Deploy → New deployment**.
 2. Type: **Web app**. Execute as: **Me**. Who has access: **Only myself**.
-3. Confirm and authorize. Google warns that the app is not verified: that is expected, because you have just created it. Choose **Advanced → Go to…**.
+3. Confirm and authorize. Google warns that the app is not verified: that is expected, because you have just created it. Choose **Advanced → Go to…**. Google also asks to see your email address: the page uses it to check that whoever opens it is you.
 4. In the last window copy the **URL** under **Web app** (it ends with `/exec`) and open it. You can always find it in **Deploy → Manage deployments**. The `Config_Items`, `Daily_Core` and `Daily_Log` tabs are created automatically.
 
-> **Who has access** must be **Only myself**. Any other choice could let others read your data.
+> The deployment you open in the browser must have **Who has access: Only myself**. The only one that may be open to anyone is the one for the phone app, described below: it shows no page and works only with a secret key.
 
 ## 4. Put it on your phone
 
@@ -35,6 +35,24 @@ Open the same URL on your phone, with the same Google account.
 It is a link to the page: depending on the phone it may open inside the browser. If you have several Google accounts and get an access error, open the page in a browser profile that uses only the right account.
 
 **Reminder:** the app sends no notifications. Set a daily alarm or calendar event at the time you want to fill it in.
+
+## Connect a phone app
+
+A phone app cannot sign in to a page that is for you only, so it needs a second deployment of the same script, protected by a key.
+
+1. In Apps Script: **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone**. Copy its **URL**.
+2. In the sheet: **📓 Habit Tracker → Connect phone app**. Copy the key it shows (64 characters).
+3. Enter the URL and the key in the phone app.
+
+Why it is safe:
+
+- The new address shows no page: whoever opens it reads "This page is private.". Any request without the right key gets "Not allowed." and the sheet is not touched.
+- Only a fingerprint of the key (its SHA-256) is kept with the sheet, so the key cannot be read back, not even by you. If you lose it, connect again.
+- The first deployment stays **Only myself**: it is still the one to open in the browser.
+
+Do not share the key or the address of the second deployment: with both, anyone can read and change your data.
+
+**Connect phone app** again creates a new key and the old one stops working; it asks first. **📓 Habit Tracker → Disconnect phone app** deletes the key: from that moment the phone app gets "Not allowed.". To close the address too, archive the second deployment in **Deploy → Manage deployments**.
 
 ## Move data from the PC to Google
 
@@ -66,7 +84,9 @@ press **Import Online Time Diary**.
 
 1. Download a backup.
 2. Paste the new `Code.gs` and `index.html` over the old ones and save. Always update both.
-3. **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
+3. **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same. If you connected a phone app, do the same for its deployment.
+
+When you update from a version without the phone app, the page asks once more for authorization, this time to see your email address: accept as in step 3 of the setup. It uses the address only to check that whoever opens the page is you.
 
 ## If something goes wrong
 

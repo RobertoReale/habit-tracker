@@ -43,6 +43,7 @@ It takes about ten minutes and a Google account: follow the [setup guide](SETUP_
 
 - The code contacts no project server, uses no external libraries and does no tracking.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
+- In the Google version the page and its functions answer only to you. A phone app can connect through a second address only with a secret key that you create from the sheet and can revoke at any time; only the key's SHA-256 is stored. See the [setup guide](SETUP_GOOGLE_SHEETS.md#connect-a-phone-app).
 - Browser data and backup files are **not encrypted**: anyone using your device can read them.
 
 ## Limits

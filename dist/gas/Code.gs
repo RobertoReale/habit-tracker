@@ -1,6 +1,9 @@
 /**
  * Google Apps Script backend for Habit Tracker (habits, mood and sleep).
  * Stores data in a private Google Sheet (3 normalized tabs: Config_Items, Daily_Core, Daily_Log).
+ *
+ * Every deployment shares doGet and doPost. The page and the functions it calls are for the owner only;
+ * the phone app goes through doPost with a secret key. Names ending with "_" cannot be called from outside.
  */
 
 // The rule for automatic values, the same file the page uses (src/core/auto.js).
@@ -387,6 +390,19 @@ var DEFAULT_CONFIG_ITEMS = [
   }
 ];
 
+var NOT_ALLOWED = 'Not allowed.';
+
+// Only the SHA-256 of the phone app key is kept.
+var PHONE_KEY_PROPERTY = 'phone_key_sha256';
+
+// What the phone app may call through doPost: name → private function doing the work.
+var PHONE_API = {
+  apiGetBootstrap: getBootstrap_,
+  apiSaveDays: saveDays_,
+  apiSaveConfigItems: saveConfigItems_,
+  apiImportBackup: importBackup_
+};
+
 function getScriptTz_() {
   return Session.getScriptTimeZone() || 'Etc/UTC';
 }
@@ -433,28 +449,55 @@ function withLock_(fn) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    return fn(ensureSheetsInitialized());
+    return fn(ensureSheetsInitialized_());
   } finally {
     lock.releaseLock();
   }
 }
+
+/** True only for the owner: anonymous visitors have no email, other accounts a different one. */
+function isOwner_() {
+  var active = Session.getActiveUser().getEmail();
+  return Boolean(active) && active === Session.getEffectiveUser().getEmail();
+}
+
+function requireOwner_() {
+  if (!isOwner_()) throw new Error(NOT_ALLOWED);
+}
+
+function sha256Hex_(text) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); })
+    .join('');
+}
+
+function isPhoneKey_(key) {
+  var stored = PropertiesService.getDocumentProperties().getProperty(PHONE_KEY_PROPERTY);
+  return Boolean(stored) && typeof key === 'string' && sha256Hex_(key) === stored;
+}
+
+// The menu functions are public because the menu needs them. SpreadsheetApp.getUi() comes first:
+// it throws outside the Sheet, so they do and reveal nothing when called from anywhere else.
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('📓 Habit Tracker')
     .addItem('Initialize / check sheet structure', 'menuInitializeSheets')
     .addItem('Private web app info', 'menuShowInfo')
+    .addSeparator()
+    .addItem('Connect phone app', 'menuConnectPhone')
+    .addItem('Disconnect phone app', 'menuDisconnectPhone')
     .addToUi();
 }
 
 function menuInitializeSheets() {
-  ensureSheetsInitialized(true);
-  SpreadsheetApp.getUi().alert(
-    'All good! The Config_Items, Daily_Core and Daily_Log sheets are ready.'
-  );
+  var ui = SpreadsheetApp.getUi();
+  ensureSheetsInitialized_(true);
+  ui.alert('All good! The Config_Items, Daily_Core and Daily_Log sheets are ready.');
 }
 
 function menuShowInfo() {
+  var ui = SpreadsheetApp.getUi();
   var url = '';
   try {
     url = ScriptApp.getService().getUrl() || '';
@@ -462,18 +505,78 @@ function menuShowInfo() {
     url = '';
   }
   var msg = url
-    ? 'Active web app URL:\n' + url + '\n\nMake sure the deployment is set to:\n• Execute as: Me\n• Who has access: Only myself'
+    ? 'Web app URL:\n' + url + '\n\nThe deployment you open in the browser must be set to:\n• Execute as: Me\n• Who has access: Only myself\n\nOnly the phone app deployment has access: Anyone, and it needs the key.'
     : 'Web app not deployed yet.\nGo to Extensions -> Apps Script -> Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Only myself).';
-  SpreadsheetApp.getUi().alert(msg);
+  ui.alert(msg);
+}
+
+function menuConnectPhone() {
+  var ui = SpreadsheetApp.getUi();
+  var props = PropertiesService.getDocumentProperties();
+  if (props.getProperty(PHONE_KEY_PROPERTY)) {
+    var answer = ui.alert(
+      'Connect phone app',
+      'A phone app is already connected. A new key replaces the old one, which stops working. Continue?',
+      ui.ButtonSet.YES_NO
+    );
+    if (answer !== ui.Button.YES) return;
+  }
+  var key = sha256Hex_(Utilities.getUuid() + Utilities.getUuid());
+  props.setProperty(PHONE_KEY_PROPERTY, sha256Hex_(key));
+  ui.alert(
+    'Connect phone app',
+    'Key for the phone app:\n\n' + key + '\n\nEnter it in the phone app together with the address of the ' +
+      'deployment with access "Anyone". It is shown only this once: do not share it. If you lose it, ' +
+      'connect again to get a new one.',
+    ui.ButtonSet.OK
+  );
+}
+
+function menuDisconnectPhone() {
+  var ui = SpreadsheetApp.getUi();
+  PropertiesService.getDocumentProperties().deleteProperty(PHONE_KEY_PROPERTY);
+  ui.alert('Phone app disconnected: its key no longer works.');
 }
 
 function doGet() {
-  ensureSheetsInitialized();
+  if (!isOwner_()) return ContentService.createTextOutput('This page is private.');
+  ensureSheetsInitialized_();
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle('Habit Tracker')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .addMetaTag('mobile-web-app-capable', 'yes')
     .addMetaTag('apple-mobile-web-app-capable', 'yes');
+}
+
+function jsonOutput_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** @returns {{key: string, fn: string, arg: *}|null} the request, or null when it is not allowed */
+function readPhoneRequest_(e) {
+  var body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return null;
+  }
+  if (!body || typeof body !== 'object' || typeof body.fn !== 'string') return null;
+  if (!Object.prototype.hasOwnProperty.call(PHONE_API, body.fn)) return null;
+  return isPhoneKey_(body.key) ? body : null;
+}
+
+/**
+ * The phone app's entrance: a JSON body { key, fn, arg }. Every refusal gets the same answer and
+ * touches no sheet.
+ */
+function doPost(e) {
+  var request = readPhoneRequest_(e);
+  if (!request) return jsonOutput_({ ok: false, error: NOT_ALLOWED });
+  try {
+    return jsonOutput_({ ok: true, result: PHONE_API[request.fn](request.arg) });
+  } catch (err) {
+    return jsonOutput_({ ok: false, error: String((err && err.message) || err) });
+  }
 }
 
 function ensureSingleSheet_(ss, name, expectedHeaders) {
@@ -535,7 +638,7 @@ function getHeaderMap_(sheet) {
   return { headers: headers, map: map };
 }
 
-function ensureSheetsInitialized(force) {
+function ensureSheetsInitialized_(force) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var props = PropertiesService.getDocumentProperties();
   var allPresent = [SHEET_CONFIG, SHEET_CORE, SHEET_LOG].every(function (name) {
@@ -680,8 +783,31 @@ function readDailyLog_(logSheet) {
   return out;
 }
 
+// Called by the page with google.script.run: the owner only. The phone app reaches the same work
+// through doPost.
+
 function apiGetBootstrap() {
-  var ss = ensureSheetsInitialized();
+  requireOwner_();
+  return getBootstrap_();
+}
+
+function apiSaveDays(days) {
+  requireOwner_();
+  return saveDays_(days);
+}
+
+function apiSaveConfigItems(list) {
+  requireOwner_();
+  return saveConfigItems_(list);
+}
+
+function apiImportBackup(backup) {
+  requireOwner_();
+  return importBackup_(backup);
+}
+
+function getBootstrap_() {
+  var ss = ensureSheetsInitialized_();
   var cfgSheet = ss.getSheetByName(SHEET_CONFIG);
   var coreSheet = ss.getSheetByName(SHEET_CORE);
   var logSheet = ss.getSheetByName(SHEET_LOG);
@@ -767,7 +893,7 @@ function hasAutoValues_(day) {
  * Repeating the same call gives the same result, so the client can retry safely.
  * @param {Array<{date: string, corePatch: Object, logPatches: Object, autoValues: Object}>} days
  */
-function apiSaveDays(days) {
+function saveDays_(days) {
   if (!Array.isArray(days)) throw new Error('Invalid data to save.');
 
   return withLock_(function (ss) {
@@ -840,7 +966,7 @@ function apiSaveDays(days) {
   });
 }
 
-function apiSaveConfigItems(list) {
+function saveConfigItems_(list) {
   if (!Array.isArray(list) || list.length === 0) throw new Error('Invalid item list.');
   return withLock_(function (ss) {
     replaceRows_(ss.getSheetByName(SHEET_CONFIG), list.map(configToRowObject_));
@@ -849,7 +975,7 @@ function apiSaveConfigItems(list) {
 }
 
 /** The client has already checked the backup (TrackerAnalytics.normalizeBackup). */
-function apiImportBackup(backup) {
+function importBackup_(backup) {
   if (!backup || !Array.isArray(backup.configItems) || backup.configItems.length === 0 ||
       !Array.isArray(backup.dailyCore) || !Array.isArray(backup.dailyLog)) {
     throw new Error('Invalid backup: existing data was not touched.');
@@ -858,6 +984,6 @@ function apiImportBackup(backup) {
     replaceRows_(ss.getSheetByName(SHEET_CONFIG), backup.configItems.map(configToRowObject_));
     replaceRows_(ss.getSheetByName(SHEET_CORE), backup.dailyCore);
     replaceRows_(ss.getSheetByName(SHEET_LOG), backup.dailyLog);
-    return apiGetBootstrap();
+    return getBootstrap_();
   });
 }
