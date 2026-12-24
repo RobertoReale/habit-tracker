@@ -40,6 +40,7 @@ function buildHtml(customConfig) {
   var html = read('src/ui/template.html');
   html = inject(html, '/* __INJECT_CSS__ */', read('src/ui/styles.css'));
   html = inject(html, '/* __INJECT_SEED_JS__ */', configJs + read('src/data/seed.js'));
+  html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js'));
   html = inject(html, '/* __INJECT_ANALYTICS_JS__ */', read('src/core/analytics.js'));
   html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js'));
   html = inject(html, '/* __INJECT_STORAGE_JS__ */', read('src/ui/storage-adapter.js') + personalExtra(customConfig));
@@ -54,7 +55,8 @@ function buildHtml(customConfig) {
 
 function buildGasCode(customConfig) {
   var config = customConfig || seed.INITIAL_CONFIG_ITEMS;
-  var code = inject(read('src/gas/Code.gs'), '/* __SEED_CONFIG_ITEMS__ */ []', JSON.stringify(config, null, 2)) + personalExtra(customConfig);
+  var code = inject(read('src/gas/Code.gs'), '/* __SEED_CONFIG_ITEMS__ */ []', JSON.stringify(config, null, 2));
+  code = inject(code, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js')) + personalExtra(customConfig);
   new vm.Script(code);
   return code;
 }

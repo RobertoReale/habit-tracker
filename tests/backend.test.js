@@ -8,11 +8,16 @@ var vm = require('node:vm');
 var seed = require('../src/data/seed.js');
 var FakeGoogle = require('./helpers/fake-google.js');
 
-function startBackend() {
+var AUTO_JS = fs.readFileSync(path.join(__dirname, '../src/core/auto.js'), 'utf8');
+
+/** `prepare(services)` can fill the sheets before the script starts, as an older version left them. */
+function startBackend(prepare) {
   var services = FakeGoogle.createServices();
+  if (prepare) prepare(services);
   var ctx = vm.createContext(services);
   var code = fs.readFileSync(path.join(__dirname, '../src/gas/Code.gs'), 'utf8')
-    .replace('/* __SEED_CONFIG_ITEMS__ */ []', function () { return JSON.stringify(seed.INITIAL_CONFIG_ITEMS); });
+    .replace('/* __SEED_CONFIG_ITEMS__ */ []', function () { return JSON.stringify(seed.INITIAL_CONFIG_ITEMS); })
+    .replace('/* __INJECT_AUTO_JS__ */', function () { return AUTO_JS; });
   vm.runInContext(code, ctx);
   return {
     sheets: services.sheets,
@@ -111,4 +116,90 @@ test('The "not done" answer (-1) is saved, read back and can be cleared', functi
   assert.deepEqual(b.call('apiGetBootstrap').dailyLog.map(function (l) { return [l.item_id, l.value]; }), [['hab_exercise', -1]]);
   b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: null, logPatches: { hab_exercise: 0 } }]);
   assert.deepEqual(b.call('apiGetBootstrap').dailyLog, []);
+});
+
+test('Automatic values: a typed value wins, an automatic one follows the next', function () {
+  var b = startBackend();
+  // Typed on the PC, then the phone sends what it had queued
+  b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: { sleep_hours: 6 }, logPatches: { met_steps: 300 } }]);
+  b.call('apiSaveDays', [
+    { date: '2026-05-01', corePatch: {}, logPatches: {}, autoValues: { sleep_hours: 8, 'item:met_steps': 9000 } },
+    { date: '2026-05-02', corePatch: {}, logPatches: {}, autoValues: { sleep_hours: 7.1, screen_phone: 1, 'item:met_steps': 4000 } }
+  ]);
+  b.call('apiSaveDays', [{ date: '2026-05-02', autoValues: { screen_pc: 2 } }]);
+  var boot = b.call('apiGetBootstrap');
+  var core = boot.dailyCore;
+  assert.equal(core[0].sleep_hours, 6);
+  assert.equal(core[0].sleep_source, 'manual');
+  assert.equal(JSON.parse(core[0].auto).sleep_hours, 8);
+  assert.equal(core[1].sleep_hours, 7);
+  assert.equal(core[1].sleep_source, 'health_connect');
+  assert.equal(core[1].screen_hours, 3);
+  assert.deepEqual(boot.dailyLog.map(function (l) { return [l.date, l.item_id, l.value]; }),
+    [['2026-05-01', 'met_steps', 300], ['2026-05-02', 'met_steps', 4000]]);
+
+  // A change and an automatic value in the same call: the change counts first
+  b.call('apiSaveDays', [{ date: '2026-05-02', corePatch: { sleep_hours: '' }, logPatches: {}, autoValues: { sleep_hours: 9 } }]);
+  assert.equal(b.call('apiGetBootstrap').dailyCore[1].sleep_hours, '');
+});
+
+test('Automatic values never fill a field set or cleared in the same call', function () {
+  var b = startBackend();
+  // A fresh day: no automatic value saved yet
+  b.call('apiSaveDays', [{ date: '2026-05-03', corePatch: { sleep_hours: '' }, logPatches: { met_steps: 0 }, autoValues: { sleep_hours: 8, 'item:met_steps': 5000 } }]);
+  // A typed value equal to the previous automatic one, sent with a newer automatic value
+  b.call('apiSaveDays', [{ date: '2026-05-04', autoValues: { screen_phone: 2 } }]);
+  b.call('apiSaveDays', [
+    { date: '2026-05-04', corePatch: { screen_hours: 2 }, logPatches: {} },
+    { date: '2026-05-04', autoValues: { screen_phone: 3 } }
+  ]);
+  var boot = b.call('apiGetBootstrap');
+  assert.equal(boot.dailyCore[0].sleep_hours, '');
+  assert.deepEqual(JSON.parse(boot.dailyCore[0].auto), { sleep_hours: 8, 'item:met_steps': 5000 });
+  assert.deepEqual(boot.dailyLog, []);
+  assert.equal(boot.dailyCore[1].screen_hours, 2);
+  assert.deepEqual(JSON.parse(boot.dailyCore[1].auto), { screen_phone: 3 });
+
+  // Later calls keep them, since `auto` now has a value for them
+  b.call('apiSaveDays', [{ date: '2026-05-03', autoValues: { sleep_hours: 9 } }, { date: '2026-05-04', autoValues: { screen_phone: 4 } }]);
+  boot = b.call('apiGetBootstrap');
+  assert.equal(boot.dailyCore[0].sleep_hours, '');
+  assert.equal(boot.dailyCore[1].screen_hours, 2);
+});
+
+test('An old Sheet without the auto column gains it and keeps its data', function () {
+  var old = ['date', 'mood', 'sleep_hours', 'sleep_source', 'screen_hours', 'note', 'no_symptoms_confirmed', 'symptom_time', 'symptom_context', 'updated_at'];
+  var b = startBackend(function (services) {
+    var ss = services.SpreadsheetApp.getActiveSpreadsheet();
+    ss.insertSheet('Config_Items');
+    ss.insertSheet('Daily_Log');
+    var core = ss.insertSheet('Daily_Core');
+    core.formats[1] = '@';
+    core.getRange(1, 1, 2, old.length).setValues([old, ['2026-04-01', 4, 7.5, 'manual', 2, 'old note', false, '', '', '']]);
+  });
+  b.call('apiSaveDays', [{ date: '2026-04-01', autoValues: { screen_phone: 5 } }]);
+  var core = b.call('apiGetBootstrap').dailyCore;
+  assert.equal(b.sheets.Daily_Core.getRange(1, 11, 1, 1).getValues()[0][0], 'auto');
+  assert.equal(core.length, 1);
+  assert.equal(core[0].mood, 4);
+  assert.equal(core[0].note, 'old note');
+  assert.equal(core[0].screen_hours, 2);
+  assert.deepEqual(JSON.parse(core[0].auto), { screen_phone: 5 });
+});
+
+test('A year of automatic values makes one write per tab', function () {
+  var b = startBackend();
+  b.call('apiGetBootstrap');
+  var before = { core: b.sheets.Daily_Core.writes, log: b.sheets.Daily_Log.writes };
+  var days = [{ date: dayAt(10), corePatch: { mood: 3, screen_hours: 4 }, logPatches: { hab_exercise: 1 } }];
+  for (var i = 0; i < 365; i++) {
+    days.push({ date: dayAt(i), corePatch: {}, logPatches: {}, autoValues: { sleep_hours: 7, screen_phone: 1, 'item:met_steps': 5000 } });
+  }
+  b.call('apiSaveDays', days);
+  assert.equal(b.sheets.Daily_Core.writes - before.core, 1);
+  assert.equal(b.sheets.Daily_Log.writes - before.log, 1);
+  var boot = b.call('apiGetBootstrap');
+  assert.equal(boot.dailyCore.length, 365);
+  assert.equal(boot.dailyLog.length, 366);
+  assert.equal(boot.dailyCore.find(function (c) { return c.date === dayAt(10); }).screen_hours, 4, 'typed in the same call');
 });

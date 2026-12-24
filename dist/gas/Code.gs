@@ -3,6 +3,171 @@
  * Stores data in a private Google Sheet (3 normalized tabs: Config_Items, Daily_Core, Daily_Log).
  */
 
+// The rule for automatic values, the same file the page uses (src/core/auto.js).
+/**
+ * Values filled in automatically (sleep, screen time, logged items), shared by the page and Code.gs.
+ *
+ * The `auto` column of a day holds, as JSON, the last automatic value of each source. A field follows
+ * the automatic value only while it is empty and never filled, or still equal to the previous automatic
+ * value: a typed value, or a field emptied by hand, stays as it is.
+ */
+(function (root) {
+  'use strict';
+
+  var CORE_SOURCES = ['sleep_hours', 'screen_phone', 'screen_pc'];
+
+  function round2(n) {
+    return Math.round(n * 100) / 100;
+  }
+
+  function quarter(n) {
+    return Math.round(n * 4) / 4;
+  }
+
+  function isEmpty(v) {
+    return v === '' || v === null || v === undefined || (typeof v === 'number' && isNaN(v));
+  }
+
+  function isValidValue(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0;
+  }
+
+  function isItemKey(key) {
+    return key.indexOf('item:') === 0 && key.length > 5;
+  }
+
+  function isSource(key) {
+    return CORE_SOURCES.indexOf(key) !== -1 || isItemKey(key);
+  }
+
+  /** Broken or missing JSON counts as empty. An item at 0 is no value: 0 means "no answer" in the log. */
+  function parseAuto(raw) {
+    if (!raw) return {};
+    var obj = raw;
+    if (typeof raw === 'string') {
+      try {
+        obj = JSON.parse(raw);
+      } catch (e) {
+        return {};
+      }
+    }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+    var out = {};
+    Object.keys(obj).forEach(function (key) {
+      if (isSource(key) && isValidValue(obj[key]) && !(isItemKey(key) && round2(obj[key]) === 0)) out[key] = obj[key];
+    });
+    return out;
+  }
+
+  /** The automatic value of a field, as it would be stored, or undefined. */
+  function autoValue(auto, field) {
+    if (field === 'sleep_hours') {
+      return auto.sleep_hours === undefined ? undefined : quarter(auto.sleep_hours);
+    }
+    if (field === 'screen_hours') {
+      if (auto.screen_phone === undefined && auto.screen_pc === undefined) return undefined;
+      return round2((auto.screen_phone || 0) + (auto.screen_pc || 0));
+    }
+    return auto[field] === undefined ? undefined : round2(auto[field]);
+  }
+
+  /** In the log 0 means "no answer". */
+  function currentValue(core, log, field) {
+    if (isItemKey(field)) {
+      var v = log ? log[field.slice(5)] : undefined;
+      return isEmpty(v) || Number(v) === 0 ? '' : Number(v);
+    }
+    var c = core ? core[field] : undefined;
+    return isEmpty(c) ? '' : Number(c);
+  }
+
+  function sameValue(a, b) {
+    return a !== undefined && b !== '' && round2(Number(a)) === round2(Number(b));
+  }
+
+  function isAutomatic(core, log, field) {
+    var cur = currentValue(core, log, field);
+    return cur !== '' && sameValue(autoValue(parseAuto(core && core.auto), field), cur);
+  }
+
+  function fieldOf(key) {
+    if (key === 'screen_phone' || key === 'screen_pc') return 'screen_hours';
+    return key;
+  }
+
+  /** The fields a change sets or clears by hand: sleep_hours, screen_hours, item:<id>. */
+  function typedFields(corePatch, logPatch) {
+    var out = [];
+    ['sleep_hours', 'screen_hours'].forEach(function (field) {
+      if (corePatch && Object.prototype.hasOwnProperty.call(corePatch, field)) out.push(field);
+    });
+    Object.keys(logPatch || {}).forEach(function (id) {
+      out.push('item:' + id);
+    });
+    return out;
+  }
+
+  /**
+   * @param {Object|undefined} core  the day's Daily_Core row
+   * @param {Object} log             item_id → value for that day
+   * @param {Object} incoming        any of sleep_hours, screen_phone, screen_pc, item:<id> → number >= 0
+   * @param {Array<string>} [typed]  fields set or cleared by hand along with these values (typedFields):
+   *                                 they win, only `auto` records the new value
+   * @returns {{corePatch: Object, logPatch: Object}}
+   */
+  function merge(core, log, incoming, typed) {
+    var before = parseAuto(core && core.auto);
+    var after = Object.assign({}, before);
+    var fields = [];
+    var changedAuto = false;
+
+    Object.keys(incoming || {}).forEach(function (key) {
+      var val = incoming[key];
+      if (!isValidValue(val) || !isSource(key)) return;
+      val = round2(val);
+      if (isItemKey(key) && val === 0) return;
+      if (after[key] !== val) {
+        after[key] = val;
+        changedAuto = true;
+      }
+      var field = fieldOf(key);
+      if (fields.indexOf(field) === -1 && (!typed || typed.indexOf(field) === -1)) fields.push(field);
+    });
+
+    var corePatch = {};
+    var logPatch = {};
+    fields.forEach(function (field) {
+      var cur = currentValue(core, log, field);
+      var prev = autoValue(before, field);
+      var follows = cur === '' ? prev === undefined : sameValue(prev, cur);
+      var next = autoValue(after, field);
+      if (!follows || sameValue(next, cur)) return;
+      if (isItemKey(field)) {
+        logPatch[field.slice(5)] = next;
+      } else {
+        corePatch[field] = next;
+        if (field === 'sleep_hours') corePatch.sleep_source = 'health_connect';
+      }
+    });
+
+    if (changedAuto) corePatch.auto = JSON.stringify(after);
+    return { corePatch: corePatch, logPatch: logPatch };
+  }
+
+  var TrackerAuto = {
+    merge: merge,
+    typedFields: typedFields,
+    isAutomatic: isAutomatic,
+    parseAuto: parseAuto
+  };
+
+  root.TrackerAuto = TrackerAuto;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TrackerAuto;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+
 var SHEET_CONFIG = 'Config_Items';
 var SHEET_CORE = 'Daily_Core';
 var SHEET_LOG = 'Daily_Log';
@@ -32,7 +197,8 @@ var HEADERS_CORE = [
   'no_symptoms_confirmed',
   'symptom_time',
   'symptom_context',
-  'updated_at'
+  'updated_at',
+  'auto'
 ];
 
 var HEADERS_LOG = [
@@ -43,11 +209,11 @@ var HEADERS_LOG = [
 ];
 
 // Bump when columns change: sheets are realigned on the next start.
-var SCHEMA_VERSION = '3';
+var SCHEMA_VERSION = '4';
 
 var TEXT_COLUMNS = [
   'date', 'item_id', 'name', 'group', 'parent_id', 'created_at', 'archived_at',
-  'note', 'symptom_time', 'symptom_context', 'updated_at'
+  'note', 'symptom_time', 'symptom_context', 'updated_at', 'auto'
 ];
 
 var DEFAULT_CONFIG_ITEMS = [
@@ -481,7 +647,8 @@ function readDailyCore_(coreSheet) {
         : false,
       symptom_time: m.symptom_time !== undefined ? String(row[m.symptom_time] || '') : '',
       symptom_context: m.symptom_context !== undefined ? String(row[m.symptom_context] || '').trim() : '',
-      updated_at: m.updated_at !== undefined ? String(row[m.updated_at] || '') : ''
+      updated_at: m.updated_at !== undefined ? String(row[m.updated_at] || '') : '',
+      auto: m.auto !== undefined ? String(row[m.auto] || '') : ''
     });
   }
   return out;
@@ -572,10 +739,33 @@ function upsertRows_(sheet, keyOf, patches) {
   }
 }
 
+/** Adds fields to the change of a Daily_Core row; a new row starts from the defaults. */
+function addCorePatch_(corePatches, ymd, fields, updatedAt) {
+  var patch = corePatches[ymd] || { update: {} };
+  Object.assign(patch.update, fields, { updated_at: updatedAt });
+  patch.create = Object.assign({ date: ymd, sleep_source: 'manual', no_symptoms_confirmed: false }, patch.update);
+  corePatches[ymd] = patch;
+}
+
+function addLogPatch_(logPatches, ymd, itemId, val, updatedAt) {
+  logPatches[ymd + '|' + itemId] = {
+    update: { value: val, updated_at: updatedAt },
+    // Clearing a tick that was never saved must not create a row.
+    create: val !== 0 ? { date: ymd, item_id: itemId, value: val, updated_at: updatedAt } : null
+  };
+}
+
+function hasAutoValues_(day) {
+  return Boolean(day && day.autoValues && typeof day.autoValues === 'object' && Object.keys(day.autoValues).length > 0);
+}
+
 /**
  * Saves the changes of one or more days.
+ * Automatic values are merged with each row as it is after the changes of the same call, so a value
+ * typed anywhere wins over an automatic one (TrackerAuto.merge). A field set or cleared in the same
+ * call is never filled by them.
  * Repeating the same call gives the same result, so the client can retry safely.
- * @param {Array<{date: string, corePatch: Object, logPatches: Object}>} days
+ * @param {Array<{date: string, corePatch: Object, logPatches: Object, autoValues: Object}>} days
  */
 function apiSaveDays(days) {
   if (!Array.isArray(days)) throw new Error('Invalid data to save.');
@@ -584,6 +774,35 @@ function apiSaveDays(days) {
     var updatedAt = nowIso_();
     var corePatches = {};
     var logPatches = {};
+    // Current rows, read only when automatic values need them: date → row, date → { item_id: value }.
+    var cores = {};
+    var logs = {};
+    // date → fields set or cleared by hand in this call
+    var typed = {};
+    if (days.some(hasAutoValues_)) {
+      days.forEach(function (day) {
+        var ymd = toYmd_(day && day.date);
+        typed[ymd] = (typed[ymd] || []).concat(TrackerAuto.typedFields(day.corePatch, day.logPatches));
+      });
+      readDailyCore_(ss.getSheetByName(SHEET_CORE)).forEach(function (c) { cores[c.date] = c; });
+      readDailyLog_(ss.getSheetByName(SHEET_LOG)).forEach(function (l) {
+        if (!logs[l.date]) logs[l.date] = {};
+        logs[l.date][l.item_id] = l.value;
+      });
+    }
+
+    function patchCore(ymd, fields) {
+      if (Object.keys(fields).length === 0) return;
+      addCorePatch_(corePatches, ymd, fields, updatedAt);
+      cores[ymd] = Object.assign({ date: ymd }, cores[ymd], fields);
+    }
+
+    function patchLog(ymd, itemId, value) {
+      var val = Number(value) || 0;
+      addLogPatch_(logPatches, ymd, itemId, val, updatedAt);
+      if (!logs[ymd]) logs[ymd] = {};
+      logs[ymd][itemId] = val;
+    }
 
     days.forEach(function (day) {
       var ymd = toYmd_(day && day.date);
@@ -593,25 +812,18 @@ function apiSaveDays(days) {
       Object.keys(day.corePatch || {}).forEach(function (col) {
         if (col !== 'date' && HEADERS_CORE.indexOf(col) !== -1) update[col] = day.corePatch[col];
       });
-      if (Object.keys(update).length > 0) {
-        update.updated_at = updatedAt;
-        corePatches[ymd] = {
-          update: update,
-          create: Object.assign(
-            { date: ymd, sleep_source: 'manual', no_symptoms_confirmed: false },
-            update
-          )
-        };
-      }
-
+      patchCore(ymd, update);
       Object.keys(day.logPatches || {}).forEach(function (itemId) {
-        var val = Number(day.logPatches[itemId]) || 0;
-        logPatches[ymd + '|' + itemId] = {
-          update: { value: val, updated_at: updatedAt },
-          // Clearing a tick that was never saved must not create a row.
-          create: val !== 0 ? { date: ymd, item_id: itemId, value: val, updated_at: updatedAt } : null
-        };
+        patchLog(ymd, itemId, day.logPatches[itemId]);
       });
+
+      if (hasAutoValues_(day)) {
+        var merged = TrackerAuto.merge(cores[ymd], logs[ymd] || {}, day.autoValues, typed[ymd]);
+        patchCore(ymd, merged.corePatch);
+        Object.keys(merged.logPatch).forEach(function (itemId) {
+          patchLog(ymd, itemId, merged.logPatch[itemId]);
+        });
+      }
     });
 
     if (Object.keys(corePatches).length > 0) {
