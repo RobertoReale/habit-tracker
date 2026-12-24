@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="color-scheme" content="dark light" />
+  <title>Habit Tracker</title>
+  <style>
+    /* __INJECT_CSS__ */
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark">1%</span>
+        <span>Habit Tracker</span>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button type="button" class="nav-tab active" data-nav="today">Today</button>
+        <button type="button" class="nav-tab" data-nav="month">Month</button>
+        <button type="button" class="nav-tab" data-nav="stats">Stats</button>
+        <button type="button" class="nav-tab" data-nav="list">Items</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="sync-status-btn" class="sync-badge saved" title="Save status">
+          ✓ Saved
+        </button>
+        <button type="button" id="theme-toggle-btn" class="icon-btn" title="Switch dark/light theme" aria-label="Switch theme">
+          ☀
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-root" class="app-main">
+    <div class="card">Loading…</div>
+  </main>
+
+  <div id="print-report-area" aria-hidden="true"></div>
+  <div id="modal-root"></div>
+
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button type="button" class="mobile-nav-btn active" data-nav="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M9 12.5l2 2 4-4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Today</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-nav="month">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="4" width="18" height="16" rx="2"/>
+        <path d="M3 10h18M9 4v16M15 4v16"/>
+      </svg>
+      <span>Month</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-nav="stats">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 19V5M4 19h16"/>
+        <path d="M8 15l4-5 3 3 4-6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Stats</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-nav="list">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" stroke-linecap="round"/>
+      </svg>
+      <span>Items</span>
+    </button>
+  </nav>
+
+  <script>
+    /* __INJECT_SEED_JS__ */
+  </script>
+  <script>
+    /* __INJECT_ANALYTICS_JS__ */
+  </script>
+  <script>
+    /* __INJECT_CHARTS_JS__ */
+  </script>
+  <script>
+    /* __INJECT_STORAGE_JS__ */
+  </script>
+  <script>
+    /* __INJECT_APP_JS__ */
+  </script>
+</body>
+</html>

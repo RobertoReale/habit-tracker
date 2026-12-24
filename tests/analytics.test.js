@@ -1,0 +1,469 @@
+'use strict';
+
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var seed = require('../src/data/seed.js');
+var analytics = require('../src/core/analytics.js');
+
+test('The initial list has unique ids and valid groups', function () {
+  var list = seed.INITIAL_CONFIG_ITEMS;
+
+  var ids = {};
+  var children = [];
+  var habits = [];
+  var symptoms = [];
+
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    assert.ok(item.item_id, 'has item_id');
+    assert.equal(ids[item.item_id], undefined, 'unique item_id: ' + item.item_id);
+    ids[item.item_id] = true;
+    assert.equal(item.active, true, 'all active by default');
+    if (item.block === 'habits') {
+      habits.push(item);
+      assert.ok(seed.GROUPS.habits.some(function (g) { return g.key === item.group; }), 'valid habit group: ' + item.item_id);
+    }
+    if (item.block === 'symptoms') symptoms.push(item);
+    if (item.parent_id) children.push(item);
+  }
+
+  assert.ok(habits.length > 0 && symptoms.length > 0);
+  children.forEach(function (c) {
+    assert.ok(ids[c.parent_id], 'existing parent: ' + c.parent_id);
+  });
+});
+
+test('Archiving hides an item from active views but keeps its history', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  var exercise = cfg.find(function (v) { return v.item_id === 'hab_exercise'; });
+  exercise.active = false;
+  exercise.archived_at = '2026-12-23T12:00:00.000Z';
+
+  var activeHabits = analytics.getFilteredItems(cfg, { block: 'habits', includeHidden: false });
+  var allHabits = analytics.getFilteredItems(cfg, { block: 'habits', includeHidden: true });
+
+  assert.equal(activeHabits.some(function (v) { return v.item_id === 'hab_exercise'; }), false);
+  assert.equal(allHabits.some(function (v) { return v.item_id === 'hab_exercise'; }), true);
+
+  var core = [
+    { date: '2026-12-20', mood: 4, sleep_hours: 7.5 },
+    { date: '2026-12-21', mood: 3, sleep_hours: 6.5 }
+  ];
+  var log = [
+    { date: '2026-12-20', item_id: 'hab_exercise', value: 1 }
+  ];
+  var maps = analytics.buildMaps(core, log);
+  var dates = ['2026-12-20', '2026-12-21'];
+
+  var resNoHidden = analytics.computeActivitiesGoalsAndStreaks(dates, '2026-12-21', cfg, maps.coreMap, maps.logMap, false);
+  var resWithHidden = analytics.computeActivitiesGoalsAndStreaks(dates, '2026-12-21', cfg, maps.coreMap, maps.logMap, true);
+
+  assert.equal(resNoHidden.activities.some(function (a) { return a.item_id === 'hab_exercise'; }), false);
+  var exerciseStat = resWithHidden.activities.find(function (a) { return a.item_id === 'hab_exercise'; });
+  assert.ok(exerciseStat);
+  assert.equal(exerciseStat.count, 1);
+});
+
+test('Local dates and resolveDateRange have no UTC shift', function () {
+  var next = analytics.addDays('2026-03-29', 1); // spring clock change
+  assert.equal(next, '2026-03-30');
+  var back = analytics.addDays('2026-10-25', 1); // autumn clock change
+  assert.equal(back, '2026-10-26');
+
+  var range = analytics.resolveDateRange('7d', '2026-12-23', '2026-12', []);
+  assert.equal(range.startDate, '2026-12-17');
+  assert.equal(range.endDate, '2026-12-23');
+  assert.equal(range.dates.length, 7);
+  assert.equal(range.prevStartDate, '2026-12-10');
+  assert.equal(range.prevEndDate, '2026-12-16');
+});
+
+test('Mood stats: timeline, counts, weekdays, stability and often together', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  // Constant mood = stability 100
+  var coreConst = [
+    { date: '2026-12-21', mood: 4 },
+    { date: '2026-12-22', mood: 4 },
+    { date: '2026-12-23', mood: 4 }
+  ];
+  var mConst = analytics.buildMaps(coreConst, []);
+  var stabConst = analytics.computeMoodStability(['2026-12-21', '2026-12-22', '2026-12-23'], [], mConst.coreMap);
+  assert.equal(stabConst.hasEnoughData, true);
+  assert.equal(stabConst.score, 100);
+  assert.equal(stabConst.bandLabel, 'Very stable');
+
+  // Mood swinging 1 <-> 5 = low stability
+  var coreSwing = [
+    { date: '2026-12-20', mood: 1 },
+    { date: '2026-12-21', mood: 5 },
+    { date: '2026-12-22', mood: 1 },
+    { date: '2026-12-23', mood: 5 }
+  ];
+  var mSwing = analytics.buildMaps(coreSwing, []);
+  var stabSwing = analytics.computeMoodStability(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'], [], mSwing.coreMap);
+  assert.equal(stabSwing.hasEnoughData, true);
+  assert.ok(stabSwing.score < 20, 'low stability on maximum swing: ' + stabSwing.score);
+
+  // < 3 days => empty state
+  var stabFew = analytics.computeMoodStability(['2026-12-22', '2026-12-23'], [], mSwing.coreMap);
+  assert.equal(stabFew.hasEnoughData, false);
+  assert.equal(stabFew.missingDays, 1);
+
+  // 30-day demo: full check
+  var demo = seed.generateDemoDataset('2026-12-23', 30);
+  var demoMaps = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  var dRange = analytics.resolveDateRange('30d', '2026-12-23', '2026-12', []);
+
+  var timeline = analytics.computeMoodTimeline(dRange.dates, demoMaps.coreMap, demoMaps.logMap, 'hab_exercise');
+  assert.equal(timeline.hasEnoughData, true);
+  assert.equal(timeline.ratedCount, 30);
+  assert.ok(timeline.avgHighlighted > timeline.avgNonHighlighted, 'exercise goes with a higher mood in the demo data');
+
+  var counts = analytics.computeMoodCounts(dRange.dates, demoMaps.coreMap);
+  assert.equal(counts.total, 30);
+
+  var weekdays = analytics.computeWeekdayMoods(dRange.dates, demoMaps.coreMap);
+  assert.equal(weekdays.hasEnoughData, true);
+  assert.ok(weekdays.bestDow);
+
+  var streaks = analytics.computeActivitiesGoalsAndStreaks(dRange.dates, '2026-12-23', demo.configItems, demoMaps.coreMap, demoMaps.logMap, false);
+  assert.ok(streaks.bestGoodMoodStreak >= 3);
+  assert.equal(streaks.goals.length, 1);
+  assert.equal(streaks.goals[0].item_id, 'hab_exercise');
+
+  var often = analytics.computeOftenTogether(dRange.dates, 4, demo.configItems, demoMaps.coreMap, demoMaps.logMap, false);
+  assert.equal(often.hasEnoughData, true);
+  assert.ok(often.items.length > 0);
+});
+
+test('Impacts: same day, next day, fewer symptoms count as better, never NaN/Infinity', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  ['sym_child_a', 'sym_child_b'].forEach(function (id) {
+    cfg.push({ item_id: id, name: id, block: 'symptoms', input_type: 'boolean', active: true, order: 9, polarity: 'negative', parent_id: 'sym_fatigue' });
+  });
+  // Six controlled days:
+  // Exercise on days 1 and 3 -> better mood that day and the next, and no headache
+  var core = [
+    { date: '2026-12-10', mood: 5, sleep_hours: 8.0 },
+    { date: '2026-12-11', mood: 4, sleep_hours: 7.5 },
+    { date: '2026-12-12', mood: 5, sleep_hours: 8.0 },
+    { date: '2026-12-13', mood: 4, sleep_hours: 7.5 },
+    { date: '2026-12-14', mood: 2, sleep_hours: 5.5 },
+    { date: '2026-12-15', mood: 2, sleep_hours: 5.5 }
+  ];
+  var log = [
+    { date: '2026-12-10', item_id: 'hab_exercise', value: 1 },
+    { date: '2026-12-12', item_id: 'hab_exercise', value: 1 },
+    // Headache only without exercise (14th and 15th), so meanWith = 0 and meanWithout > 0
+    { date: '2026-12-14', item_id: 'sym_headache', value: 2 },
+    { date: '2026-12-15', item_id: 'sym_headache', value: 2 },
+    // Fatigue (2) with two sub-themes: they must not inflate the symptom index
+    { date: '2026-12-14', item_id: 'sym_fatigue', value: 2 },
+    { date: '2026-12-14', item_id: 'sym_child_a', value: 1 },
+    { date: '2026-12-14', item_id: 'sym_child_b', value: 1 }
+  ];
+  var maps = analytics.buildMaps(core, log);
+  var dates = ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15'];
+
+  // Same day -> mood
+  var impMoodSame = analytics.computeImpacts({
+    dates: dates,
+    factorCategory: 'habits',
+    outcomeTarget: 'mood',
+    lagDays: 0,
+    configItems: cfg,
+    coreMap: maps.coreMap,
+    logMap: maps.logMap
+  });
+  var exerciseSame = impMoodSame.factors.find(function (f) { return f.id === 'hab_exercise'; });
+  assert.ok(exerciseSame);
+  assert.equal(exerciseSame.meanWith, 5);
+  assert.equal(exerciseSame.meanWithout, 3);
+  assert.equal(exerciseSame.isImprovement, true);
+
+  // Next day -> mood (after 10 and 12 come 11 and 13, both 4; after 11, 13, 14 come 12 (5), 14 (2), 15 (2) => mean 3)
+  var impMoodNext = analytics.computeImpacts({
+    dates: dates,
+    factorCategory: 'habits',
+    outcomeTarget: 'mood',
+    lagDays: 1,
+    configItems: cfg,
+    coreMap: maps.coreMap,
+    logMap: maps.logMap
+  });
+  var exerciseNext = impMoodNext.factors.find(function (f) { return f.id === 'hab_exercise'; });
+  assert.ok(exerciseNext);
+  assert.equal(exerciseNext.meanWith, 4);
+  assert.equal(exerciseNext.meanWithout, 3);
+  assert.equal(exerciseNext.isImprovement, true);
+
+  // Reversed polarity: less headache => isImprovement = true
+  var impHeadache = analytics.computeImpacts({
+    dates: dates,
+    factorCategory: 'habits',
+    outcomeTarget: 'sym_headache',
+    lagDays: 0,
+    configItems: cfg,
+    coreMap: maps.coreMap,
+    logMap: maps.logMap
+  });
+  var exerciseHeadache = impHeadache.factors.find(function (f) { return f.id === 'hab_exercise'; });
+  assert.ok(exerciseHeadache);
+  assert.equal(exerciseHeadache.meanWith, 0);
+  assert.equal(exerciseHeadache.meanWithout, 1);
+  assert.equal(exerciseHeadache.isImprovement, true);
+  assert.ok(Number.isFinite(exerciseHeadache.deltaPct));
+
+  // Edge case meanWithout === 0: no NaN/Infinity
+  var impEdge = analytics.computeImpacts({
+    dates: ['2026-12-10', '2026-12-14'],
+    factorCategory: 'sleep',
+    outcomeTarget: 'sym_headache',
+    lagDays: 0,
+    configItems: cfg,
+    coreMap: maps.coreMap,
+    logMap: maps.logMap
+  });
+  impEdge.factors.forEach(function (f) {
+    assert.ok(Number.isFinite(f.deltaPct), 'finite deltaPct even with meanWithout === 0');
+    assert.ok(Number.isFinite(f.orientedEffectPct), 'finite orientedEffectPct');
+  });
+
+  // Sub-themes are not counted twice in symptom_index on 2026-12-14: headache (2) + fatigue (2) = 4 (not 6)
+  var impIdx = analytics.computeImpacts({
+    dates: dates,
+    factorCategory: 'sleep',
+    outcomeTarget: 'symptom_index',
+    lagDays: 0,
+    configItems: cfg,
+    coreMap: maps.coreMap,
+    logMap: maps.logMap
+  });
+  var lt6 = impIdx.factors.find(function (f) { return f.id === 'sleep_lt_6'; });
+  assert.ok(lt6);
+  assert.equal(lt6.meanWith, 3); // (4 on the 14th + 2 on the 15th) / 2 = 3
+  assert.equal(lt6.isImprovement, false);
+});
+
+test('Weekly, symptom, sleep and focus reports', function () {
+  var demo = seed.generateDemoDataset('2026-12-23', 30);
+  var maps = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  var range = analytics.resolveDateRange('30d', '2026-12-23', '2026-12', []);
+
+  var weekly = analytics.computeWeeklyReport('2026-12-21', demo.configItems, maps.coreMap, maps.logMap, false);
+  assert.equal(weekly.weekStart, '2026-12-21');
+  assert.equal(weekly.weekEnd, '2026-12-27');
+  assert.equal(weekly.hasEnoughData, true);
+  assert.ok(weekly.avgMood !== null);
+
+  var symRep = analytics.computeSymptomsReport(range.dates, demo.configItems, maps.coreMap, maps.logMap, false);
+  assert.equal(symRep.compiledCount, 30);
+  assert.ok(symRep.symptomFreeDays > 0);
+  assert.ok(symRep.confirmedNoneDays > 0);
+  assert.equal(symRep.breakdown.length, demo.configItems.filter(function (v) { return v.block === 'symptoms'; }).length);
+
+  var sleepRep = analytics.computeSleepReport(range.dates, demo.configItems, maps.coreMap, maps.logMap);
+  assert.equal(sleepRep.count, 30);
+  assert.equal(sleepRep.buckets.length, 4);
+  assert.ok(sleepRep.avgSleep >= 5 && sleepRep.avgSleep <= 9.5);
+
+  var focusRep = analytics.computeFocusReport('sym_headache', range.dates, demo.configItems, maps.coreMap, maps.logMap, false);
+  assert.equal(focusRep.hasEnoughData, true);
+  assert.ok(focusRep.episodeCount > 0, 'the demo has episodes');
+  assert.ok(focusRep.calmDaysCount > 0);
+  assert.equal(focusRep.timeOfDay.length, 4);
+  assert.ok(focusRep.recordedTimeCount > 0);
+  assert.ok(focusRep.episodesLog.length === focusRep.episodeCount);
+  assert.ok(focusRep.triggerFactors.length > 0, 'associated factors found');
+  assert.ok(focusRep.protectiveFactors.length > 0, 'protective factors found');
+});
+
+test('Fitbit sleep CSV: comma and semicolon formats', function () {
+  var csvEn = [
+    'Sleep',
+    'Start Time,End Time,Minutes Asleep,Minutes Awake',
+    '2026-12-21 23:30:00,2026-12-22 07:15:00,450,25',
+    '2026-12-22 23:45:00,2026-12-23 07:45:00,480,15'
+  ].join('\n');
+
+  var parsedEn = analytics.parseFitbitSleepCsv(csvEn);
+  assert.equal(parsedEn.errors.length, 0);
+  assert.equal(parsedEn.entries.length, 2);
+  assert.deepEqual(parsedEn.entries[0], { date: '2026-12-22', sleep_hours: 7.5 });
+  assert.deepEqual(parsedEn.entries[1], { date: '2026-12-23', sleep_hours: 8 });
+
+  var csvEu = [
+    'Date;Hours',
+    '20/12/2026;6,75',
+    '21/12/2026;7,5'
+  ].join('\n');
+
+  var parsedEu = analytics.parseFitbitSleepCsv(csvEu);
+  assert.equal(parsedEu.errors.length, 0);
+  assert.deepEqual(parsedEu.entries[0], { date: '2026-12-20', sleep_hours: 6.75 });
+  assert.deepEqual(parsedEu.entries[1], { date: '2026-12-21', sleep_hours: 7.5 });
+});
+
+test('Fitbit sleep: Google Takeout JSON, naps summed, US dates', function () {
+  var json = JSON.stringify([
+    { dateOfSleep: '2026-12-22', minutesAsleep: 420 },
+    { dateOfSleep: '2026-12-22', minutesAsleep: 30 },
+    { endTime: '2026-12-23T07:10:00.000', minutesAsleep: 480 },
+    { dateOfSleep: '2026-12-24' }
+  ]);
+  var parsed = analytics.parseSleepFile(json);
+  assert.deepEqual(parsed.entries, [
+    { date: '2026-12-22', sleep_hours: 7.5 },
+    { date: '2026-12-23', sleep_hours: 8 }
+  ]);
+  assert.equal(parsed.skippedRows, 1);
+  assert.ok(analytics.parseSleepFile('{broken').errors.length > 0);
+
+  // 12/20 can only be month/day, so 12/11 is read as 11 December too
+  var us = analytics.parseSleepFile('Date,Minutes Asleep\n12/11/2026,420\n12/20/2026,480');
+  assert.deepEqual(us.entries.map(function (e) { return e.date; }), ['2026-12-11', '2026-12-20']);
+});
+
+test('Hand-typed hours: comma, colon and "h"', function () {
+  [['7.5', 7.5], ['7,5', 7.5], ['7:30', 7.5], ['7h30', 7.5], ['7h 30m', 7.5], ['8h', 8], ['0', 0], ['', '']].forEach(function (c) {
+    assert.equal(analytics.parseHours(c[0]), c[1], c[0]);
+  });
+  ['seven', '7:75', '-1', '7,5,1'].forEach(function (bad) {
+    assert.ok(Number.isNaN(analytics.parseHours(bad)), bad);
+  });
+});
+
+test('Days with imported sleep only do not count as symptom-free or habit-free', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');
+  var core = dates.map(function (d) { return { date: d, sleep_hours: 7 }; });
+  core[0].mood = 3;
+  core[1].mood = 3;
+  var maps = analytics.buildMaps(core, [
+    { date: '2026-12-01', item_id: 'sym_headache', value: 2 },
+    { date: '2026-12-02', item_id: 'hab_exercise', value: 1 }
+  ]);
+  var rep = analytics.computeSymptomsReport(dates, cfg, maps.coreMap, maps.logMap, false);
+  assert.equal(rep.compiledCount, 2);
+  assert.equal(rep.symptomFreePct, 50);
+  assert.equal(analytics.isDayCompiled('2026-12-05', maps.coreMap, maps.logMap), true);
+  assert.equal(analytics.isCheckinDay('2026-12-05', maps.coreMap, maps.logMap), false);
+});
+
+test('A new or archived item is only evaluated on the days it was tracked', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  cfg.push({ item_id: 'hab_new', name: 'New', block: 'habits', input_type: 'boolean', active: true, order: 99, polarity: 'positive', parent_id: '', created_at: '2026-12-07T10:00:00.000Z', archived_at: '' });
+  var exercise = cfg.find(function (v) { return v.item_id === 'hab_exercise'; });
+  exercise.active = false;
+  exercise.archived_at = '2026-12-04T10:00:00.000Z';
+
+  var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');
+  var maps = analytics.buildMaps(
+    dates.map(function (d) { return { date: d, mood: 3 }; }),
+    [
+      { date: '2026-12-08', item_id: 'hab_new', value: 1 },
+      { date: '2026-12-09', item_id: 'hab_new', value: 1 },
+      { date: '2026-12-01', item_id: 'hab_exercise', value: 1 }
+    ]
+  );
+  var act = analytics.computeActivitiesGoalsAndStreaks(dates, '2026-12-10', cfg, maps.coreMap, maps.logMap, true).activities;
+  assert.equal(act.find(function (a) { return a.item_id === 'hab_new'; }).pct, 50, '2 days out of 4');
+  assert.equal(act.find(function (a) { return a.item_id === 'hab_exercise'; }).pct, 25, '1 day out of 4');
+
+  var imp = analytics.computeImpacts({ dates: dates, factorCategory: 'habits', outcomeTarget: 'mood', configItems: cfg, coreMap: maps.coreMap, logMap: maps.logMap });
+  var f = imp.factors.find(function (x) { return x.id === 'hab_new'; });
+  assert.deepEqual([f.nWith, f.nWithout], [2, 2]);
+});
+
+test('Stability ignores gaps: two distant days are not a swing', function () {
+  var core = [
+    { date: '2026-12-01', mood: 1 }, { date: '2026-12-02', mood: 1 },
+    { date: '2026-12-10', mood: 5 }, { date: '2026-12-11', mood: 5 }
+  ];
+  var maps = analytics.buildMaps(core, []);
+  var res = analytics.computeMoodStability(analytics.listDatesBetween('2026-12-01', '2026-12-11'), [], maps.coreMap);
+  assert.equal(res.madStep, 0);
+});
+
+test('Backup: rejects unrelated files and cleans invalid values', function () {
+  [null, [], {}, { configItems: [], dailyCore: [], dailyLog: [] }].forEach(function (bad) {
+    assert.equal(analytics.normalizeBackup(bad).ok, false);
+  });
+  var demo = seed.generateDemoDataset('2026-12-23', 30);
+  var good = analytics.normalizeBackup(JSON.parse(JSON.stringify(demo)));
+  assert.equal(good.ok, true);
+  assert.equal(good.days, 30);
+  assert.equal(good.data.dailyLog.length, demo.dailyLog.length);
+
+  var dirty = analytics.normalizeBackup({
+    configItems: [{ item_id: 'a', name: 'A', block: '<script>', input_type: 'x' }, { item_id: 'a' }],
+    dailyCore: [{ date: '2026-02-31', mood: 3 }, { date: '2026-02-03', mood: 99 }],
+    dailyLog: [{ date: '2026-02-03', item_id: 'unknown', value: 1 }]
+  });
+  assert.equal(dirty.data.configItems.length, 1);
+  assert.equal(dirty.data.configItems[0].block, 'habits');
+  assert.equal(dirty.data.dailyCore.length, 1);
+  assert.equal(dirty.data.dailyCore[0].mood, '');
+  assert.equal(dirty.data.dailyLog.length, 0);
+});
+
+test('SVG charts contain no NaN or undefined', function () {
+  require('../src/ui/charts.js');
+  var charts = globalThis.TrackerCharts;
+  assert.ok(charts);
+
+  var demo = seed.generateDemoDataset('2026-12-23', 30);
+  var maps = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  var bounds = analytics.getMonthBounds('2026-12');
+  var range = analytics.resolveDateRange('30d', '2026-12-23', '2026-12', []);
+
+  var sleepSvg = charts.renderGridSleepChartSvg(bounds.dates, 31, maps.coreMap);
+  var moodSvg = charts.renderGridMoodChartSvg(bounds.dates, 31, maps.coreMap, function (d) { return d < '2026-12-10'; });
+  var tl = analytics.computeMoodTimeline(range.dates, maps.coreMap, maps.logMap, 'hab_exercise');
+  var moodLineSvg = charts.renderMoodTimelineSvg(tl.points, 'line', 'Exercise');
+  var counts = analytics.computeMoodCounts(range.dates, maps.coreMap);
+  var arcSvg = charts.renderMoodArcSvg(counts.levels, counts.total);
+  var wd = analytics.computeWeekdayMoods(range.dates, maps.coreMap);
+  var wdSvg = charts.renderWeekdayBarsSvg(wd.weekdays, wd.bestDow);
+  var focusSvg = charts.renderFocusTimelineSvg('sym_headache', range.dates, maps.coreMap, maps.logMap);
+
+  var symRep = analytics.computeSymptomsReport(range.dates, demo.configItems, maps.coreMap, maps.logMap, false);
+  var trendSvg = charts.renderSymptomTrendSvg(symRep.breakdown[1].series, 'Headache');
+
+  [sleepSvg, moodSvg, moodLineSvg, arcSvg, wdSvg, focusSvg, trendSvg].forEach(function (svg) {
+    assert.ok(svg.indexOf('<svg') === 0);
+    assert.equal(svg.indexOf('NaN'), -1, 'no NaN in SVG charts');
+    assert.equal(svg.indexOf('undefined'), -1, 'no undefined in SVG charts');
+  });
+});
+
+test('Suggestions create no duplicates and stay off', () => {
+  const base = seed.cloneInitialConfigItems();
+  base[1].name = 'Stress';
+  const all = seed.withSuggestions(base);
+  const names = all.map((v) => v.name.toLowerCase());
+  assert.equal(new Set(all.map((v) => v.item_id)).size, all.length);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(all.slice(base.length).every((v) => v.active === false));
+});
+
+test('"Not done" (-1) is an answer, but changes no statistic', () => {
+  const demo = seed.generateDemoDataset('2026-12-23', 60);
+  const withNo = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  const without = analytics.buildMaps(demo.dailyCore, demo.dailyLog.filter((l) => l.value > 0));
+  assert.ok(demo.dailyLog.some((l) => l.value === -1));
+  const items = seed.INITIAL_CONFIG_ITEMS;
+  const dates = Object.keys(withNo.coreMap).sort();
+  const reports = (m) => JSON.stringify([
+    analytics.computeActivitiesGoalsAndStreaks(dates, '2026-12-23', items, m.coreMap, m.logMap, false),
+    analytics.computeWeeklyReport('2026-12-14', items, m.coreMap, m.logMap, false),
+    analytics.computeSymptomsReport(dates, items, m.coreMap, m.logMap, false),
+    analytics.computeFocusReport('sym_headache', dates, items, m.coreMap, m.logMap, false),
+    analytics.computeOftenTogether(dates, 4, items, m.coreMap, m.logMap, false),
+    analytics.computeImpacts({ dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0, configItems: items, coreMap: m.coreMap, logMap: m.logMap, includeHidden: false })
+  ]);
+  assert.equal(reports(withNo), reports(without));
+  // A day with only "not done" answers is still a logged day.
+  assert.equal(analytics.isCheckinDay('2026-01-01', {}, { '2026-01-01': { hab_exercise: -1 } }), true);
+  assert.equal(analytics.isCheckinDay('2026-01-01', {}, { '2026-01-01': { hab_exercise: 0 } }), false);
+});

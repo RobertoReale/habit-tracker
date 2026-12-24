@@ -1,0 +1,278 @@
+(function (root) {
+  'use strict';
+
+  function mood(value, label, rgb) {
+    return {
+      value: value,
+      label: label,
+      color: 'var(--mood-' + value + ')',
+      bg: 'rgba(' + rgb + ', 0.16)',
+      border: 'rgba(' + rgb + ', 0.45)'
+    };
+  }
+
+  var MOOD_LEVELS = [
+    mood(5, 'Great', '45, 212, 191'),
+    mood(4, 'Good', '74, 222, 128'),
+    mood(3, 'Okay', '96, 165, 250'),
+    mood(2, 'Bad', '251, 146, 60'),
+    mood(1, 'Awful', '248, 113, 113')
+  ];
+
+  var MOOD_BY_VALUE = {};
+  MOOD_LEVELS.forEach(function (m) { MOOD_BY_VALUE[m.value] = m; });
+
+  var SCALE_0_3_LABELS = {
+    negative: ['No', 'Mild', 'Medium', 'Strong'],
+    positive: ['No', 'Low', 'Good', 'Excellent']
+  };
+
+  /** Groups the items of each block are split into, in display order. */
+  var GROUPS = {
+    habits: [
+      { key: 'health', label: 'Health' },
+      { key: 'productivity', label: 'Productivity' },
+      { key: 'social', label: 'Social & leisure' },
+      { key: 'home', label: 'Home' }
+    ],
+    symptoms: [],
+    metrics: []
+  };
+
+  var TIMES_OF_DAY = [
+    { key: 'morning', label: 'Morning' },
+    { key: 'afternoon', label: 'Afternoon' },
+    { key: 'evening', label: 'Evening' },
+    { key: 'night', label: 'Night' }
+  ];
+
+  function item(id, name, block, group, order, weeklyGoal) {
+    return {
+      item_id: id,
+      name: name,
+      block: block,
+      group: group,
+      input_type: { habits: 'boolean', symptoms: 'scale_0_3', metrics: 'number' }[block],
+      active: true,
+      order: order,
+      weekly_goal: weeklyGoal || '',
+      polarity: block === 'habits' ? 'positive' : 'negative',
+      parent_id: '',
+      created_at: '',
+      archived_at: ''
+    };
+  }
+
+  /*
+   * Default items. Ids are stable and names can be changed freely; met_screen (screen time) is
+   * stored with the day instead of the log.
+   * For a list of your own use personal/items.json (ignored by git), not this file.
+   */
+  var DEFAULT_CONFIG_ITEMS = [
+    item('hab_exercise', 'Exercise', 'habits', 'health', 1, 3),
+    item('hab_water', 'Drink water', 'habits', 'health', 2),
+    item('hab_food', 'Eat healthy', 'habits', 'health', 3),
+    item('hab_walk', 'Go for a walk', 'habits', 'health', 4),
+    item('hab_read', 'Read', 'habits', 'productivity', 5),
+    item('hab_work', 'Focused work', 'habits', 'productivity', 6),
+    item('hab_friends', 'See friends', 'habits', 'social', 7),
+    item('hab_clean', 'Clean', 'habits', 'home', 8),
+    item('sym_headache', 'Headache', 'symptoms', '', 1),
+    item('sym_fatigue', 'Fatigue', 'symptoms', '', 2),
+    item('sym_back', 'Back pain', 'symptoms', '', 3),
+    item('met_screen', 'Screen time', 'metrics', '', 1)
+  ];
+
+  /** The items already on when choosing from the generic list for the first time. */
+  var STARTER_IDS = ['hab_exercise', 'hab_water', 'hab_read', 'hab_walk', 'hab_clean'];
+
+  /** More suggestions, offered in the item picker but off. */
+  var SUGGESTED_ITEMS = [
+    item('hab_bedtime', 'Early bedtime', 'habits', 'health', 101),
+    item('hab_meditate', 'Meditate', 'habits', 'health', 102),
+    item('hab_vitamins', 'Vitamins', 'habits', 'health', 103),
+    item('hab_stretch', 'Stretch', 'habits', 'health', 104),
+    item('hab_language', 'Practice a language', 'habits', 'productivity', 105),
+    item('hab_journal', 'Journal', 'habits', 'productivity', 106),
+    item('hab_plan', 'Plan the day', 'habits', 'productivity', 107),
+    item('hab_family', 'Family time', 'habits', 'social', 108),
+    item('hab_movies', 'Movies & TV', 'habits', 'social', 109),
+    item('hab_gaming', 'Gaming', 'habits', 'social', 110),
+    item('hab_music', 'Play music', 'habits', 'social', 111),
+    item('hab_cook', 'Cook', 'habits', 'home', 112),
+    item('hab_laundry', 'Laundry', 'habits', 'home', 113),
+    item('hab_shopping', 'Shopping', 'habits', 'home', 114),
+    item('sym_stomach', 'Stomach ache', 'symptoms', '', 101),
+    item('sym_allergy', 'Allergy', 'symptoms', '', 102),
+    item('sym_cold', 'Cold', 'symptoms', '', 103),
+    item('sym_stress', 'Stress', 'symptoms', '', 104),
+    item('met_coffee', 'Coffees', 'metrics', '', 101),
+    item('met_steps', 'Steps (thousands)', 'metrics', '', 102)
+  ];
+
+  var INITIAL_CONFIG_ITEMS =
+    Array.isArray(root.TRACKER_CUSTOM_CONFIG) && root.TRACKER_CUSTOM_CONFIG.length > 0
+      ? root.TRACKER_CUSTOM_CONFIG
+      : DEFAULT_CONFIG_ITEMS;
+
+  function cloneInitialConfigItems() {
+    return INITIAL_CONFIG_ITEMS.map(function (v) {
+      return Object.assign({}, v);
+    });
+  }
+
+  /** Everything that can be picked: the items in `base` plus the suggestions it lacks. */
+  function withSuggestions(base) {
+    var out = base.map(function (v) { return Object.assign({}, v); });
+    var known = {};
+    out.forEach(function (v) {
+      known[v.item_id] = true;
+      known[v.name.toLowerCase()] = true;
+    });
+    // By id and by name, so a renamed or hand-written item does not show up twice.
+    INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).forEach(function (v) {
+      if (known[v.item_id] || known[v.name.toLowerCase()]) return;
+      if (v.parent_id && !known[v.parent_id]) return;
+      known[v.item_id] = true;
+      known[v.name.toLowerCase()] = true;
+      out.push(Object.assign({}, v, { active: false }));
+    });
+    return out;
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function parseYMDLocal(str) {
+    var parts = String(str || '').split('-');
+    if (parts.length !== 3) return null;
+    var y = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+    if (!y || !m || !d) return null;
+    return new Date(y, m - 1, d, 12, 0, 0, 0);
+  }
+
+  function formatYMDLocal(date) {
+    return (
+      date.getFullYear() +
+      '-' +
+      pad2(date.getMonth() + 1) +
+      '-' +
+      pad2(date.getDate())
+    );
+  }
+
+  function addDaysLocal(ymd, delta) {
+    var dt = parseYMDLocal(ymd);
+    if (!dt) return ymd;
+    dt.setDate(dt.getDate() + delta);
+    return formatYMDLocal(dt);
+  }
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      var t = (a += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Generates a realistic demo dataset (30 days by default) for whatever items are in the initial
+   * list. Sleep and the habits of the day move the mood; the mood moves the symptoms.
+   */
+  function generateDemoDataset(anchorDateStr, days) {
+    var totalDays = typeof days === 'number' && days > 0 ? days : 30;
+    var anchor = anchorDateStr || formatYMDLocal(new Date());
+    var rand = mulberry32(20261223);
+    var updatedAt = new Date().toISOString();
+    var dailyCore = [];
+    var dailyLog = [];
+
+    var habits = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'habits'; });
+    var symptoms = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'symptoms'; });
+    var metrics = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'metrics' && v.item_id !== 'met_screen'; });
+    var notes = [
+      'Good workout, quiet evening.',
+      'Finished a chapter.',
+      'Long walk in the park.',
+      'Dinner with friends.',
+      'Busy day at work.'
+    ];
+    var contexts = ['Long day at the desk', 'Short night', 'Skipped lunch'];
+
+    for (var idx = 0; idx < totalDays; idx++) {
+      var ymd = addDaysLocal(anchor, idx - totalDays + 1);
+      var isLast = idx === totalDays - 1;
+      var goodStretch = idx >= totalDays - 6 && !isLast;
+      var sleep = goodStretch ? 7.5 + rand() : idx % 7 === 2 ? 5.25 + rand() * 0.6 : 6.25 + rand() * 2;
+      sleep = Math.round(sleep * 4) / 4;
+
+      var log = {};
+      var boost = 0;
+      habits.forEach(function (h, i) {
+        // Items with a weekly goal are done less often, but help the mood more.
+        var goal = Number(h.weekly_goal) || 0;
+        var chance = goal ? goal / 7 + 0.05 : 0.45 + ((i * 37) % 40) / 100;
+        var done = rand() < chance + (sleep >= 7 ? 0.1 : -0.1);
+        if (done) boost += goal ? 0.7 : 0.6 / habits.length;
+        log[h.item_id] = done ? (h.input_type === 'scale_0_3' ? 1 + Math.floor(rand() * 3) : 1) : isLast ? 0 : -1;
+      });
+
+      var score = 2.6 + (sleep >= 7.5 ? 0.8 : sleep >= 6.5 ? 0.3 : -0.7) + boost + (rand() - 0.5) * 0.8;
+      if (goodStretch) score = Math.max(score, 4);
+      var moodToday = Math.max(1, Math.min(5, Math.round(score)));
+
+      var load = (5 - moodToday) * 0.35 + (sleep < 6.5 ? 0.5 : 0);
+      var hasSymptom = false;
+      symptoms.forEach(function (s, i) {
+        if (s.parent_id && !log[s.parent_id]) return;
+        if (rand() > load * (0.5 - (i % 4) * 0.08)) return;
+        hasSymptom = true;
+        log[s.item_id] = s.input_type === 'scale_0_3' ? Math.max(1, Math.min(3, Math.round(load * (0.7 + rand())))) : 1;
+      });
+      metrics.forEach(function (m) { log[m.item_id] = 1 + Math.floor(rand() * 4); });
+
+      dailyCore.push({
+        date: ymd,
+        mood: moodToday,
+        sleep_hours: sleep,
+        sleep_source: idx % 5 === 0 ? 'fitbit_import' : 'manual',
+        screen_hours: Math.round((0.5 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0)) * 4) / 4,
+        note: idx % 4 === 0 ? notes[idx % notes.length] : '',
+        no_symptoms_confirmed: !hasSymptom,
+        symptom_time: hasSymptom ? TIMES_OF_DAY[Math.floor(rand() * 4)].key : '',
+        symptom_context: hasSymptom ? contexts[idx % contexts.length] : '',
+        updated_at: updatedAt
+      });
+      Object.keys(log).forEach(function (id) {
+        if (log[id] !== 0) dailyLog.push({ date: ymd, item_id: id, value: log[id], updated_at: updatedAt });
+      });
+    }
+
+    return { configItems: cloneInitialConfigItems(), dailyCore: dailyCore, dailyLog: dailyLog };
+  }
+
+  var TrackerSeed = {
+    MOOD_LEVELS: MOOD_LEVELS,
+    MOOD_BY_VALUE: MOOD_BY_VALUE,
+    SCALE_0_3_LABELS: SCALE_0_3_LABELS,
+    GROUPS: GROUPS,
+    // With a list of your own (personal/items.json) the items are already chosen.
+    STARTER_IDS: INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS ? STARTER_IDS : null,
+    withSuggestions: withSuggestions,
+    TIMES_OF_DAY: TIMES_OF_DAY,
+    INITIAL_CONFIG_ITEMS: INITIAL_CONFIG_ITEMS,
+    cloneInitialConfigItems: cloneInitialConfigItems,
+    generateDemoDataset: generateDemoDataset
+  };
+
+  root.TrackerSeed = TrackerSeed;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TrackerSeed;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

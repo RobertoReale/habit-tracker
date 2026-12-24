@@ -1,0 +1,421 @@
+/**
+ * Data persistence, with the same interface for both modes:
+ *  - local: everything in localStorage;
+ *  - Google Apps Script: Google Sheets is the source, localStorage is a cache.
+ *
+ * In Google mode every change first goes into an outbox saved on disk, and leaves it only when the
+ * server confirms. So closing the app or losing the network does not lose data.
+ */
+(function (root) {
+  'use strict';
+
+  var LOCAL_DB_KEY = 'tracker_local_db_v2';
+  var DEMO_DB_KEY = 'tracker_demo_db_v2';
+  var GAS_CACHE_KEY = 'tracker_gas_cache_v2';
+  var OUTBOX_KEY = 'tracker_gas_outbox_v2';
+  var PREFS_KEY = 'tracker_prefs_v1';
+
+  var DEBOUNCE_MS = 400;
+  var RETRY_MS = 20000;
+
+  var memoryStore = {};
+
+  function isGasEnvironment() {
+    return typeof google !== 'undefined' && Boolean(google.script && google.script.run);
+  }
+
+  function runGas(fnName, arg) {
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function (err) {
+          reject(new Error((err && err.message) || String(err || 'Apps Script error')));
+        });
+      if (arg !== undefined) runner[fnName](arg);
+      else runner[fnName]();
+    });
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function readJson(key, fallback) {
+    if (Object.prototype.hasOwnProperty.call(memoryStore, key)) {
+      return JSON.parse(memoryStore[key]);
+    }
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  /** Returns false if the value is only kept in memory (storage full or blocked). */
+  function writeJson(key, val) {
+    var raw = JSON.stringify(val);
+    try {
+      localStorage.setItem(key, raw);
+      delete memoryStore[key];
+      return true;
+    } catch (e) {
+      memoryStore[key] = raw;
+      return false;
+    }
+  }
+
+  function removeKey(key) {
+    delete memoryStore[key];
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {
+      // storage unavailable: the in-memory copy is already gone
+    }
+  }
+
+  function emptyCore(ymd) {
+    return {
+      date: ymd,
+      mood: '',
+      sleep_hours: '',
+      sleep_source: 'manual',
+      screen_hours: '',
+      note: '',
+      no_symptoms_confirmed: false,
+      symptom_time: '',
+      symptom_context: '',
+      updated_at: ''
+    };
+  }
+
+  /** Applies a daily change to a { configItems, dailyCore, dailyLog } database. */
+  function applyPatch(db, ymd, corePatch, logPatches) {
+    var updatedAt = new Date().toISOString();
+
+    if (corePatch && Object.keys(corePatch).length > 0) {
+      var rec = null;
+      for (var i = 0; i < db.dailyCore.length; i++) {
+        if (db.dailyCore[i].date === ymd) rec = db.dailyCore[i];
+      }
+      if (!rec) {
+        rec = emptyCore(ymd);
+        db.dailyCore.push(rec);
+      }
+      Object.assign(rec, corePatch, { date: ymd, updated_at: updatedAt });
+    }
+
+    Object.keys(logPatches || {}).forEach(function (itemId) {
+      var val = Number(logPatches[itemId]) || 0;
+      db.dailyLog = db.dailyLog.filter(function (row) {
+        return !(row.date === ymd && row.item_id === itemId);
+      });
+      if (val !== 0) {
+        db.dailyLog.push({ date: ymd, item_id: itemId, value: val, updated_at: updatedAt });
+      }
+    });
+    return db;
+  }
+
+  function createStorageAdapter() {
+    var Seed = root.TrackerSeed;
+    var gasMode = isGasEnvironment();
+    var debounceTimer = null;
+    var retryTimer = null;
+    var statusListener = null;
+    var inFlight = null;
+    var bootstrapping = false;
+
+    function notify(status, detail) {
+      if (typeof statusListener === 'function') statusListener(status, detail || '');
+    }
+
+    function newDb() {
+      return { configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] };
+    }
+
+    function isValidDb(db) {
+      return Boolean(
+        db && Array.isArray(db.configItems) && db.configItems.length > 0 &&
+        Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
+      );
+    }
+
+    function isDemo() {
+      return !gasMode && isValidDb(readJson(DEMO_DB_KEY, null));
+    }
+
+    function dbKey() {
+      if (gasMode) return GAS_CACHE_KEY;
+      return isDemo() ? DEMO_DB_KEY : LOCAL_DB_KEY;
+    }
+
+    function readDb() {
+      var db = readJson(dbKey(), null);
+      return isValidDb(db) ? db : newDb();
+    }
+
+    function writeDb(db) {
+      var ok = writeJson(dbKey(), {
+        configItems: db.configItems,
+        dailyCore: db.dailyCore,
+        dailyLog: db.dailyLog
+      });
+      if (!gasMode) {
+        if (ok) notify('saved');
+        else notify('error', 'The browser cannot save (storage full or private browsing). Download a JSON backup now.');
+      }
+      return ok;
+    }
+
+    function snapshot(db) {
+      return {
+        mode: gasMode ? 'gas' : 'local',
+        demo: isDemo(),
+        configItems: clone(db.configItems),
+        dailyCore: clone(db.dailyCore),
+        dailyLog: clone(db.dailyLog)
+      };
+    }
+
+    /* ---------- Queue of changes not confirmed yet (Google only) ---------- */
+
+    function readOutbox() {
+      var box = readJson(OUTBOX_KEY, null);
+      return box && box.days ? box : { days: {}, config: null };
+    }
+
+    function outboxIsEmpty(box) {
+      return Object.keys(box.days).length === 0 && !box.config;
+    }
+
+    function overlayOutbox(db) {
+      var box = readOutbox();
+      if (box.config) db.configItems = clone(box.config);
+      Object.keys(box.days).forEach(function (ymd) {
+        applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log);
+      });
+      return db;
+    }
+
+    /** Removes from the queue what the server confirmed, unless it changed again meanwhile. */
+    function confirmSent(sent) {
+      var box = readOutbox();
+      Object.keys(sent.days).forEach(function (ymd) {
+        var cur = box.days[ymd];
+        if (!cur) return;
+        ['core', 'log'].forEach(function (part) {
+          Object.keys(sent.days[ymd][part]).forEach(function (k) {
+            if (cur[part][k] === sent.days[ymd][part][k]) delete cur[part][k];
+          });
+        });
+        if (Object.keys(cur.core).length === 0 && Object.keys(cur.log).length === 0) {
+          delete box.days[ymd];
+        }
+      });
+      if (sent.config && JSON.stringify(sent.config) === JSON.stringify(box.config)) {
+        box.config = null;
+      }
+      writeJson(OUTBOX_KEY, box);
+      return box;
+    }
+
+    function scheduleFlush() {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(flush, DEBOUNCE_MS);
+    }
+
+    function flush() {
+      clearTimeout(debounceTimer);
+      clearTimeout(retryTimer);
+      debounceTimer = null;
+      if (!gasMode) return Promise.resolve();
+      if (inFlight) return inFlight;
+      // Wait during the initial load: otherwise the response might miss a change already
+      // removed from the queue, and it would look lost on screen.
+      if (bootstrapping) return Promise.resolve();
+
+      var sent = readOutbox();
+      if (outboxIsEmpty(sent)) {
+        notify('saved');
+        return Promise.resolve();
+      }
+      notify('saving');
+
+      var dates = Object.keys(sent.days);
+      inFlight = (sent.config ? runGas('apiSaveConfigItems', sent.config) : Promise.resolve())
+        .then(function () {
+          if (dates.length === 0) return null;
+          return runGas('apiSaveDays', dates.map(function (d) {
+            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log };
+          }));
+        })
+        .then(function () {
+          inFlight = null;
+          if (outboxIsEmpty(confirmSent(sent))) notify('saved');
+          else return flush();
+        })
+        .catch(function (err) {
+          inFlight = null;
+          notify('error', err.message || 'Network error');
+          retryTimer = setTimeout(flush, RETRY_MS);
+        });
+      return inFlight;
+    }
+
+    function queueDayPatch(ymd, corePatch, logPatches) {
+      writeDb(applyPatch(readDb(), ymd, corePatch, logPatches));
+      if (!gasMode) return;
+      var box = readOutbox();
+      if (!box.days[ymd]) box.days[ymd] = { core: {}, log: {} };
+      Object.assign(box.days[ymd].core, corePatch || {});
+      Object.assign(box.days[ymd].log, logPatches || {});
+      writeJson(OUTBOX_KEY, box);
+      notify('saving');
+      scheduleFlush();
+    }
+
+    function saveConfigItems(list) {
+      var db = readDb();
+      db.configItems = clone(list);
+      writeDb(db);
+      if (!gasMode) return;
+      var box = readOutbox();
+      box.config = clone(list);
+      writeJson(OUTBOX_KEY, box);
+      notify('saving');
+      scheduleFlush();
+    }
+
+    /* ---------- Loading ---------- */
+
+    function getCachedBootstrap() {
+      if (!gasMode) return snapshot(readDb());
+      var cached = readJson(GAS_CACHE_KEY, null);
+      return isValidDb(cached) ? snapshot(cached) : null;
+    }
+
+    function loadBootstrap() {
+      if (!gasMode) return Promise.resolve(snapshot(readDb()));
+      bootstrapping = true;
+      return (inFlight || Promise.resolve())
+        .then(function () {
+          return runGas('apiGetBootstrap');
+        })
+        .then(function (res) {
+          if (!res || !Array.isArray(res.configItems)) throw new Error('Unexpected response from Google Sheets. Check that Code.gs and index.html are the same version.');
+          var db = overlayOutbox({
+            configItems: res.configItems,
+            dailyCore: res.dailyCore || [],
+            dailyLog: res.dailyLog || []
+          });
+          writeDb(db);
+          bootstrapping = false;
+          flush();
+          return snapshot(db);
+        })
+        .catch(function (err) {
+          bootstrapping = false;
+          retryTimer = setTimeout(flush, RETRY_MS);
+          throw err;
+        });
+    }
+
+    /* ---------- Imports ---------- */
+
+    /** `data` must already have gone through TrackerAnalytics.normalizeBackup. */
+    function importBackup(data) {
+      if (!gasMode) {
+        removeKey(DEMO_DB_KEY);
+        writeDb(data);
+        return Promise.resolve(snapshot(readDb()));
+      }
+      notify('saving');
+      return (inFlight || Promise.resolve())
+        .then(function () {
+          return runGas('apiImportBackup', data);
+        })
+        .then(function (res) {
+          // A restore replaces everything, including changes still in the queue.
+          removeKey(OUTBOX_KEY);
+          writeDb(res);
+          notify('saved');
+          return snapshot(res);
+        })
+        .catch(function (err) {
+          notify('error', err.message);
+          throw err;
+        });
+    }
+
+    function importSleepEntries(entries) {
+      var db = readDb();
+      var box = readOutbox();
+      entries.forEach(function (e) {
+        var patch = { sleep_hours: e.sleep_hours, sleep_source: 'fitbit_import' };
+        applyPatch(db, e.date, patch, null);
+        if (!box.days[e.date]) box.days[e.date] = { core: {}, log: {} };
+        Object.assign(box.days[e.date].core, patch);
+      });
+      writeDb(db);
+      if (gasMode) {
+        writeJson(OUTBOX_KEY, box);
+        flush();
+      }
+      return snapshot(db);
+    }
+
+    /* ---------- Demo and reset (local only) ---------- */
+
+    /** The demo lives in a separate space: real data is untouched. */
+    function startDemo(anchorYmd) {
+      writeJson(DEMO_DB_KEY, Seed.generateDemoDataset(anchorYmd, 60));
+      return snapshot(readDb());
+    }
+
+    function stopDemo() {
+      removeKey(DEMO_DB_KEY);
+      return snapshot(readDb());
+    }
+
+    function resetLocalData() {
+      var db = readDb();
+      writeDb({ configItems: db.configItems, dailyCore: [], dailyLog: [] });
+      return snapshot(readDb());
+    }
+
+    return {
+      isGas: gasMode,
+      onSyncStatus: function (cb) {
+        statusListener = cb;
+      },
+      /** Notifies when another tab of the same browser changes the local data. */
+      onExternalChange: function (cb) {
+        root.addEventListener('storage', function (e) {
+          if (!gasMode && (e.key === LOCAL_DB_KEY || e.key === DEMO_DB_KEY)) cb(snapshot(readDb()));
+        });
+      },
+      getCachedBootstrap: getCachedBootstrap,
+      loadBootstrap: loadBootstrap,
+      queueDayPatch: queueDayPatch,
+      flush: flush,
+      saveConfigItems: saveConfigItems,
+      importBackup: importBackup,
+      importSleepEntries: importSleepEntries,
+      startDemo: startDemo,
+      stopDemo: stopDemo,
+      resetLocalData: resetLocalData,
+      loadPrefs: function () {
+        return Object.assign({ theme: 'dark', hideSupportBox: false }, readJson(PREFS_KEY, {}));
+      },
+      savePrefs: function (prefs) {
+        writeJson(PREFS_KEY, prefs);
+      }
+    };
+  }
+
+  root.TrackerStorage = {
+    createStorageAdapter: createStorageAdapter,
+    applyPatch: applyPatch
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,13 @@
+# Custom list, extra code and the version built from them
+/personal/
+/gas/
+/local_preview.html
+
+# Files exported from the app
+tracker_backup_*.json
+tracker_demo_*.json
+tracker_export_*.csv
+
+node_modules/
+.DS_Store
+Thumbs.db

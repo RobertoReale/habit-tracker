@@ -1,0 +1,2029 @@
+(function (root) {
+  'use strict';
+
+  var MONTH_NAMES = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
+  ];
+  var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  var WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var WEEKDAY_INITIAL = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  var TIMES_OF_DAY = [
+    { key: 'morning', label: 'Morning' },
+    { key: 'afternoon', label: 'Afternoon' },
+    { key: 'evening', label: 'Evening' },
+    { key: 'night', label: 'Night' }
+  ];
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function hasValue(v) {
+    return v !== '' && v !== null && v !== undefined && !(typeof v === 'number' && Number.isNaN(v));
+  }
+
+  /**
+   * Parses YYYY-MM-DD into a local Date at noon (avoids UTC/DST shifts).
+   */
+  function parseYMD(str) {
+    if (!str || typeof str !== 'string') return null;
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+    if (!match) return null;
+    var y = parseInt(match[1], 10);
+    var m = parseInt(match[2], 10);
+    var d = parseInt(match[3], 10);
+    var dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return { y: y, m: m, d: d, date: dt };
+  }
+
+  function formatYMD(date) {
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  }
+
+  function todayYMD() {
+    return formatYMD(new Date());
+  }
+
+  function addDays(ymd, delta) {
+    var parsed = parseYMD(ymd);
+    if (!parsed) return ymd;
+    var dt = new Date(parsed.date.getTime());
+    dt.setDate(dt.getDate() + delta);
+    return formatYMD(dt);
+  }
+
+  function listDatesBetween(startYMD, endYMD) {
+    var s = parseYMD(startYMD);
+    var e = parseYMD(endYMD);
+    if (!s || !e || startYMD > endYMD) return [];
+    var out = [];
+    var cur = new Date(s.date.getTime());
+    var guard = 0;
+    while (guard < 5000) {
+      var str = formatYMD(cur);
+      out.push(str);
+      if (str === endYMD) break;
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+    return out;
+  }
+
+  function getWeekdayIndexMondayFirst(ymd) {
+    var parsed = parseYMD(ymd);
+    if (!parsed) return 0;
+    var jsDay = parsed.date.getDay();
+    return jsDay === 0 ? 6 : jsDay - 1;
+  }
+
+  function getWeekMonday(ymd) {
+    var idx = getWeekdayIndexMondayFirst(ymd);
+    return addDays(ymd, -idx);
+  }
+
+  function getMonthBounds(ym) {
+    var match = /^(\d{4})-(\d{2})$/.exec(String(ym || '').trim());
+    if (!match) {
+      var nowYmd = todayYMD();
+      return getMonthBounds(nowYmd.slice(0, 7));
+    }
+    var y = parseInt(match[1], 10);
+    var m = parseInt(match[2], 10);
+    var lastDay = new Date(y, m, 0, 12, 0, 0, 0).getDate();
+    var startDate = y + '-' + pad2(m) + '-01';
+    var endDate = y + '-' + pad2(m) + '-' + pad2(lastDay);
+    return {
+      ym: y + '-' + pad2(m),
+      year: y,
+      month: m,
+      monthName: MONTH_NAMES[m - 1],
+      daysInMonth: lastDay,
+      startDate: startDate,
+      endDate: endDate,
+      dates: listDatesBetween(startDate, endDate)
+    };
+  }
+
+  function shiftMonthYM(ym, deltaMonths) {
+    var bounds = getMonthBounds(ym);
+    var dt = new Date(bounds.year, bounds.month - 1 + deltaMonths, 1, 12, 0, 0, 0);
+    return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1);
+  }
+
+  function buildMaps(dailyCore, dailyLog) {
+    var coreMap = {};
+    var logMap = {};
+    var i;
+
+    if (Array.isArray(dailyCore)) {
+      for (i = 0; i < dailyCore.length; i++) {
+        var c = dailyCore[i];
+        if (c && c.date) coreMap[c.date] = c;
+      }
+    } else if (dailyCore && typeof dailyCore === 'object') {
+      coreMap = dailyCore;
+    }
+
+    if (Array.isArray(dailyLog)) {
+      for (i = 0; i < dailyLog.length; i++) {
+        var l = dailyLog[i];
+        if (!l || !l.date || !l.item_id) continue;
+        if (!logMap[l.date]) logMap[l.date] = {};
+        var num = Number(l.value);
+        logMap[l.date][l.item_id] = Number.isNaN(num) ? 0 : num;
+      }
+    } else if (dailyLog && typeof dailyLog === 'object') {
+      logMap = dailyLog;
+    }
+
+    return { coreMap: coreMap, logMap: logMap };
+  }
+
+  /** There is at least one value for that day, even just sleep. */
+  function isDayCompiled(ymd, coreMap, logMap) {
+    var core = coreMap && coreMap[ymd];
+    return Boolean(core && hasValue(core.sleep_hours)) || isCheckinDay(ymd, coreMap, logMap);
+  }
+
+  /**
+   * The user really logged the day. A day with sleep only (for example imported from Fitbit)
+   * does not count: otherwise it would look "symptom-free" and "without habits".
+   */
+  function isCheckinDay(ymd, coreMap, logMap) {
+    var core = coreMap && coreMap[ymd];
+    if (core) {
+      if (hasValue(core.mood) && Number(core.mood) >= 1) return true;
+      if (hasValue(core.screen_hours)) return true;
+      if (core.note && String(core.note).trim() !== '') return true;
+      if (core.symptom_time && String(core.symptom_time).trim() !== '') return true;
+      if (core.symptom_context && String(core.symptom_context).trim() !== '') return true;
+      if (core.no_symptoms_confirmed === true || core.no_symptoms_confirmed === 'TRUE') return true;
+    }
+    var dayLogs = logMap && logMap[ymd];
+    if (dayLogs) {
+      var keys = Object.keys(dayLogs);
+      for (var i = 0; i < keys.length; i++) {
+        // "Not done" (-1) is an answer too.
+        if (Number(dayLogs[keys[i]])) return true;
+      }
+    }
+    return false;
+  }
+
+  function isoToLocalYMD(iso) {
+    if (!iso) return '';
+    if (parseYMD(iso)) return iso;
+    return formatYMD(new Date(iso));
+  }
+
+  /**
+   * Returns a function (itemId, ymd) → was the item tracked that day?
+   * Before creation and after archiving, "missing" means "unknown", not "not done".
+   */
+  function buildTrackedTest(configItems, logMap) {
+    var windows = {};
+    (configItems || []).forEach(function (v) {
+      windows[v.item_id] = {
+        from: isoToLocalYMD(v.created_at),
+        to: v.active ? '' : isoToLocalYMD(v.archived_at)
+      };
+    });
+    Object.keys(logMap || {}).forEach(function (d) {
+      Object.keys(logMap[d]).forEach(function (id) {
+        var w = windows[id];
+        if (w && w.from && d < w.from && Number(logMap[d][id])) w.from = d;
+      });
+    });
+    return function (itemId, ymd) {
+      var w = windows[itemId];
+      if (!w) return false;
+      return !(w.from && ymd < w.from) && !(w.to && ymd > w.to);
+    };
+  }
+
+  function getFilteredItems(configItems, opts) {
+    var options = opts || {};
+    var includeHidden = Boolean(options.includeHidden);
+    var block = options.block || '';
+    var includeChildren = options.includeChildren !== false;
+    var list = (configItems || []).filter(function (v) {
+      if (!v || !v.item_id) return false;
+      if (!includeHidden && !v.active) return false;
+      if (block && v.block !== block) return false;
+      if (!includeChildren && v.parent_id) return false;
+      return true;
+    });
+    list.sort(function (a, b) {
+      var oa = Number(a.order) || 0;
+      var ob = Number(b.order) || 0;
+      if (oa !== ob) return oa - ob;
+      return String(a.item_id).localeCompare(String(b.item_id));
+    });
+    return list;
+  }
+
+  function orderWithChildrenGrouped(items) {
+    var byId = {};
+    var childrenMap = {};
+    var roots = [];
+    var i;
+    for (i = 0; i < items.length; i++) {
+      byId[items[i].item_id] = items[i];
+    }
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.parent_id && byId[it.parent_id]) {
+        if (!childrenMap[it.parent_id]) childrenMap[it.parent_id] = [];
+        childrenMap[it.parent_id].push(it);
+      } else {
+        roots.push(it);
+      }
+    }
+    var out = [];
+    for (i = 0; i < roots.length; i++) {
+      var r = roots[i];
+      out.push(r);
+      var kids = childrenMap[r.item_id];
+      if (kids) {
+        for (var k = 0; k < kids.length; k++) {
+          out.push(kids[k]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function resolveDateRange(preset, refDateYMD, selectedMonthYM, allDataDates) {
+    var ref = parseYMD(refDateYMD) ? refDateYMD : todayYMD();
+    var startDate;
+    var endDate;
+    var prevStartDate;
+    var prevEndDate;
+    var label;
+
+    if (preset === '7d') {
+      endDate = ref;
+      startDate = addDays(ref, -6);
+      prevEndDate = addDays(startDate, -1);
+      prevStartDate = addDays(prevEndDate, -6);
+      label = 'Last 7 days';
+    } else if (preset === 'month') {
+      var mb = getMonthBounds(selectedMonthYM || ref.slice(0, 7));
+      var pmb = getMonthBounds(shiftMonthYM(mb.ym, -1));
+      startDate = mb.startDate;
+      endDate = mb.endDate;
+      prevStartDate = pmb.startDate;
+      prevEndDate = pmb.endDate;
+      label = mb.monthName + ' ' + mb.year;
+    } else if (preset === '90d') {
+      endDate = ref;
+      startDate = addDays(ref, -89);
+      prevEndDate = addDays(startDate, -1);
+      prevStartDate = addDays(prevEndDate, -89);
+      label = 'Last 90 days';
+    } else if (preset === 'year') {
+      var y = ref.slice(0, 4);
+      var py = String(parseInt(y, 10) - 1);
+      startDate = y + '-01-01';
+      endDate = y + '-12-31';
+      prevStartDate = py + '-01-01';
+      prevEndDate = py + '-12-31';
+      label = 'Year ' + y;
+    } else if (preset === 'all') {
+      var validDates = (allDataDates || []).filter(function (d) {
+        return Boolean(parseYMD(d));
+      }).sort();
+      startDate = validDates.length > 0 ? validDates[0] : ref;
+      endDate = validDates.length > 0 && validDates[validDates.length - 1] > ref
+        ? validDates[validDates.length - 1]
+        : ref;
+      prevStartDate = '';
+      prevEndDate = '';
+      label = 'All history';
+    } else {
+      endDate = ref;
+      startDate = addDays(ref, -29);
+      prevEndDate = addDays(startDate, -1);
+      prevStartDate = addDays(prevEndDate, -29);
+      label = 'Last 30 days';
+    }
+
+    return {
+      preset: preset || '30d',
+      startDate: startDate,
+      endDate: endDate,
+      dates: listDatesBetween(startDate, endDate),
+      prevStartDate: prevStartDate,
+      prevEndDate: prevEndDate,
+      prevDates: prevStartDate && prevEndDate ? listDatesBetween(prevStartDate, prevEndDate) : [],
+      label: label
+    };
+  }
+
+  function computeMoodTimeline(dates, coreMap, logMap, highlightItemId) {
+    var points = [];
+    var ratedSum = 0;
+    var ratedCount = 0;
+    var hiSum = 0;
+    var hiCount = 0;
+    var nonHiSum = 0;
+    var nonHiCount = 0;
+
+    for (var i = 0; i < dates.length; i++) {
+      var d = dates[i];
+      var core = coreMap[d];
+      var mood = core && hasValue(core.mood) ? Number(core.mood) : null;
+      if (mood !== null && (mood < 1 || mood > 5)) mood = null;
+      var itemVal = highlightItemId ? Number((logMap[d] && logMap[d][highlightItemId]) || 0) : 0;
+      var highlighted = Boolean(highlightItemId && itemVal > 0);
+      if (mood !== null) {
+        ratedSum += mood;
+        ratedCount++;
+        if (highlightItemId) {
+          if (highlighted) {
+            hiSum += mood;
+            hiCount++;
+          } else {
+            nonHiSum += mood;
+            nonHiCount++;
+          }
+        }
+      }
+      points.push({
+        date: d,
+        mood: mood,
+        itemVal: itemVal,
+        highlighted: highlighted
+      });
+    }
+
+    return {
+      points: points,
+      ratedCount: ratedCount,
+      avgMood: ratedCount > 0 ? ratedSum / ratedCount : null,
+      highlightedCount: hiCount,
+      avgHighlighted: hiCount > 0 ? hiSum / hiCount : null,
+      avgNonHighlighted: nonHiCount > 0 ? nonHiSum / nonHiCount : null,
+      hasEnoughData: ratedCount >= 2,
+      missingDays: Math.max(0, 2 - ratedCount)
+    };
+  }
+
+  function computeMoodCounts(dates, coreMap) {
+    var counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    var sum = 0;
+    var total = 0;
+    for (var i = 0; i < dates.length; i++) {
+      var core = coreMap[dates[i]];
+      if (core && hasValue(core.mood)) {
+        var m = Math.round(Number(core.mood));
+        if (m >= 1 && m <= 5) {
+          counts[m]++;
+          sum += m;
+          total++;
+        }
+      }
+    }
+
+    var levels = [5, 4, 3, 2, 1].map(function (lvl) {
+      var c = counts[lvl];
+      return {
+        value: lvl,
+        count: c,
+        pct: total > 0 ? Math.round((c / total) * 100) : 0,
+        exactPct: total > 0 ? (c / total) * 100 : 0
+      };
+    });
+
+    return {
+      total: total,
+      avgMood: total > 0 ? sum / total : null,
+      levels: levels,
+      countsByValue: counts,
+      hasEnoughData: total >= 1,
+      missingDays: Math.max(0, 1 - total)
+    };
+  }
+
+  function computeWeekdayMoods(dates, coreMap) {
+    var buckets = WEEKDAY_SHORT.map(function (lbl, idx) {
+      return { dowIndex: idx, label: lbl, sum: 0, count: 0, avg: null };
+    });
+    var ratedCount = 0;
+
+    for (var i = 0; i < dates.length; i++) {
+      var d = dates[i];
+      var core = coreMap[d];
+      if (core && hasValue(core.mood)) {
+        var m = Number(core.mood);
+        if (m >= 1 && m <= 5) {
+          var dow = getWeekdayIndexMondayFirst(d);
+          buckets[dow].sum += m;
+          buckets[dow].count++;
+          ratedCount++;
+        }
+      }
+    }
+
+    var bestDow = null;
+    var worstDow = null;
+    for (var j = 0; j < buckets.length; j++) {
+      if (buckets[j].count > 0) {
+        buckets[j].avg = buckets[j].sum / buckets[j].count;
+        if (!bestDow || buckets[j].avg > bestDow.avg) bestDow = buckets[j];
+        if (!worstDow || buckets[j].avg < worstDow.avg) worstDow = buckets[j];
+      }
+    }
+
+    return {
+      weekdays: buckets,
+      bestDow: bestDow,
+      worstDow: worstDow,
+      ratedCount: ratedCount,
+      hasEnoughData: ratedCount >= 3,
+      missingDays: Math.max(0, 3 - ratedCount)
+    };
+  }
+
+  function calcStabilityOnDates(dates, coreMap) {
+    var vals = [];
+    var stepDiffSum = 0;
+    var stepCount = 0;
+    var prevMood = null;
+    for (var i = 0; i < dates.length; i++) {
+      var core = coreMap[dates[i]];
+      var m = core && hasValue(core.mood) ? Number(core.mood) : 0;
+      if (m >= 1 && m <= 5) {
+        vals.push(m);
+        // Only truly consecutive days are compared: a gap is not a swing.
+        if (prevMood !== null) {
+          stepDiffSum += Math.abs(m - prevMood);
+          stepCount++;
+        }
+        prevMood = m;
+      } else {
+        prevMood = null;
+      }
+    }
+    if (vals.length < 3 || stepCount < 2) {
+      return {
+        hasEnoughData: false,
+        ratedCount: vals.length,
+        missingDays: Math.max(1, 3 - vals.length),
+        score: null,
+        madStep: null,
+        stdDev: null
+      };
+    }
+
+    var sum = 0;
+    for (var k = 0; k < vals.length; k++) sum += vals[k];
+    var mean = sum / vals.length;
+    var madStep = stepDiffSum / stepCount;
+    var sqSum = 0;
+    for (k = 0; k < vals.length; k++) {
+      sqSum += Math.pow(vals[k] - mean, 2);
+    }
+    var stdDev = Math.sqrt(sqSum / vals.length);
+
+    var instability = Math.min(1, Math.max(0, 0.65 * (madStep / 2.5) + 0.35 * (stdDev / 1.5)));
+    var score = Math.round(100 * (1 - instability));
+
+    return {
+      hasEnoughData: true,
+      ratedCount: vals.length,
+      missingDays: 0,
+      score: score,
+      madStep: madStep,
+      stdDev: stdDev,
+      vals: vals
+    };
+  }
+
+  function computeMoodStability(dates, prevDates, coreMap) {
+    var curr = calcStabilityOnDates(dates, coreMap);
+    if (!curr.hasEnoughData) {
+      return {
+        hasEnoughData: false,
+        missingDays: curr.missingDays,
+        ratedCount: curr.ratedCount,
+        score: null,
+        bandLabel: '',
+        prevScore: null,
+        delta: null,
+        explanation: 'At least 3 consecutive days of mood are needed to compute stability.'
+      };
+    }
+
+    var bandLabel =
+      curr.score >= 80
+        ? 'Very stable'
+        : curr.score >= 60
+        ? 'Balanced'
+        : curr.score >= 40
+        ? 'Variable'
+        : 'Up and down';
+
+    var prev = prevDates && prevDates.length > 0 ? calcStabilityOnDates(prevDates, coreMap) : { hasEnoughData: false, score: null };
+    var prevScore = prev.hasEnoughData ? prev.score : null;
+    var delta = prevScore !== null ? curr.score - prevScore : null;
+
+    var explanation =
+      'From one day to the next your mood changes by ' +
+      curr.madStep.toFixed(1) +
+      ' points out of 5 on average (' +
+      curr.ratedCount +
+      ' days). The closer the number is to 100, the steadier it is.';
+
+    return {
+      hasEnoughData: true,
+      missingDays: 0,
+      ratedCount: curr.ratedCount,
+      score: curr.score,
+      madStep: curr.madStep,
+      stdDev: curr.stdDev,
+      bandLabel: bandLabel,
+      prevScore: prevScore,
+      delta: delta,
+      vals: curr.vals,
+      explanation: explanation
+    };
+  }
+
+  function computeActivitiesGoalsAndStreaks(dates, refDateYMD, configItems, coreMap, logMap, includeHidden) {
+    var ref = parseYMD(refDateYMD) ? refDateYMD : todayYMD();
+    var compiledDates = dates.filter(function (d) {
+      return isCheckinDay(d, coreMap, logMap);
+    });
+    var compiledCount = compiledDates.length;
+    var wasTracked = buildTrackedTest(configItems, logMap);
+
+    var habits = getFilteredItems(configItems, {
+      block: 'habits',
+      includeHidden: includeHidden,
+      includeChildren: true
+    });
+
+    var allDateKeysSet = {};
+    var k;
+    var coreKeys = Object.keys(coreMap || {});
+    for (k = 0; k < coreKeys.length; k++) {
+      if (coreKeys[k] <= ref) allDateKeysSet[coreKeys[k]] = true;
+    }
+    var logKeys = Object.keys(logMap || {});
+    for (k = 0; k < logKeys.length; k++) {
+      if (logKeys[k] <= ref) allDateKeysSet[logKeys[k]] = true;
+    }
+    var allHistDates = Object.keys(allDateKeysSet).sort();
+
+    var weekMon = getWeekMonday(ref);
+    var weekDates = listDatesBetween(weekMon, addDays(weekMon, 6));
+
+    var activities = habits.map(function (item) {
+      var count = 0;
+      var valSum = 0;
+      for (var i = 0; i < dates.length; i++) {
+        var v = Number((logMap[dates[i]] && logMap[dates[i]][item.item_id]) || 0);
+        if (v > 0) {
+          count++;
+          valSum += v;
+        }
+      }
+
+      var trackedCount = compiledDates.filter(function (d) {
+        return wasTracked(item.item_id, d);
+      }).length;
+
+      var maxStreak = 0;
+      var run = 0;
+      var prevDoneDate = '';
+      for (var h = 0; h < allHistDates.length; h++) {
+        var hd = allHistDates[h];
+        var hv = Number((logMap[hd] && logMap[hd][item.item_id]) || 0);
+        if (hv > 0) {
+          if (prevDoneDate && addDays(prevDoneDate, 1) === hd) {
+            run++;
+          } else {
+            run = 1;
+          }
+          if (run > maxStreak) maxStreak = run;
+          prevDoneDate = hd;
+        } else {
+          run = 0;
+        }
+      }
+
+      var startAnchor = ref;
+      var refVal = Number((logMap[ref] && logMap[ref][item.item_id]) || 0);
+      if (refVal <= 0 && !isCheckinDay(ref, coreMap, logMap)) {
+        startAnchor = addDays(ref, -1);
+      }
+      var currentStreak = 0;
+      var cursor = startAnchor;
+      var guard = 0;
+      while (guard < 2000) {
+        var cv = Number((logMap[cursor] && logMap[cursor][item.item_id]) || 0);
+        if (cv > 0) {
+          currentStreak++;
+          cursor = addDays(cursor, -1);
+          guard++;
+        } else {
+          break;
+        }
+      }
+
+      return {
+        item: item,
+        item_id: item.item_id,
+        name: item.name,
+        count: count,
+        pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
+        avgIntensity: count > 0 ? valSum / count : 0,
+        currentStreak: currentStreak,
+        maxStreak: maxStreak
+      };
+    });
+
+    activities.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+    });
+
+    var goals = [];
+    for (var g = 0; g < habits.length; g++) {
+      var hb = habits[g];
+      var target = Number(hb.weekly_goal);
+      if (target > 0) {
+        var doneWeek = 0;
+        for (var w = 0; w < weekDates.length; w++) {
+          if (Number((logMap[weekDates[w]] && logMap[weekDates[w]][hb.item_id]) || 0) > 0) {
+            doneWeek++;
+          }
+        }
+        goals.push({
+          item: hb,
+          item_id: hb.item_id,
+          name: hb.name,
+          doneThisWeek: doneWeek,
+          target: target,
+          pct: Math.min(100, Math.round((doneWeek / target) * 100)),
+          achieved: doneWeek >= target
+        });
+      }
+    }
+
+    var bestGoodMoodStreak = 0;
+    var goodRun = 0;
+    var prevGoodDate = '';
+    for (var m = 0; m < allHistDates.length; m++) {
+      var md = allHistDates[m];
+      var mCore = coreMap[md];
+      var mv = mCore && hasValue(mCore.mood) ? Number(mCore.mood) : 0;
+      if (mv >= 4) {
+        if (prevGoodDate && addDays(prevGoodDate, 1) === md) {
+          goodRun++;
+        } else {
+          goodRun = 1;
+        }
+        if (goodRun > bestGoodMoodStreak) bestGoodMoodStreak = goodRun;
+        prevGoodDate = md;
+      } else {
+        goodRun = 0;
+      }
+    }
+
+    var moodAnchor = ref;
+    var refCore = coreMap[ref];
+    var refMood = refCore && hasValue(refCore.mood) ? Number(refCore.mood) : 0;
+    if (refMood <= 0) {
+      moodAnchor = addDays(ref, -1);
+    }
+    var currentGoodMoodStreak = 0;
+    var mCursor = moodAnchor;
+    var mGuard = 0;
+    while (mGuard < 2000) {
+      var cCore = coreMap[mCursor];
+      var cmv = cCore && hasValue(cCore.mood) ? Number(cCore.mood) : 0;
+      if (cmv >= 4) {
+        currentGoodMoodStreak++;
+        mCursor = addDays(mCursor, -1);
+        mGuard++;
+      } else {
+        break;
+      }
+    }
+
+    return {
+      compiledCount: compiledCount,
+      activities: activities,
+      goals: goals,
+      weekStart: weekMon,
+      weekEnd: addDays(weekMon, 6),
+      bestGoodMoodStreak: bestGoodMoodStreak,
+      currentGoodMoodStreak: currentGoodMoodStreak
+    };
+  }
+
+  function computeOftenTogether(dates, selectedMood, configItems, coreMap, logMap, includeHidden) {
+    var targetMood = Number(selectedMood);
+    var moodDates = dates.filter(function (d) {
+      var core = coreMap[d];
+      return core && hasValue(core.mood) && Math.round(Number(core.mood)) === targetMood;
+    });
+
+    var candidateItems = getFilteredItems(configItems, {
+      includeHidden: includeHidden,
+      includeChildren: true
+    }).filter(function (v) {
+      return v.block === 'habits' || v.block === 'symptoms';
+    });
+
+    var items = [];
+    for (var i = 0; i < candidateItems.length; i++) {
+      var item = candidateItems[i];
+      var count = 0;
+      for (var d = 0; d < moodDates.length; d++) {
+        if (Number((logMap[moodDates[d]] && logMap[moodDates[d]][item.item_id]) || 0) > 0) {
+          count++;
+        }
+      }
+      if (count > 0) {
+        items.push({
+          item: item,
+          item_id: item.item_id,
+          name: item.name,
+          block: item.block,
+          count: count,
+          pct: moodDates.length > 0 ? Math.round((count / moodDates.length) * 100) : 0
+        });
+      }
+    }
+
+    items.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+    });
+
+    return {
+      selectedMood: targetMood,
+      totalMoodDays: moodDates.length,
+      items: items,
+      hasEnoughData: moodDates.length >= 1
+    };
+  }
+
+  function computeImpacts(params) {
+    var p = params || {};
+    var dates = p.dates || [];
+    var factorCategory = p.factorCategory || 'habits';
+    var outcomeTarget = p.outcomeTarget || 'mood';
+    var lagDays = p.lagDays === 1 ? 1 : 0;
+    var configItems = p.configItems || [];
+    var coreMap = p.coreMap || {};
+    var logMap = p.logMap || {};
+    var includeHidden = Boolean(p.includeHidden);
+    var wasTracked = buildTrackedTest(configItems, logMap);
+
+    function itemPredicate(itemId) {
+      return function (d) {
+        if (!isCheckinDay(d, coreMap, logMap) || !wasTracked(itemId, d)) return null;
+        return Number((logMap[d] && logMap[d][itemId]) || 0) > 0;
+      };
+    }
+
+    var byId = {};
+    for (var idx = 0; idx < configItems.length; idx++) {
+      byId[configItems[idx].item_id] = configItems[idx];
+    }
+
+    var symptomItemsForIndex = getFilteredItems(configItems, {
+      block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: false
+    });
+
+    var higherIsBetter = outcomeTarget === 'mood';
+    var maxScale = 5;
+    var targetItem = null;
+    var outcomeLabel = 'Mood (1–5)';
+
+    if (outcomeTarget === 'symptom_index') {
+      higherIsBetter = false;
+      maxScale = Math.max(3, symptomItemsForIndex.length * 1.5);
+      outcomeLabel = 'Overall symptom index';
+    } else if (outcomeTarget !== 'mood') {
+      targetItem = byId[outcomeTarget] || null;
+      higherIsBetter = targetItem ? targetItem.polarity === 'positive' : false;
+      maxScale = targetItem && targetItem.input_type === 'scale_0_3' ? 3 : 1;
+      outcomeLabel = targetItem ? targetItem.name : outcomeTarget;
+    }
+
+    function readOutcome(dOut) {
+      if (outcomeTarget === 'mood') {
+        var core = coreMap[dOut];
+        if (!core || !hasValue(core.mood)) return null;
+        var mv = Number(core.mood);
+        return mv >= 1 && mv <= 5 ? mv : null;
+      }
+      if (!isCheckinDay(dOut, coreMap, logMap)) return null;
+      if (outcomeTarget === 'symptom_index') {
+        var sum = 0;
+        for (var si = 0; si < symptomItemsForIndex.length; si++) {
+          sum += Number((logMap[dOut] && logMap[dOut][symptomItemsForIndex[si].item_id]) || 0);
+        }
+        return sum;
+      }
+      if (!wasTracked(outcomeTarget, dOut)) return null;
+      var raw = Number((logMap[dOut] && logMap[dOut][outcomeTarget]) || 0);
+      return Math.min(maxScale, raw);
+    }
+
+    var predictors = [];
+
+    if (factorCategory === 'habits' || factorCategory === 'all') {
+      var habitItems = getFilteredItems(configItems, {
+        block: 'habits',
+        includeHidden: includeHidden,
+        includeChildren: true
+      });
+      habitItems.forEach(function (item) {
+        predictors.push({
+          id: item.item_id,
+          label: item.name,
+          category: 'habits',
+          evalDay: itemPredicate(item.item_id)
+        });
+      });
+    }
+
+    if (factorCategory === 'symptoms' || factorCategory === 'all') {
+      var symItems = getFilteredItems(configItems, {
+        block: 'symptoms',
+        includeHidden: includeHidden,
+        includeChildren: true
+      });
+      symItems.forEach(function (item) {
+        if (lagDays === 0 && item.item_id === outcomeTarget) return;
+        predictors.push({
+          id: item.item_id,
+          label: item.parent_id && byId[item.parent_id]
+            ? item.name + ' (' + byId[item.parent_id].name + ')'
+            : item.name,
+          category: 'symptoms',
+          evalDay: itemPredicate(item.item_id)
+        });
+      });
+    }
+
+    if (factorCategory === 'sleep' || factorCategory === 'all') {
+      var sleepBuckets = [
+        { id: 'sleep_lt_6', label: 'Sleep < 6h', test: function (h) { return h < 6; } },
+        { id: 'sleep_6_7', label: 'Sleep 6–7h', test: function (h) { return h >= 6 && h < 7; } },
+        { id: 'sleep_7_8', label: 'Sleep 7–8h', test: function (h) { return h >= 7 && h <= 8; } },
+        { id: 'sleep_gt_8', label: 'Sleep > 8h', test: function (h) { return h > 8; } }
+      ];
+      sleepBuckets.forEach(function (sb) {
+        predictors.push({
+          id: sb.id,
+          label: sb.label,
+          category: 'sleep',
+          evalDay: function (d) {
+            var core = coreMap[d];
+            if (!core || !hasValue(core.sleep_hours)) return null;
+            var hrs = Number(core.sleep_hours);
+            if (Number.isNaN(hrs)) return null;
+            return sb.test(hrs);
+          }
+        });
+      });
+    }
+
+    // Metrics added by the user: days above their own median against the others.
+    if (factorCategory === 'metrics' || factorCategory === 'all') {
+      getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden })
+        .filter(function (item) { return item.item_id !== 'met_screen'; })
+        .forEach(function (item) {
+          if (item.input_type !== 'number') {
+            predictors.push({
+              id: item.item_id,
+              label: item.name,
+              category: 'metrics',
+              evalDay: itemPredicate(item.item_id)
+            });
+            return;
+          }
+          var recorded = dates
+            .map(function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); })
+            .filter(function (v) { return v > 0; })
+            .sort(function (a, b) { return a - b; });
+          if (recorded.length === 0) return;
+          var mid = Math.floor(recorded.length / 2);
+          var median = recorded.length % 2 ? recorded[mid] : (recorded[mid - 1] + recorded[mid]) / 2;
+          predictors.push({
+            id: item.item_id,
+            label: item.name + ' > ' + Math.round(median * 100) / 100,
+            category: 'metrics',
+            evalDay: function (d) {
+              var v = Number((logMap[d] && logMap[d][item.item_id]) || 0);
+              return v > 0 ? v > median : null;
+            }
+          });
+        });
+    }
+
+    var screenCfg = byId['met_screen'];
+    if (screenCfg && (screenCfg.active || includeHidden) && (factorCategory === 'screen_hours' || factorCategory === 'all')) {
+      if (screenCfg.input_type === 'boolean') {
+        predictors.push({
+          id: 'screen_bool_yes',
+          label: screenCfg.name + ': Yes',
+          category: 'screen_hours',
+          evalDay: function (d) {
+            var core = coreMap[d];
+            if (!core || !hasValue(core.screen_hours)) return null;
+            return Number(core.screen_hours) > 0;
+          }
+        });
+      } else {
+        predictors.push({
+          id: 'screen_low',
+          label: screenCfg.name + ' ≤ 1h',
+          category: 'screen_hours',
+          evalDay: function (d) {
+            var core = coreMap[d];
+            if (!core || !hasValue(core.screen_hours)) return null;
+            return Number(core.screen_hours) <= 1;
+          }
+        });
+        predictors.push({
+          id: 'screen_high',
+          label: screenCfg.name + ' > 1h',
+          category: 'screen_hours',
+          evalDay: function (d) {
+            var core = coreMap[d];
+            if (!core || !hasValue(core.screen_hours)) return null;
+            return Number(core.screen_hours) > 1;
+          }
+        });
+      }
+    }
+
+    var evaluatedOutcomeDays = 0;
+    for (var di = 0; di < dates.length; di++) {
+      var dOutCheck = lagDays === 1 ? addDays(dates[di], 1) : dates[di];
+      if (readOutcome(dOutCheck) !== null) evaluatedOutcomeDays++;
+    }
+
+    var results = [];
+    for (var pi = 0; pi < predictors.length; pi++) {
+      var pred = predictors[pi];
+      var sumWith = 0;
+      var nWith = 0;
+      var sumWithout = 0;
+      var nWithout = 0;
+
+      for (var dIdx = 0; dIdx < dates.length; dIdx++) {
+        var dIn = dates[dIdx];
+        var dOut = lagDays === 1 ? addDays(dIn, 1) : dIn;
+        var outVal = readOutcome(dOut);
+        if (outVal === null) continue;
+        var flag = pred.evalDay(dIn);
+        if (flag === null) continue;
+        if (flag) {
+          sumWith += outVal;
+          nWith++;
+        } else {
+          sumWithout += outVal;
+          nWithout++;
+        }
+      }
+
+      if (nWith === 0 || nWithout === 0) continue;
+
+      var meanWith = sumWith / nWith;
+      var meanWithout = sumWithout / nWithout;
+      var deltaAbs = meanWith - meanWithout;
+
+      // With a baseline close to zero the percentage would explode: the share of the scale is
+      // used for sorting only, and the interface shows points.
+      var pctIsMeaningful = outcomeTarget === 'mood' || meanWithout >= 0.25;
+      var deltaPct;
+      if (outcomeTarget === 'mood') {
+        deltaPct = meanWithout > 0 ? ((meanWith - meanWithout) / meanWithout) * 100 : 0;
+      } else if (meanWithout >= 0.25) {
+        deltaPct = ((meanWith - meanWithout) / meanWithout) * 100;
+        if (deltaPct > 200) deltaPct = 200;
+        if (deltaPct < -200) deltaPct = -200;
+      } else {
+        deltaPct = ((meanWith - meanWithout) / maxScale) * 100;
+      }
+
+      var isImprovement = null;
+      if (Math.abs(deltaAbs) >= 0.005) {
+        isImprovement = higherIsBetter ? deltaAbs > 0 : deltaAbs < 0;
+      }
+
+      var orientedEffectPct = higherIsBetter ? deltaPct : -deltaPct;
+
+      results.push({
+        id: pred.id,
+        label: pred.label,
+        category: pred.category,
+        nWith: nWith,
+        nWithout: nWithout,
+        meanWith: meanWith,
+        meanWithout: meanWithout,
+        deltaAbs: deltaAbs,
+        deltaPct: deltaPct,
+        pctIsMeaningful: pctIsMeaningful,
+        orientedEffectPct: orientedEffectPct,
+        isImprovement: isImprovement,
+        lowSample: nWith < 3 || nWithout < 3
+      });
+    }
+
+    // Comparisons with little data go last: the most extreme, but also the least reliable.
+    results.sort(function (a, b) {
+      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      var diff = Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
+      if (Math.abs(diff) > 0.01) return diff;
+      return Math.abs(b.deltaAbs) - Math.abs(a.deltaAbs);
+    });
+
+    return {
+      outcomeTarget: outcomeTarget,
+      outcomeLabel: outcomeLabel,
+      higherIsBetter: higherIsBetter,
+      lagDays: lagDays,
+      totalEvaluatedDays: evaluatedOutcomeDays,
+      hasEnoughData: evaluatedOutcomeDays >= 5,
+      missingDays: Math.max(0, 5 - evaluatedOutcomeDays),
+      factors: results
+    };
+  }
+
+  function avgMetricOnDates(dates, coreMap, field) {
+    var sum = 0;
+    var count = 0;
+    for (var i = 0; i < dates.length; i++) {
+      var core = coreMap[dates[i]];
+      if (core && hasValue(core[field])) {
+        var n = Number(core[field]);
+        if (!Number.isNaN(n)) {
+          if (field === 'mood' && (n < 1 || n > 5)) continue;
+          sum += n;
+          count++;
+        }
+      }
+    }
+    return { avg: count > 0 ? sum / count : null, count: count };
+  }
+
+  function computeWeeklyReport(weekMondayYMD, configItems, coreMap, logMap, includeHidden) {
+    var monday = getWeekMonday(weekMondayYMD || todayYMD());
+    var sunday = addDays(monday, 6);
+    var weekDates = listDatesBetween(monday, sunday);
+    var prevDates = listDatesBetween(addDays(monday, -7), addDays(monday, -1));
+
+    var moodCurr = avgMetricOnDates(weekDates, coreMap, 'mood');
+    var moodPrev = avgMetricOnDates(prevDates, coreMap, 'mood');
+    var sleepCurr = avgMetricOnDates(weekDates, coreMap, 'sleep_hours');
+    var sleepPrev = avgMetricOnDates(prevDates, coreMap, 'sleep_hours');
+
+    var habits = getFilteredItems(configItems, {
+      block: 'habits',
+      includeHidden: includeHidden,
+      includeChildren: true
+    });
+    var symptoms = getFilteredItems(configItems, {
+      block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: false
+    });
+
+    var compiledDays = 0;
+    var symptomFreeDays = 0;
+    var daysWithSymptoms = 0;
+
+    for (var d = 0; d < weekDates.length; d++) {
+      var dt = weekDates[d];
+      if (!isCheckinDay(dt, coreMap, logMap)) continue;
+      compiledDays++;
+      var hasSym = false;
+      for (var s = 0; s < symptoms.length; s++) {
+        if (Number((logMap[dt] && logMap[dt][symptoms[s].item_id]) || 0) > 0) {
+          hasSym = true;
+          break;
+        }
+      }
+      if (hasSym) daysWithSymptoms++;
+      else symptomFreeDays++;
+    }
+
+    var habitCounts = habits.map(function (h) {
+      var c = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        if (Number((logMap[weekDates[i]] && logMap[weekDates[i]][h.item_id]) || 0) > 0) c++;
+      }
+      return { item_id: h.item_id, name: h.name, count: c };
+    }).filter(function (x) { return x.count > 0; })
+      .sort(function (a, b) { return b.count - a.count; });
+
+    var symCounts = symptoms.map(function (s) {
+      var c = 0;
+      var sum = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var v = Number((logMap[weekDates[i]] && logMap[weekDates[i]][s.item_id]) || 0);
+        if (v > 0) {
+          c++;
+          sum += v;
+        }
+      }
+      return { item_id: s.item_id, name: s.name, count: c, avgIntensity: c > 0 ? sum / c : 0 };
+    }).filter(function (x) { return x.count > 0; })
+      .sort(function (a, b) { return b.count - a.count || b.avgIntensity - a.avgIntensity; });
+
+    return {
+      weekStart: monday,
+      weekEnd: sunday,
+      compiledDays: compiledDays,
+      avgMood: moodCurr.avg,
+      prevAvgMood: moodPrev.avg,
+      deltaMood: moodCurr.avg !== null && moodPrev.avg !== null ? moodCurr.avg - moodPrev.avg : null,
+      avgSleep: sleepCurr.avg,
+      prevAvgSleep: sleepPrev.avg,
+      deltaSleep: sleepCurr.avg !== null && sleepPrev.avg !== null ? sleepCurr.avg - sleepPrev.avg : null,
+      topHabits: habitCounts.slice(0, 3),
+      symptomFreeDays: symptomFreeDays,
+      daysWithSymptoms: daysWithSymptoms,
+      topSymptoms: symCounts.slice(0, 3),
+      hasEnoughData: compiledDays >= 2,
+      missingDays: Math.max(0, 2 - compiledDays)
+    };
+  }
+
+  function computeSymptomsReport(dates, configItems, coreMap, logMap, includeHidden) {
+    var allSymptoms = orderWithChildrenGrouped(
+      getFilteredItems(configItems, {
+        block: 'symptoms',
+        includeHidden: includeHidden,
+        includeChildren: true
+      })
+    );
+    var mainSymptoms = allSymptoms.filter(function (s) { return !s.parent_id; });
+
+    var compiledDates = dates.filter(function (d) {
+      return isCheckinDay(d, coreMap, logMap);
+    });
+
+    var wasTracked = buildTrackedTest(configItems, logMap);
+    var symptomFreeDays = 0;
+    var confirmedNoneDays = 0;
+
+    for (var i = 0; i < compiledDates.length; i++) {
+      var dt = compiledDates[i];
+      var core = coreMap[dt];
+      if (core && (core.no_symptoms_confirmed === true || core.no_symptoms_confirmed === 'TRUE')) {
+        confirmedNoneDays++;
+      }
+      var any = false;
+      for (var m = 0; m < mainSymptoms.length; m++) {
+        if (Number((logMap[dt] && logMap[dt][mainSymptoms[m].item_id]) || 0) > 0) {
+          any = true;
+          break;
+        }
+      }
+      if (!any) symptomFreeDays++;
+    }
+
+    var breakdown = allSymptoms.map(function (sym) {
+      var count = 0;
+      var sum = 0;
+      var maxVal = 0;
+      var series = [];
+      for (var di = 0; di < dates.length; di++) {
+        var d = dates[di];
+        var v = Number((logMap[d] && logMap[d][sym.item_id]) || 0);
+        if (v > 0) {
+          count++;
+          sum += v;
+          if (v > maxVal) maxVal = v;
+        }
+        series.push({
+          date: d,
+          value: isCheckinDay(d, coreMap, logMap) && wasTracked(sym.item_id, d) ? v : null
+        });
+      }
+      var trackedCount = series.filter(function (s) { return s.value !== null; }).length;
+      return {
+        item: sym,
+        item_id: sym.item_id,
+        name: sym.name,
+        parent_id: sym.parent_id || '',
+        daysCount: count,
+        pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
+        avgIntensity: count > 0 ? sum / count : 0,
+        maxIntensity: maxVal,
+        series: series
+      };
+    });
+
+    var impHab = computeImpacts({
+      dates: dates,
+      factorCategory: 'habits',
+      outcomeTarget: 'symptom_index',
+      lagDays: 0,
+      configItems: configItems,
+      coreMap: coreMap,
+      logMap: logMap,
+      includeHidden: includeHidden
+    });
+    var impSleep = computeImpacts({
+      dates: dates,
+      factorCategory: 'sleep',
+      outcomeTarget: 'symptom_index',
+      lagDays: 0,
+      configItems: configItems,
+      coreMap: coreMap,
+      logMap: logMap,
+      includeHidden: includeHidden
+    });
+    var impScreen = computeImpacts({
+      dates: dates,
+      factorCategory: 'screen_hours',
+      outcomeTarget: 'symptom_index',
+      lagDays: 0,
+      configItems: configItems,
+      coreMap: coreMap,
+      logMap: logMap,
+      includeHidden: includeHidden
+    });
+
+    var combinedFactors = impHab.factors.concat(impSleep.factors, impScreen.factors).filter(function (f) {
+      return !f.lowSample && f.isImprovement !== null;
+    });
+    combinedFactors.sort(function (a, b) {
+      return Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
+    });
+
+    return {
+      compiledCount: compiledDates.length,
+      symptomFreeDays: symptomFreeDays,
+      symptomFreePct: compiledDates.length > 0 ? Math.round((symptomFreeDays / compiledDates.length) * 100) : 0,
+      confirmedNoneDays: confirmedNoneDays,
+      breakdown: breakdown,
+      topFactors: combinedFactors.slice(0, 6),
+      hasEnoughData: compiledDates.length >= 2,
+      missingDays: Math.max(0, 2 - compiledDates.length)
+    };
+  }
+
+  function computeSleepReport(dates, configItems, coreMap, logMap) {
+    var mainSymptoms = getFilteredItems(configItems, { block: 'symptoms', includeChildren: false });
+    var sleepValues = [];
+    var series = [];
+    var minSleep = null;
+    var maxSleep = null;
+    var sumSleep = 0;
+
+    var bucketDefs = [
+      { key: 'lt6', label: '< 6h', test: function (h) { return h < 6; } },
+      { key: '6_7', label: '6–7h', test: function (h) { return h >= 6 && h < 7; } },
+      { key: '7_8', label: '7–8h', test: function (h) { return h >= 7 && h <= 8; } },
+      { key: 'gt8', label: '> 8h', test: function (h) { return h > 8; } }
+    ];
+
+    var buckets = bucketDefs.map(function (b) {
+      return {
+        key: b.key,
+        label: b.label,
+        test: b.test,
+        nights: 0,
+        moodSameSum: 0,
+        moodSameCount: 0,
+        moodNextSum: 0,
+        moodNextCount: 0,
+        compiledForSym: 0,
+        symptomDays: 0
+      };
+    });
+
+    for (var i = 0; i < dates.length; i++) {
+      var d = dates[i];
+      var core = coreMap[d];
+      var hrs = core && hasValue(core.sleep_hours) ? Number(core.sleep_hours) : null;
+      if (hrs !== null && Number.isNaN(hrs)) hrs = null;
+
+      series.push({
+        date: d,
+        hours: hrs,
+        source: core ? core.sleep_source || 'manual' : 'manual'
+      });
+
+      if (hrs === null) continue;
+      sleepValues.push(hrs);
+      sumSleep += hrs;
+      if (minSleep === null || hrs < minSleep) minSleep = hrs;
+      if (maxSleep === null || hrs > maxSleep) maxSleep = hrs;
+
+      for (var bi = 0; bi < buckets.length; bi++) {
+        if (buckets[bi].test(hrs)) {
+          var b = buckets[bi];
+          b.nights++;
+          if (core && hasValue(core.mood)) {
+            var mv = Number(core.mood);
+            if (mv >= 1 && mv <= 5) {
+              b.moodSameSum += mv;
+              b.moodSameCount++;
+            }
+          }
+          var nextD = addDays(d, 1);
+          var nextCore = coreMap[nextD];
+          if (nextCore && hasValue(nextCore.mood)) {
+            var nmv = Number(nextCore.mood);
+            if (nmv >= 1 && nmv <= 5) {
+              b.moodNextSum += nmv;
+              b.moodNextCount++;
+            }
+          }
+          if (isCheckinDay(d, coreMap, logMap)) {
+            b.compiledForSym++;
+            var dayLog = logMap[d] || {};
+            if (mainSymptoms.some(function (s) { return Number(dayLog[s.item_id] || 0) > 0; })) b.symptomDays++;
+          }
+          break;
+        }
+      }
+    }
+
+    var formattedBuckets = buckets.map(function (b) {
+      return {
+        key: b.key,
+        label: b.label,
+        nights: b.nights,
+        avgMoodSameDay: b.moodSameCount > 0 ? b.moodSameSum / b.moodSameCount : null,
+        avgMoodNextDay: b.moodNextCount > 0 ? b.moodNextSum / b.moodNextCount : null,
+        symptomPct: b.compiledForSym > 0 ? Math.round((b.symptomDays / b.compiledForSym) * 100) : null
+      };
+    });
+
+    return {
+      count: sleepValues.length,
+      avgSleep: sleepValues.length > 0 ? sumSleep / sleepValues.length : null,
+      minSleep: minSleep,
+      maxSleep: maxSleep,
+      series: series,
+      buckets: formattedBuckets,
+      hasEnoughData: sleepValues.length >= 3,
+      missingDays: Math.max(0, 3 - sleepValues.length)
+    };
+  }
+
+  /**
+   * Dedicated analysis of one symptom: when it shows up and what goes with it (time of day, weekdays,
+   * triggers/co-occurrences, protective factors and episode log).
+   */
+  function computeFocusReport(symptomId, dates, configItems, coreMap, logMap, includeHidden) {
+    var byId = {};
+    for (var idx = 0; idx < (configItems || []).length; idx++) {
+      byId[configItems[idx].item_id] = configItems[idx];
+    }
+    var wasTracked = buildTrackedTest(configItems, logMap);
+
+    var compiledDates = dates.filter(function (d) {
+      return isCheckinDay(d, coreMap, logMap);
+    });
+
+    var episodeDates = [];
+    var calmDates = [];
+    var intensitySum = 0;
+    var intensityCount = 0;
+
+    var momentCounts = {};
+    TIMES_OF_DAY.forEach(function (m) { momentCounts[m.key] = 0; });
+    var recordedTimeCount = 0;
+
+    var weekdayBuckets = WEEKDAY_SHORT.map(function (lbl, i) {
+      return { dowIndex: i, label: lbl, totalCompiled: 0, episodeCount: 0, episodePct: 0 };
+    });
+
+    for (var i = 0; i < compiledDates.length; i++) {
+      var d = compiledDates[i];
+      var dayLog = logMap[d] || {};
+      var core = coreMap[d] || {};
+      var level = Number(dayLog[symptomId] || 0);
+      var dow = getWeekdayIndexMondayFirst(d);
+      weekdayBuckets[dow].totalCompiled++;
+
+      if (level > 0) {
+        episodeDates.push(d);
+        weekdayBuckets[dow].episodeCount++;
+        intensitySum += level;
+        intensityCount++;
+
+        var mom = core.symptom_time ? String(core.symptom_time).toLowerCase().trim() : '';
+        if (momentCounts.hasOwnProperty(mom)) {
+          momentCounts[mom]++;
+          recordedTimeCount++;
+        }
+      } else {
+        calmDates.push(d);
+      }
+    }
+
+    var peakWeekday = null;
+    for (var w = 0; w < weekdayBuckets.length; w++) {
+      var wb = weekdayBuckets[w];
+      wb.episodePct = wb.totalCompiled > 0 ? Math.round((wb.episodeCount / wb.totalCompiled) * 100) : 0;
+      if (wb.episodeCount > 0) {
+        if (
+          !peakWeekday ||
+          wb.episodePct > peakWeekday.episodePct ||
+          (wb.episodePct === peakWeekday.episodePct && wb.episodeCount > peakWeekday.episodeCount)
+        ) {
+          peakWeekday = wb;
+        }
+      }
+    }
+
+    var timeOfDay = TIMES_OF_DAY.map(function (m) {
+      var c = momentCounts[m.key];
+      return {
+        key: m.key,
+        label: m.label,
+        count: c,
+        pct: recordedTimeCount > 0 ? Math.round((c / recordedTimeCount) * 100) : 0
+      };
+    });
+
+    var peakTimeOfDay = null;
+    for (var t = 0; t < timeOfDay.length; t++) {
+      if (timeOfDay[t].count > 0 && (!peakTimeOfDay || timeOfDay[t].count > peakTimeOfDay.count)) {
+        peakTimeOfDay = timeOfDay[t];
+      }
+    }
+
+    // Triggers & co-occurrences (days with the symptom vs the others)
+    var candidateRisks = [
+      {
+        id: 'risk_sleep_lt6_same',
+        label: 'Sleep < 6h (last night)',
+        type: 'trigger',
+        evalFn: function (d) {
+          var c = coreMap[d];
+          return c && hasValue(c.sleep_hours) ? Number(c.sleep_hours) < 6 : null;
+        }
+      },
+      {
+        id: 'risk_sleep_lt6_prev',
+        label: 'Sleep < 6h (the night before last)',
+        type: 'trigger',
+        evalFn: function (d) {
+          var prevD = addDays(d, -1);
+          var c = coreMap[prevD];
+          return c && hasValue(c.sleep_hours) ? Number(c.sleep_hours) < 6 : null;
+        }
+      },
+      {
+        id: 'risk_high_screen',
+        label: (byId['met_screen'] ? byId['met_screen'].name : 'Screen time') +
+          (byId['met_screen'] && byId['met_screen'].input_type === 'boolean' ? ': Yes' : ' > 1.5h'),
+        type: 'trigger',
+        evalFn: function (d) {
+          var c = coreMap[d];
+          if (!c || !hasValue(c.screen_hours)) return null;
+          var screenCfg = byId['met_screen'];
+          if (screenCfg && screenCfg.input_type === 'boolean') return Number(c.screen_hours) > 0;
+          return Number(c.screen_hours) > 1.5;
+        }
+      }
+    ];
+
+    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
+      candidateRisks.push({
+        id: 'not_' + habit.item_id,
+        label: 'Without: ' + habit.name,
+        type: 'trigger',
+        evalFn: function (d) {
+          if (!wasTracked(habit.item_id, d)) return null;
+          return Number((logMap[d] && logMap[d][habit.item_id]) || 0) <= 0;
+        }
+      });
+    });
+
+    // Adds the other symptoms & sub-themes
+    var otherSymptoms = getFilteredItems(configItems, {
+      block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: true
+    }).filter(function (s) {
+      return s.item_id !== symptomId;
+    });
+
+    otherSymptoms.forEach(function (sym) {
+      candidateRisks.push({
+        id: sym.item_id,
+        label: sym.parent_id && byId[sym.parent_id]
+          ? 'Theme: ' + sym.name
+          : sym.name,
+        type: 'cooccurrence',
+        evalFn: function (d) {
+          if (!wasTracked(sym.item_id, d)) return null;
+          return Number((logMap[d] && logMap[d][sym.item_id]) || 0) > 0;
+        }
+      });
+    });
+
+    var triggerFactors = [];
+    if (episodeDates.length > 0 && calmDates.length > 0) {
+      for (var ri = 0; ri < candidateRisks.length; ri++) {
+        var rf = candidateRisks[ri];
+        var epTrue = 0;
+        var epValid = 0;
+        var calmTrue = 0;
+        var calmValid = 0;
+
+        for (var eIdx = 0; eIdx < episodeDates.length; eIdx++) {
+          var ev = rf.evalFn(episodeDates[eIdx]);
+          if (ev !== null) {
+            epValid++;
+            if (ev) epTrue++;
+          }
+        }
+        for (var cIdx = 0; cIdx < calmDates.length; cIdx++) {
+          var cv = rf.evalFn(calmDates[cIdx]);
+          if (cv !== null) {
+            calmValid++;
+            if (cv) calmTrue++;
+          }
+        }
+
+        if (epValid === 0 || calmValid === 0 || epTrue === 0) continue;
+
+        var pctInEpisodes = Math.round((epTrue / epValid) * 100);
+        var pctInCalm = Math.round((calmTrue / calmValid) * 100);
+        var diffPct = pctInEpisodes - pctInCalm;
+        if (diffPct <= 0) continue;
+
+        var totalPresent = epTrue + calmTrue;
+
+        triggerFactors.push({
+          id: rf.id,
+          label: rf.label,
+          type: rf.type,
+          epTrue: epTrue,
+          epValid: epValid,
+          calmTrue: calmTrue,
+          calmValid: calmValid,
+          pctInEpisodes: pctInEpisodes,
+          pctInCalm: pctInCalm,
+          diffPct: diffPct,
+          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3
+        });
+      }
+
+      triggerFactors.sort(function (a, b) {
+        if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+        if (b.diffPct !== a.diffPct) return b.diffPct - a.diffPct;
+        return b.pctInEpisodes - a.pctInEpisodes;
+      });
+    }
+
+    // Protective factors (same day and next day)
+    var protectiveFactors = [];
+    var protectConfigs = [
+      { category: 'habits', lagDays: 0, lagLabel: 'Same day' },
+      { category: 'habits', lagDays: 1, lagLabel: 'Next day' },
+      { category: 'sleep', lagDays: 0, lagLabel: 'Last night' },
+      { category: 'sleep', lagDays: 1, lagLabel: 'Next day' },
+      { category: 'screen_hours', lagDays: 0, lagLabel: 'Same day' }
+    ];
+
+    var seenProt = {};
+    for (var pc = 0; pc < protectConfigs.length; pc++) {
+      var cfg = protectConfigs[pc];
+      var imp = computeImpacts({
+        dates: dates,
+        factorCategory: cfg.category,
+        outcomeTarget: symptomId,
+        lagDays: cfg.lagDays,
+        configItems: configItems,
+        coreMap: coreMap,
+        logMap: logMap,
+        includeHidden: includeHidden
+      });
+      for (var fi = 0; fi < imp.factors.length; fi++) {
+        var f = imp.factors[fi];
+        if (!f.isImprovement) continue;
+        // Short sleep is never listed as protective
+        if (f.id === 'sleep_lt_6') continue;
+        var key = f.id + '_' + cfg.lagDays;
+        if (seenProt[key]) continue;
+        seenProt[key] = true;
+        protectiveFactors.push({
+          id: f.id,
+          label: f.label,
+          lagDays: cfg.lagDays,
+          lagLabel: cfg.lagLabel,
+          meanWith: f.meanWith,
+          meanWithout: f.meanWithout,
+          deltaPct: f.deltaPct,
+          pctIsMeaningful: f.pctIsMeaningful,
+          orientedEffectPct: f.orientedEffectPct,
+          nWith: f.nWith,
+          nWithout: f.nWithout,
+          lowSample: f.lowSample
+        });
+      }
+    }
+
+    protectiveFactors.sort(function (a, b) {
+      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      return b.orientedEffectPct - a.orientedEffectPct;
+    });
+
+    // Episode log (most recent first)
+    var habitsList = getFilteredItems(configItems, {
+      block: 'habits',
+      includeHidden: includeHidden,
+      includeChildren: true
+    });
+    var subThemes = getFilteredItems(configItems, {
+      block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: true
+    }).filter(function (s) { return Boolean(s.parent_id); });
+
+    var episodesLog = episodeDates.slice().sort().reverse().map(function (d) {
+      var core = coreMap[d] || {};
+      var prevCore = coreMap[addDays(d, -1)] || {};
+      var dayLog = logMap[d] || {};
+      var themes = [];
+      for (var ti = 0; ti < subThemes.length; ti++) {
+        if (Number(dayLog[subThemes[ti].item_id] || 0) > 0) themes.push(subThemes[ti].name);
+      }
+      var habitsDone = [];
+      for (var hi = 0; hi < habitsList.length; hi++) {
+        if (Number(dayLog[habitsList[hi].item_id] || 0) > 0) habitsDone.push(habitsList[hi].name);
+      }
+      return {
+        date: d,
+        level: Number(dayLog[symptomId] || 0),
+        time: core.symptom_time ? String(core.symptom_time) : '',
+        context: core.symptom_context ? String(core.symptom_context) : '',
+        mood: hasValue(core.mood) ? Number(core.mood) : null,
+        sleepHours: hasValue(core.sleep_hours) ? Number(core.sleep_hours) : null,
+        prevSleepHours: hasValue(prevCore.sleep_hours) ? Number(prevCore.sleep_hours) : null,
+        screenHours: hasValue(core.screen_hours) ? Number(core.screen_hours) : null,
+        themes: themes,
+        habitsDone: habitsDone,
+        note: core.note ? String(core.note) : ''
+      };
+    });
+
+    return {
+      compiledCount: compiledDates.length,
+      episodeCount: episodeDates.length,
+      calmDaysCount: calmDates.length,
+      episodePct: compiledDates.length > 0 ? Math.round((episodeDates.length / compiledDates.length) * 100) : 0,
+      avgIntensity: intensityCount > 0 ? intensitySum / intensityCount : 0,
+      recordedTimeCount: recordedTimeCount,
+      timeOfDay: timeOfDay,
+      peakTimeOfDay: peakTimeOfDay,
+      weekdayStats: weekdayBuckets,
+      peakWeekday: peakWeekday,
+      triggerFactors: triggerFactors.slice(0, 8),
+      protectiveFactors: protectiveFactors.slice(0, 8),
+      episodesLog: episodesLog,
+      hasEnoughData: compiledDates.length >= 3,
+      missingDays: Math.max(0, 3 - compiledDates.length)
+    };
+  }
+
+  function splitCsvLine(line, delimiter) {
+    var result = [];
+    var cur = '';
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        result.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    result.push(cur.trim());
+    return result;
+  }
+
+  /** Accepts 7.5, "7,5", "7:30", "7h30", "7h 30m", "7h". Empty → '', invalid → NaN. */
+  function parseHours(raw) {
+    var s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();
+    if (s === '') return '';
+    var hm = /^(\d{1,2})\s*(?::|h)\s*([0-5]?\d)?\s*m?(?:in)?$/.exec(s);
+    if (hm) return Number(hm[1]) + Number(hm[2] || 0) / 60;
+    return /^\d+(?:[.,]\d+)?$|^[.,]\d+$/.test(s) ? Number(s.replace(',', '.')) : NaN;
+  }
+
+  function normalizeAnyDateToYMD(raw, monthFirst) {
+    if (!raw) return '';
+    var s = String(raw).trim();
+    var isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (isoMatch) {
+      return isoMatch[1] + '-' + pad2(parseInt(isoMatch[2], 10)) + '-' + pad2(parseInt(isoMatch[3], 10));
+    }
+    var slashMatch = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(s);
+    if (slashMatch) {
+      var p1 = parseInt(slashMatch[1], 10);
+      var p2 = parseInt(slashMatch[2], 10);
+      var yr = slashMatch[3];
+      var swap = monthFirst || p2 > 12;
+      var ymd = yr + '-' + pad2(swap ? p1 : p2) + '-' + pad2(swap ? p2 : p1);
+      return parseYMD(ymd) ? ymd : '';
+    }
+    return '';
+  }
+
+  function sumSleepByDate(records) {
+    var byDate = {};
+    records.forEach(function (r) {
+      byDate[r.date] = (byDate[r.date] || 0) + r.hours;
+    });
+    return Object.keys(byDate).sort().map(function (d) {
+      return { date: d, sleep_hours: Math.round(byDate[d] * 4) / 4 };
+    });
+  }
+
+  /** Google Takeout sleep-YYYY-MM-DD.json file: a list of sleeps, naps included. */
+  function parseFitbitSleepJson(jsonText) {
+    var list;
+    try {
+      list = JSON.parse(jsonText);
+    } catch (e) {
+      return { entries: [], skippedRows: 0, errors: ['The JSON file is not readable.'] };
+    }
+    if (list && Array.isArray(list.sleep)) list = list.sleep;
+    if (!Array.isArray(list)) {
+      return { entries: [], skippedRows: 0, errors: ['The JSON file does not look like a Fitbit sleep export.'] };
+    }
+    var records = [];
+    var skipped = 0;
+    list.forEach(function (row) {
+      var ymd = row ? normalizeAnyDateToYMD(row.dateOfSleep || row.endTime) : '';
+      var hours = row && hasValue(row.minutesAsleep) ? Number(row.minutesAsleep) / 60 : NaN;
+      if (ymd && hours > 0 && hours <= 24) records.push({ date: ymd, hours: hours });
+      else skipped++;
+    });
+    return {
+      entries: sumSleepByDate(records),
+      skippedRows: skipped,
+      errors: records.length === 0 ? ['No nights of sleep found in the JSON file.'] : []
+    };
+  }
+
+  /** Detects whether the content is JSON (Takeout) or CSV. */
+  function parseSleepFile(text) {
+    var t = String(text || '').replace(/^\uFEFF/, '').trim();
+    return t[0] === '[' || t[0] === '{' ? parseFitbitSleepJson(t) : parseFitbitSleepCsv(t);
+  }
+
+  function parseFitbitSleepCsv(csvText) {
+    if (!csvText || typeof csvText !== 'string') {
+      return { entries: [], skippedRows: 0, errors: ['The CSV file is empty.'] };
+    }
+    var clean = csvText.replace(/^\uFEFF/, '');
+    var rawLines = clean.split(/\r?\n/).filter(function (l) {
+      return l.trim() !== '';
+    });
+    if (rawLines.length < 2) {
+      return { entries: [], skippedRows: 0, errors: ['The CSV file does not contain enough rows.'] };
+    }
+
+    var headerIdx = 0;
+    if (rawLines[0].toLowerCase().trim() === 'sleep' && rawLines.length > 2) {
+      headerIdx = 1;
+    }
+
+    var headerLine = rawLines[headerIdx];
+    var delimiter = (headerLine.split(';').length > headerLine.split(',').length) ? ';' : ',';
+    var headers = splitCsvLine(headerLine, delimiter).map(function (h) {
+      return h.toLowerCase().replace(/\s+/g, ' ').trim();
+    });
+
+    function findCol(candidates) {
+      for (var c = 0; c < candidates.length; c++) {
+        for (var h = 0; h < headers.length; h++) {
+          if (headers[h] === candidates[c] || headers[h].indexOf(candidates[c]) !== -1) {
+            return h;
+          }
+        }
+      }
+      return -1;
+    }
+
+    var endCol = findCol(['end time', 'date']);
+    var startCol = findCol(['start time']);
+    var dateCol = endCol !== -1 ? endCol : startCol;
+    var minCol = findCol(['minutes asleep']);
+    var hrsCol = findCol(['hours']);
+
+    if (dateCol === -1 || (minCol === -1 && hrsCol === -1)) {
+      return {
+        entries: [],
+        skippedRows: 0,
+        errors: ['Columns not recognized. Expected Date/End Time and Minutes Asleep (or Hours).']
+      };
+    }
+
+    var rows = rawLines.slice(headerIdx + 1).map(function (l) { return splitCsvLine(l, delimiter); });
+    // 12/20/2026 can only be month/day: if it appears once, it applies to the whole file.
+    var monthFirst = rows.some(function (c) {
+      var m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-]\d{4}/.exec(c[dateCol] || '');
+      return m && Number(m[2]) > 12;
+    });
+    var records = [];
+    var skippedRows = 0;
+    for (var r = 0; r < rows.length; r++) {
+      var cols = rows[r];
+      var ymd = normalizeAnyDateToYMD(cols[dateCol], monthFirst);
+      if (!ymd) {
+        skippedRows++;
+        continue;
+      }
+      var hours = NaN;
+      if (minCol !== -1 && hasValue(cols[minCol])) {
+        var mins = parseFloat(String(cols[minCol]).replace(',', '.'));
+        if (!Number.isNaN(mins)) hours = mins / 60;
+      } else if (hrsCol !== -1 && hasValue(cols[hrsCol])) {
+        hours = Number(parseHours(cols[hrsCol]));
+      }
+      if (Number.isNaN(hours) || hours <= 0 || hours > 24) {
+        skippedRows++;
+        continue;
+      }
+      records.push({ date: ymd, hours: hours });
+    }
+
+    return { entries: sumSleepByDate(records), skippedRows: skippedRows, errors: [] };
+  }
+
+  function oneOf(val, allowed, fallback) {
+    return allowed.indexOf(val) !== -1 ? val : fallback;
+  }
+
+  function numberInRange(val, min, max) {
+    if (!hasValue(val)) return '';
+    var n = Number(val);
+    return Number.isFinite(n) && n >= min && n <= max ? n : '';
+  }
+
+  /**
+   * Checks and cleans a backup before it replaces the existing data.
+   * @returns {{ok: boolean, error: string, data: object|null, days: number}}
+   */
+  function normalizeBackup(obj) {
+    function fail(msg) {
+      return { ok: false, error: msg, data: null, days: 0 };
+    }
+    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.configItems) ||
+        !Array.isArray(obj.dailyCore) || !Array.isArray(obj.dailyLog)) {
+      return fail('This file is not a tracker backup.');
+    }
+
+    var ids = {};
+    var config = [];
+    obj.configItems.forEach(function (v, i) {
+      var id = v && v.item_id ? String(v.item_id) : '';
+      if (!id || ids[id]) return;
+      ids[id] = v.block || 'habits';
+      config.push({
+        item_id: id,
+        name: String(v.name || id),
+        block: oneOf(v.block, ['metrics', 'habits', 'symptoms'], 'habits'),
+        group: String(v.group || ''),
+        input_type: oneOf(v.input_type, ['boolean', 'scale_0_3', 'number'], 'boolean'),
+        active: v.active !== false && v.active !== 'FALSE',
+        order: Number(v.order) || i + 1,
+        weekly_goal: numberInRange(v.weekly_goal, 1, 7),
+        polarity: oneOf(v.polarity, ['positive', 'negative'], 'positive'),
+        parent_id: String(v.parent_id || ''),
+        created_at: String(v.created_at || ''),
+        archived_at: String(v.archived_at || '')
+      });
+    });
+    if (config.length === 0) return fail('The backup contains no items.');
+
+    var days = {};
+    var coreByDate = {};
+    obj.dailyCore.forEach(function (c) {
+      if (!c || !parseYMD(c.date)) return;
+      days[c.date] = true;
+      coreByDate[c.date] = {
+        date: c.date,
+        mood: numberInRange(c.mood, 1, 5),
+        sleep_hours: numberInRange(c.sleep_hours, 0, 24),
+        sleep_source: oneOf(c.sleep_source, ['manual', 'fitbit_import'], 'manual'),
+        screen_hours: numberInRange(c.screen_hours, 0, 24),
+        note: String(c.note || ''),
+        no_symptoms_confirmed: c.no_symptoms_confirmed === true || c.no_symptoms_confirmed === 'TRUE',
+        symptom_time: String(c.symptom_time || ''),
+        symptom_context: String(c.symptom_context || ''),
+        updated_at: String(c.updated_at || '')
+      };
+    });
+
+    var logByKey = {};
+    obj.dailyLog.forEach(function (l) {
+      if (!l || !parseYMD(l.date) || !ids[l.item_id]) return;
+      var val = Number(l.value);
+      if (!Number.isFinite(val) || val === 0 || (val < 0 && ids[l.item_id] !== 'habits')) return;
+      if (val < 0) val = -1;
+      days[l.date] = true;
+      logByKey[l.date + '|' + l.item_id] = {
+        date: l.date,
+        item_id: String(l.item_id),
+        value: val,
+        updated_at: String(l.updated_at || '')
+      };
+    });
+
+    return {
+      ok: true,
+      error: '',
+      days: Object.keys(days).length,
+      data: {
+        configItems: config,
+        dailyCore: Object.keys(coreByDate).sort().map(function (d) { return coreByDate[d]; }),
+        dailyLog: Object.keys(logByKey).sort().map(function (k) { return logByKey[k]; })
+      }
+    };
+  }
+
+  var TrackerAnalytics = {
+    MONTH_NAMES: MONTH_NAMES,
+    MONTH_SHORT: MONTH_SHORT,
+    WEEKDAY_SHORT: WEEKDAY_SHORT,
+    WEEKDAY_INITIAL: WEEKDAY_INITIAL,
+    TIMES_OF_DAY: TIMES_OF_DAY,
+    hasValue: hasValue,
+    parseYMD: parseYMD,
+    formatYMD: formatYMD,
+    todayYMD: todayYMD,
+    addDays: addDays,
+    listDatesBetween: listDatesBetween,
+    getWeekdayIndexMondayFirst: getWeekdayIndexMondayFirst,
+    getWeekMonday: getWeekMonday,
+    getMonthBounds: getMonthBounds,
+    shiftMonthYM: shiftMonthYM,
+    buildMaps: buildMaps,
+    isDayCompiled: isDayCompiled,
+    isCheckinDay: isCheckinDay,
+    buildTrackedTest: buildTrackedTest,
+    parseHours: parseHours,
+    normalizeBackup: normalizeBackup,
+    parseSleepFile: parseSleepFile,
+    getFilteredItems: getFilteredItems,
+    orderWithChildrenGrouped: orderWithChildrenGrouped,
+    resolveDateRange: resolveDateRange,
+    computeMoodTimeline: computeMoodTimeline,
+    computeMoodCounts: computeMoodCounts,
+    computeWeekdayMoods: computeWeekdayMoods,
+    computeMoodStability: computeMoodStability,
+    computeActivitiesGoalsAndStreaks: computeActivitiesGoalsAndStreaks,
+    computeOftenTogether: computeOftenTogether,
+    computeImpacts: computeImpacts,
+    computeWeeklyReport: computeWeeklyReport,
+    computeSymptomsReport: computeSymptomsReport,
+    computeSleepReport: computeSleepReport,
+    computeFocusReport: computeFocusReport,
+    parseFitbitSleepCsv: parseFitbitSleepCsv
+  };
+
+  root.TrackerAnalytics = TrackerAnalytics;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TrackerAnalytics;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
