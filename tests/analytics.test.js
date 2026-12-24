@@ -333,6 +333,112 @@ test('Hand-typed hours: comma, colon and "h"', function () {
   });
 });
 
+function timeDiary(summaries, extra) {
+  return JSON.stringify(Object.assign({
+    format: 'diario-attivita-backup',
+    formatVersion: 1,
+    tables: { summaries: summaries, sites: [{ host: 'example.com', sec: 60 }] }
+  }, extra || {}));
+}
+
+var DIARY_DAYS = [
+  { day: '2026-12-02', totalSec: 9000, byCategory: { social: 1800, video: 900 }, byDevice: { pc: 8800, phone: 200 }, youtube: { watchedSec: 900 } },
+  { day: '2026-12-01', totalSec: 7200, byCategory: {}, byDevice: { pc: 7200 } },
+  { day: '2026-12-03', totalSec: 3600 }
+];
+
+test('Online Time Diary: the three choices, sorted by date', function () {
+  var all = analytics.parseTimeDiaryBackup(timeDiary(DIARY_DAYS), 'all');
+  assert.equal(all.error, '');
+  assert.deepEqual(all.entries, [
+    { date: '2026-12-01', hours: 2 },
+    { date: '2026-12-02', hours: 2.5 },
+    { date: '2026-12-03', hours: 1 }
+  ]);
+  var social = analytics.parseTimeDiaryBackup(timeDiary(DIARY_DAYS), 'social');
+  assert.deepEqual(social.entries, [
+    { date: '2026-12-01', hours: 0 },
+    { date: '2026-12-02', hours: 0.5 },
+    { date: '2026-12-03', hours: 0 }
+  ]);
+  var youtube = analytics.parseTimeDiaryBackup(timeDiary(DIARY_DAYS), 'youtube');
+  assert.deepEqual(youtube.entries, [
+    { date: '2026-12-01', hours: 0 },
+    { date: '2026-12-02', hours: 0.25 },
+    { date: '2026-12-03', hours: 0 }
+  ]);
+});
+
+test('Online Time Diary: bad files are refused with a message', function () {
+  ['{broken', '', 'null', '[]', JSON.stringify({ format: 'something-else', formatVersion: 1, tables: { summaries: DIARY_DAYS } })]
+    .forEach(function (text) {
+      var res = analytics.parseTimeDiaryBackup(text, 'all');
+      assert.deepEqual(res.entries, [], text);
+      assert.ok(res.error, text);
+    });
+  var newer = analytics.parseTimeDiaryBackup(timeDiary(DIARY_DAYS, { formatVersion: 2 }), 'all');
+  assert.deepEqual(newer.entries, []);
+  assert.match(newer.error, /newer version/);
+  var noTables = analytics.parseTimeDiaryBackup(JSON.stringify({ format: 'diario-attivita-backup', formatVersion: 1 }), 'all');
+  assert.deepEqual(noTables.entries, []);
+  assert.ok(noTables.error);
+  assert.ok(analytics.parseTimeDiaryBackup(timeDiary(DIARY_DAYS), 'sites').error);
+  assert.ok(analytics.parseTimeDiaryBackup(timeDiary([]), 'all').error);
+});
+
+test('Online Time Diary: invalid days and values are skipped', function () {
+  var res = analytics.parseTimeDiaryBackup(timeDiary([
+    { day: '2026-12-01', totalSec: 3600 },
+    { day: '2026-02-30', totalSec: 3600 },
+    { day: '1 Dec 2026', totalSec: 3600 },
+    { totalSec: 3600 },
+    null,
+    { day: '2026-12-04', totalSec: -1 },
+    { day: '2026-12-05', totalSec: 24 * 3600 + 1 },
+    { day: '2026-12-06', totalSec: '3600' },
+    { day: '2026-12-07', totalSec: null },
+    { day: '2026-12-08', totalSec: 24 * 3600 },
+    { day: '2026-12-09', totalSec: 0 }
+  ]), 'all');
+  assert.equal(res.error, '');
+  assert.deepEqual(res.entries, [
+    { date: '2026-12-01', hours: 1 },
+    { date: '2026-12-08', hours: 24 },
+    { date: '2026-12-09', hours: 0 }
+  ]);
+  var social = analytics.parseTimeDiaryBackup(timeDiary([
+    { day: '2026-12-01', totalSec: 3600, byCategory: { social: -5 } },
+    { day: '2026-12-02', totalSec: 3600, byCategory: { social: 'lots' } },
+    { day: '2026-12-03', totalSec: 3600, byCategory: { social: 600 } }
+  ]), 'social');
+  assert.deepEqual(social.entries, [{ date: '2026-12-03', hours: 0.17 }]);
+  var huge = analytics.parseTimeDiaryBackup(timeDiary([{ day: '2026-12-01', totalSec: 1 }]).replace('"totalSec":1', '"totalSec":1e999'), 'all');
+  assert.deepEqual(huge.entries, []);
+});
+
+test('Online Time Diary: counts shown before importing', function () {
+  var entries = [
+    { date: '2026-12-01', hours: 1 },
+    { date: '2026-12-02', hours: 2 },
+    { date: '2026-12-03', hours: 3 },
+    { date: '2026-12-04', hours: 4 },
+    { date: '2026-12-05', hours: 5 },
+    { date: '2026-12-06', hours: 1.5 }
+  ];
+  var coreMap = {
+    // 01: no row → changes
+    '2026-12-02': { date: '2026-12-02', screen_hours: 7 },                                         // typed → kept
+    '2026-12-03': { date: '2026-12-03', screen_hours: 1, auto: '{"screen_pc":1}' },                // follows → changes
+    '2026-12-04': { date: '2026-12-04', screen_hours: '', auto: '{"screen_pc":2}' },               // emptied → kept
+    '2026-12-05': { date: '2026-12-05', screen_hours: 5 },                                         // same value typed → neither
+    '2026-12-06': { date: '2026-12-06', screen_hours: 2, auto: '{"screen_phone":0.5,"screen_pc":1.5}' } // already up to date
+  };
+  assert.deepEqual(analytics.countScreenImport(entries, coreMap), {
+    days: 6, first: '2026-12-01', last: '2026-12-06', changed: 2, kept: 2
+  });
+  assert.deepEqual(analytics.countScreenImport([], {}), { days: 0, first: '', last: '', changed: 0, kept: 0 });
+});
+
 test('Days with imported sleep only do not count as symptom-free or habit-free', function () {
   var cfg = seed.cloneInitialConfigItems();
   var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');

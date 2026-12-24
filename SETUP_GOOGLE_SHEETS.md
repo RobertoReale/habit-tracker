@@ -49,6 +49,19 @@ In the local version: **Items → Download backup**. In the Google version: **It
 
 Before importing, the app shows how many nights it found and how many would replace an existing value.
 
+## Import screen time from Online Time Diary
+
+In the Online Time Diary browser extension, export a backup (a `.json` file). Then, in **Items → Backup and
+export**, choose what counts as screen time (**Social media only**, **YouTube only** or **All online time**) and
+press **Import Online Time Diary**.
+
+- Only the daily totals are read: no sites, page titles or searches.
+- The hours go into **Screen time** as time on the PC, added to any phone time filled in automatically.
+- A value you typed, or a field you emptied, stays as it is. Before importing, the app shows how many days it
+  found, how many will change and how many keep your value.
+- The day of the export is imported too; importing a later backup updates it.
+- The **Screen time** item must be visible: if it is hidden, show it again in **Items** first.
+
 ## Update to a new version
 
 1. Download a backup.

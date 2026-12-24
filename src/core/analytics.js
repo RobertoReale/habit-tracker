@@ -1846,6 +1846,83 @@
     return t[0] === '[' || t[0] === '{' ? parseFitbitSleepJson(t) : parseFitbitSleepCsv(t);
   }
 
+  var TIME_DIARY_FORMAT = 'diario-attivita-backup';
+  var TIME_DIARY_VERSION = 1;
+
+  /** Seconds for one day of an Online Time Diary summary; undefined when the choice is unknown. */
+  function timeDiarySeconds(day, what) {
+    if (what === 'all') return day.totalSec;
+    if (what === 'social') return day.byCategory && hasValue(day.byCategory.social) ? day.byCategory.social : 0;
+    if (what === 'youtube') return day.youtube && hasValue(day.youtube.watchedSec) ? day.youtube.watchedSec : 0;
+    return undefined;
+  }
+
+  /**
+   * Daily totals from an Online Time Diary backup. `what`: 'all', 'social' or 'youtube'.
+   * Only tables.summaries is read.
+   */
+  function parseTimeDiaryBackup(text, what) {
+    var obj;
+    try {
+      obj = JSON.parse(String(text || '').replace(/^\uFEFF/, ''));
+    } catch (e) {
+      return { entries: [], error: 'The file is not readable.' };
+    }
+    if (!obj || obj.format !== TIME_DIARY_FORMAT) {
+      return { entries: [], error: 'This is not an Online Time Diary backup.' };
+    }
+    if (Number(obj.formatVersion) > TIME_DIARY_VERSION) {
+      return {
+        entries: [],
+        error: 'This backup comes from a newer version of Online Time Diary (format ' + obj.formatVersion +
+          '). This page reads format ' + TIME_DIARY_VERSION + '.'
+      };
+    }
+    if (['all', 'social', 'youtube'].indexOf(what) === -1) {
+      return { entries: [], error: 'Choose what to import.' };
+    }
+    var list = obj.tables && obj.tables.summaries;
+    if (!Array.isArray(list)) {
+      return { entries: [], error: 'The backup has no daily totals.' };
+    }
+    var byDate = {};
+    list.forEach(function (day) {
+      if (!day || typeof day !== 'object' || typeof day.day !== 'string' || !parseYMD(day.day)) return;
+      var sec = timeDiarySeconds(day, what);
+      if (typeof sec !== 'number' || !isFinite(sec) || sec < 0 || sec > 24 * 3600) return;
+      byDate[day.day] = Math.round(sec / 36) / 100;
+    });
+    var entries = Object.keys(byDate).sort().map(function (d) {
+      return { date: d, hours: byDate[d] };
+    });
+    return { entries: entries, error: entries.length === 0 ? 'No days found in the backup.' : '' };
+  }
+
+  /**
+   * What importing these hours as PC screen time would do, for the confirmation.
+   * changed: days whose screen time changes; kept: days that keep a different value typed (or emptied) by the user.
+   */
+  function countScreenImport(entries, coreMap) {
+    var Tracker = Auto();
+    var out = { days: entries.length, first: '', last: '', changed: 0, kept: 0 };
+    if (entries.length === 0) return out;
+    out.first = entries[0].date;
+    out.last = entries[entries.length - 1].date;
+    entries.forEach(function (en) {
+      var core = coreMap[en.date];
+      var res = Tracker.merge(core, {}, { screen_pc: en.hours });
+      if (Object.prototype.hasOwnProperty.call(res.corePatch, 'screen_hours')) {
+        out.changed++;
+        return;
+      }
+      var auto = Tracker.parseAuto(core && core.auto);
+      var next = Math.round(((auto.screen_phone || 0) + en.hours) * 100) / 100;
+      var cur = core && hasValue(core.screen_hours) ? Math.round(Number(core.screen_hours) * 100) / 100 : '';
+      if (cur !== next) out.kept++;
+    });
+    return out;
+  }
+
   function parseFitbitSleepCsv(csvText) {
     if (!csvText || typeof csvText !== 'string') {
       return { entries: [], skippedRows: 0, errors: ['The CSV file is empty.'] };
@@ -2047,6 +2124,8 @@
     parseHours: parseHours,
     normalizeBackup: normalizeBackup,
     parseSleepFile: parseSleepFile,
+    parseTimeDiaryBackup: parseTimeDiaryBackup,
+    countScreenImport: countScreenImport,
     scaleMax: scaleMax,
     scaleLevel: scaleLevel,
     convertScaleValue: convertScaleValue,

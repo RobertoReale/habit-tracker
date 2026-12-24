@@ -27,7 +27,7 @@ You choose the list on the first run and can change it any time. Some of the bui
 - **Month**: the whole month on one page, with sleep and mood lined up with the days.
 - **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports. Can be printed to PDF.
 - **Items**: add, rename, reorder or hide items. Hiding never deletes history.
-- Backup and restore, CSV export, Fitbit sleep import, dark and light theme.
+- Backup and restore, CSV export, Fitbit sleep import, screen time import from the Online Time Diary browser extension, dark and light theme.
 
 ## Try it
 
@@ -72,7 +72,7 @@ npm run check    # checks that dist/ matches the sources
 
 **Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_IDS` the ones already on, `GROUPS` the headings.
 
-**Automatic values.** Sleep, screen time and numbers can be filled in by the code, through `queueAutoValues` in [`src/ui/storage-adapter.js`](src/ui/storage-adapter.js). [`src/core/auto.js`](src/core/auto.js) decides, the same in the page and in `Code.gs`: a field follows the automatic value only while it is empty or still equal to the previous automatic value, so a typed value, or a field you emptied, stays. Phone and PC screen time are added up; sleep is rounded to a quarter of an hour. The last automatic value of each source is kept, as JSON, in the `auto` column of `Daily_Core`. Such values show an `auto` pill in **Today**, and a day with only automatic values does not count as logged.
+**Automatic values.** Sleep, screen time and numbers can be filled in by the code, through `queueAutoValues` in [`src/ui/storage-adapter.js`](src/ui/storage-adapter.js). [`src/core/auto.js`](src/core/auto.js) decides, the same in the page and in `Code.gs`: a field follows the automatic value only while it is empty or still equal to the previous automatic value, so a typed value, or a field you emptied, stays. Phone and PC screen time are added up; sleep is rounded to a quarter of an hour. The last automatic value of each source is kept, as JSON, in the `auto` column of `Daily_Core`. Such values show an `auto` pill in **Today**, and a day with only automatic values does not count as logged. The Online Time Diary import (`parseTimeDiaryBackup` in [`src/core/analytics.js`](src/core/analytics.js)) queues PC screen time this way.
 
 **Your own initial list.** Create `personal/items.json` in the same format as `DEFAULT_CONFIG_ITEMS`. `npm run build` will also create `local_preview.html` and `gas/` with your items. All of them are ignored by git.
 
