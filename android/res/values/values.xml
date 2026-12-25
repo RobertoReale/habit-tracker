@@ -16,7 +16,7 @@
     <string name="reminder_text">Two minutes to fill in today</string>
 
     <string name="health_heading">Sleep, steps and resting heart rate</string>
-    <string name="health_text">They come from Health Connect, where the app of your watch or band saves them. With a Fitbit or a Pixel Watch, turn Health Connect on once in the Google Health app, under Connections.</string>
+    <string name="health_text">They come from Health Connect, where the app of your watch or band saves them. With a Fitbit or a Pixel Watch, turn Health Connect on once in the Google Health app: Connections → Partner apps.</string>
     <string name="health_allow">Allow Health Connect</string>
     <string name="health_sleep">Sleep</string>
     <string name="health_steps">Steps</string>

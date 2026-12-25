@@ -14,7 +14,7 @@
     <string name="reminder_text">Due minuti per compilare la giornata</string>
 
     <string name="health_heading">Sonno, passi e battito a riposo</string>
-    <string name="health_text">Arrivano da Connessione Salute (Health Connect), dove li salva l\'app dell\'orologio o del bracciale. Con un Fitbit o un Pixel Watch, attiva Health Connect una volta nell\'app Google Health, in Connessioni.</string>
+    <string name="health_text">Arrivano da Connessione Salute (Health Connect), dove li salva l\'app dell\'orologio o del bracciale. Con un Fitbit o un Pixel Watch, attiva Health Connect una volta nell\'app Google Health: Connessioni → App partner.</string>
     <string name="health_allow">Consenti Health Connect</string>
     <string name="health_sleep">Sonno</string>
     <string name="health_steps">Passi</string>
@@ -25,7 +25,7 @@
     <string name="usage_heading">Tempo nelle app</string>
     <string name="usage_text">Compila il tempo allo schermo con le ore passate nelle app che scegli.</string>
     <string name="usage_allow">Consenti l\'accesso ai dati di utilizzo</string>
-    <string name="usage_help">Se Android dice che l\'accesso è stato negato: apri le informazioni sull\'app, tocca ⋮ in alto a destra, poi “Consenti impostazioni con restrizioni”. Dopo riprova con il pulsante qui sopra. Android lo chiede una volta sola per le app che non vengono dal suo store.</string>
+    <string name="usage_help">Se Android dice che l\'accesso è stato negato: apri le informazioni sull\'app, tocca ⋮ in alto a destra, poi “Consenti impostazioni con limitazioni”. Dopo riprova con il pulsante qui sopra. Android lo chiede una volta sola per le app che non vengono dal suo store.</string>
     <string name="usage_info">Apri le informazioni sull\'app</string>
     <string name="apps_title">App da contare</string>
     <string name="apps_none">Scegli le app da contare</string>
