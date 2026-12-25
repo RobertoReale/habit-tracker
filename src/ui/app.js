@@ -3092,7 +3092,17 @@
       if (e.target.isConnected && e.target.hasAttribute('data-draft')) commitNumber(e.target);
     });
 
-    document.addEventListener('change', function (e) {
+    // Coming back from the choice of a file redraws the page, and the event of a removed field stops there.
+    document.addEventListener('click', function (e) {
+      if (e.target.type !== 'file') return;
+      e.target.onchange = function (chosen) {
+        if (!chosen.target.isConnected) onChange(chosen);
+      };
+    });
+
+    document.addEventListener('change', onChange);
+
+    function onChange(e) {
       var id = e.target.id;
       if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
         commitNumber(e.target);
@@ -3162,7 +3172,7 @@
         importTimeDiary(e.target.files[0], state.diaryWhat);
         e.target.value = '';
       }
-    });
+    }
 
     document.addEventListener('submit', function (e) {
       if (e.target.hasAttribute('data-pick-form')) {
@@ -3451,7 +3461,9 @@
     root.TrackerPage = {
       back: goBack,
       resume: function () {
+        var day = state.today;
         refreshToday();
+        if (state.today !== day && !state.picker && !state.phoneStep) showTab('today');
         var before = I18n.language();
         readPhoneLanguage();
         applyLanguage();
