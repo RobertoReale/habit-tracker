@@ -11,7 +11,15 @@
 
   /** 2026-12-23 → "23 Dec" */
   function shortDate(ymd) {
-    return Number(ymd.slice(8, 10)) + ' ' + root.TrackerAnalytics.MONTH_SHORT[Number(ymd.slice(5, 7)) - 1];
+    return Number(ymd.slice(8, 10)) + ' ' + root.TrackerAnalytics.monthShort(Number(ymd.slice(5, 7)));
+  }
+
+  function tr(text, params) {
+    return root.TrackerI18n.tr(text, params);
+  }
+
+  function decimal(value) {
+    return root.TrackerI18n.decimal(value);
   }
 
   function renderMoodFaceSvg(level, size) {
@@ -110,7 +118,7 @@
         var dotColor = hrs < 6 ? 'var(--mood-1)' : hrs < 7 ? 'var(--warn)' : 'var(--mood-5)';
         dots.push(
           '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.6" fill="' + dotColor + '" stroke="var(--surface)" stroke-width="1.3">' +
-          '<title>' + esc(d + ': ' + hrs.toFixed(2).replace(/\.00$/, '') + 'h sleep') + '</title></circle>'
+          '<title>' + esc(d + ': ' + decimal(hrs.toFixed(2).replace(/\.00$/, '')) + 'h ' + tr('sleep')) + '</title></circle>'
         );
       } else if (curSeg.length > 0) {
         segments.push(curSeg);
@@ -181,10 +189,10 @@
         curSeg.push(cx.toFixed(1) + ',' + cy.toFixed(1));
         var meta = Seed && Seed.MOOD_BY_VALUE ? Seed.MOOD_BY_VALUE[Math.round(mv)] : null;
         var col = meta ? meta.color : 'var(--mood-3)';
-        var label = meta ? meta.label : mv;
+        var label = meta ? tr(meta.label) : mv;
         dots.push(
           '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.2" fill="' + col + '" stroke="var(--surface)" stroke-width="1.3">' +
-          '<title>' + esc(d + ': ' + label + (marked ? ' (strong symptoms)' : '')) + '</title></circle>'
+          '<title>' + esc(d + ': ' + label + (marked ? ' (' + tr('strong symptoms') + ')' : '')) + '</title></circle>'
         );
       } else if (curSeg.length > 0) {
         segments.push(curSeg);
@@ -193,7 +201,7 @@
 
       if (marked) {
         dots.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + (height - 6) + '" r="2.6" fill="var(--mood-2)"><title>' + esc(d + ': strong symptoms') + '</title></circle>'
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + (height - 6) + '" r="2.6" fill="var(--mood-2)"><title>' + esc(d + ': ' + tr('strong symptoms')) + '</title></circle>'
         );
       }
     }
@@ -260,7 +268,7 @@
         var cy = yFor(pt.mood);
         var mMeta = Seed && Seed.MOOD_BY_VALUE ? Seed.MOOD_BY_VALUE[Math.round(pt.mood)] : null;
         var col = mMeta ? mMeta.color : 'var(--mood-3)';
-        var tip = pt.date + ': ' + (mMeta ? mMeta.label : pt.mood) + (pt.highlighted ? ' • ' + (highlightLabel || 'Highlighted') : '');
+        var tip = pt.date + ': ' + (mMeta ? tr(mMeta.label) : pt.mood) + (pt.highlighted ? ' • ' + highlightLabel : '');
 
         if (mode === 'bar') {
           var base = yFor(1) + 6;
@@ -359,7 +367,7 @@
         );
       } else {
         arcs.push(
-          '<path d="M ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' A ' + r + ' ' + r + ' 0 0 1 ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="22"><title>' + esc((meta ? meta.label : lvl.value) + ': ' + lvl.count + ' (' + lvl.pct + '%)') + '</title></path>'
+          '<path d="M ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' A ' + r + ' ' + r + ' 0 0 1 ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="22"><title>' + esc((meta ? tr(meta.label) : lvl.value) + ': ' + lvl.count + ' (' + lvl.pct + '%)') + '</title></path>'
         );
       }
       currentAngle = nextAngle;
@@ -369,7 +377,7 @@
       '<svg viewBox="0 0 ' + width + ' ' + height + '">' +
       arcs.join('') +
       '<text x="' + cx + '" y="' + (cy - 20) + '" text-anchor="middle" fill="var(--text)" font-size="24" font-weight="800">' + total + '</text>' +
-      '<text x="' + cx + '" y="' + (cy - 3) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5">days logged</text>' +
+      '<text x="' + cx + '" y="' + (cy - 3) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5">' + tr('days logged') + '</text>' +
       '</svg>'
     );
   }
@@ -399,7 +407,7 @@
     var bars = weekdays.map(function (w, idx) {
       var cx = padL + (idx + 0.5) * colW;
       var x = cx - barW / 2;
-      var label = '<text x="' + cx.toFixed(1) + '" y="' + (height - 8) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-weight="600">' + esc(w.label) + '</text>';
+      var label = '<text x="' + cx.toFixed(1) + '" y="' + (height - 8) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-weight="600">' + esc(tr(w.label)) + '</text>';
       if (w.avg === null) {
         return label + '<rect x="' + x.toFixed(1) + '" y="' + (padT + plotH - 4) + '" width="' + barW + '" height="4" rx="2" fill="var(--border)"/>';
       }
@@ -411,7 +419,7 @@
       var isBest = bestDow && bestDow.dowIndex === w.dowIndex;
       return (
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + col + '">' +
-        '<title>' + esc(w.label + ': average ' + w.avg.toFixed(2) + ' (' + w.count + ' days)') + '</title></rect>' +
+        '<title>' + esc(tr('{day}: average {avg} ({n} days)', { day: tr(w.label), avg: decimal(w.avg.toFixed(2)), n: w.count })) + '</title></rect>' +
         '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">' + w.avg.toFixed(1) + (isBest ? ' ★' : '') + '</text>' +
         label
       );
@@ -561,7 +569,7 @@
         var cy = yForSleep(hrs);
         cur.push(cx.toFixed(1) + ',' + cy.toFixed(1));
         markers.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (dates.length > 45 ? 1.8 : 3) : 3.4) + '" fill="' + (intensity > 0 ? 'var(--mood-2)' : 'var(--mood-5)') + '"><title>' + esc(d + ': ' + hrs + 'h sleep') + '</title></circle>'
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (dates.length > 45 ? 1.8 : 3) : 3.4) + '" fill="' + (intensity > 0 ? 'var(--mood-2)' : 'var(--mood-5)') + '"><title>' + esc(d + ': ' + hrs + 'h ' + tr('sleep')) + '</title></circle>'
         );
       } else if (cur.length > 0) {
         segs.push(cur);
@@ -611,10 +619,82 @@
       var fill = g.avg === 0 ? 'var(--border-strong)' : g.avg > 2 * third ? 'var(--danger)' : g.avg > third ? 'var(--orange)' : 'var(--warn)';
       return '<rect x="' + (idx * step + (step - barW) / 2).toFixed(1) + '" y="' + (height - h).toFixed(1) +
         '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1" fill="' + fill + '"><title>' +
-        esc((size > 1 ? 'from ' : '') + g.from + ': ' + g.avg.toFixed(1).replace('.0', '')) + '</title></rect>';
+        esc((size > 1 ? tr('from {date}', { date: g.from }) : g.from) + ': ' + decimal(g.avg.toFixed(1).replace('.0', ''))) + '</title></rect>';
     }).join('');
     return '<svg class="trend-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' +
-      esc('Trend: ' + label) + '">' + bars + '</svg>';
+      esc(tr('Trend') + ': ' + label) + '">' + bars + '</svg>';
+  }
+
+  /** 1, 2 or 5 times a power of ten, so that about `lines` steps cover `span`. */
+  function niceStep(span, lines) {
+    var raw = span / lines;
+    var power = Math.pow(10, Math.floor(Math.log10(raw)));
+    var times = raw / power;
+    return (times <= 1 ? 1 : times <= 2 ? 2 : times <= 5 ? 5 : 10) * power;
+  }
+
+  /**
+   * Any number over time. Long periods are drawn as weekly averages, otherwise the days would be an
+   * unreadable zigzag. The scale starts from zero unless the values are all far from it, as a heart rate is.
+   * @param {Array<{date: string, value: number|null}>} series
+   */
+  function renderNumberTrendSvg(series, unit, compact) {
+    var size = series.length > 92 ? 7 : 1;
+    var points = [];
+    for (var i = 0; i < series.length; i += size) {
+      var some = series.slice(i, i + size).filter(function (p) { return p.value !== null; });
+      if (some.length === 0) continue;
+      points.push({
+        at: Math.min(series.length - 1, i + (size - 1) / 2),
+        date: some[0].date,
+        value: some.reduce(function (sum, p) { return sum + p.value; }, 0) / some.length
+      });
+    }
+    var values = points.map(function (p) { return p.value; });
+    var top = Math.max.apply(null, values);
+    var low = Math.min.apply(null, values);
+    if (low < top * 0.6) low = 0;
+    var step = niceStep(Math.max(top - low, top * 0.05, 0.1), 3);
+    low = Math.floor(low / step) * step;
+    top = Math.max(low + step, Math.ceil(top / step) * step);
+
+    var width = compact ? 330 : 660;
+    var height = 140;
+    var padL = 34;
+    var padR = 12;
+    var padT = 10;
+    var plotH = height - padT - 24;
+    function xFor(index) {
+      return padL + (series.length > 1 ? index / (series.length - 1) : 0.5) * (width - padL - padR);
+    }
+    function yFor(value) {
+      return padT + plotH - ((value - low) / (top - low)) * plotH;
+    }
+    function text(value) {
+      return decimal(value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+    }
+
+    var out = [];
+    for (var line = low; line <= top + step / 2; line += step) {
+      out.push(
+        '<line x1="' + padL + '" y1="' + yFor(line).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(line).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (yFor(line) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="10">' + text(line) + '</text>'
+      );
+    }
+    if (points.length > 1) {
+      out.push('<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' +
+        points.map(function (p) { return xFor(p.at).toFixed(1) + ',' + yFor(p.value).toFixed(1); }).join(' ') + '"/>');
+    }
+    var radius = points.length > 45 ? 1.8 : 3;
+    points.forEach(function (p) {
+      out.push('<circle cx="' + xFor(p.at).toFixed(1) + '" cy="' + yFor(p.value).toFixed(1) + '" r="' + radius + '" fill="var(--accent)"><title>' +
+        esc(p.date + ': ' + text(p.value) + unit + (size > 1 ? ' (' + tr('average of the week') + ')' : '')) + '</title></circle>');
+    });
+    var every = Math.max(1, Math.ceil(series.length / (compact ? 5 : 6)));
+    for (var x = 0; x < series.length; x += every) {
+      out.push('<text x="' + xFor(x).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10">' + esc(shortDate(series[x].date)) + '</text>');
+    }
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';
   }
 
   var TrackerCharts = {
@@ -627,6 +707,7 @@
     renderWeekdayBarsSvg: renderWeekdayBarsSvg,
     renderStabilityWaveSvg: renderStabilityWaveSvg,
     renderSleepTrendSvg: renderSleepTrendSvg,
+    renderNumberTrendSvg: renderNumberTrendSvg,
     renderFocusTimelineSvg: renderFocusTimelineSvg
   };
 

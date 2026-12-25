@@ -536,7 +536,13 @@ test('SVG charts contain no NaN or undefined', function () {
   var symRep = analytics.computeSymptomsReport(range.dates, demo.configItems, maps.coreMap, maps.logMap, false);
   var trendSvg = charts.renderSymptomTrendSvg(symRep.breakdown[1].series, 'Headache');
 
-  [sleepSvg, moodSvg, moodLineSvg, arcSvg, wdSvg, focusSvg, trendSvg].forEach(function (svg) {
+  var long = analytics.resolveDateRange('6m', '2026-12-23', '2026-12', []);
+  var numbers = analytics.computeNumbersReport(long.dates, [], demo.configItems, maps.coreMap, maps.logMap, false).rows;
+  assert.ok(numbers.length > 2);
+  var numberSvgs = numbers.map(function (r) { return charts.renderNumberTrendSvg(r.series, r.unit); })
+    .concat(charts.renderNumberTrendSvg(numbers[0].series.slice(-10), 'h', true));
+
+  [sleepSvg, moodSvg, moodLineSvg, arcSvg, wdSvg, focusSvg, trendSvg].concat(numberSvgs).forEach(function (svg) {
     assert.ok(svg.indexOf('<svg') === 0);
     assert.equal(svg.indexOf('NaN'), -1, 'no NaN in SVG charts');
     assert.equal(svg.indexOf('undefined'), -1, 'no undefined in SVG charts');
@@ -697,4 +703,41 @@ test('Backup reminder: counts only days logged by hand after the last copy', fun
   ], [{ date: '2026-01-04', item_id: 'h', value: -1 }]);
   assert.equal(analytics.countCheckinsAfter('', m.coreMap, m.logMap), 3);
   assert.equal(analytics.countCheckinsAfter('2026-01-01', m.coreMap, m.logMap), 2);
+});
+
+test('Numbers: averages of the period, of the one before and of each month', function () {
+  var items = seed.withSuggestions([]).filter(function (v) { return ['met_heart', 'met_coffee', 'met_screen'].indexOf(v.item_id) !== -1; })
+    .map(function (v) { return Object.assign(v, { active: true }); });
+  var core = {
+    '2026-01-30': { mood: 2, sleep_hours: 6, screen_hours: '' },
+    '2026-01-31': { mood: 4, sleep_hours: 8, screen_hours: 0 },
+    '2026-02-01': { mood: '', sleep_hours: 7, screen_hours: 3 }
+  };
+  var log = { '2026-01-30': { met_heart: 60 }, '2026-02-01': { met_heart: 64 }, '2026-02-02': { met_heart: 66 } };
+  var rep = analytics.computeNumbersReport(['2026-01-31', '2026-02-01', '2026-02-02'], ['2026-01-30'], items, core, log, false);
+  var by = {};
+  rep.rows.forEach(function (r) { by[r.id] = r; });
+  assert.deepEqual(rep.months, ['2026-01', '2026-02']);
+  assert.equal(by.met_heart.avg, 65);
+  assert.equal(by.met_heart.prevAvg, 60);
+  assert.deepEqual([by.met_heart.min, by.met_heart.max, by.met_heart.count], [64, 66, 2]);
+  assert.deepEqual(by.met_heart.byMonth['2026-02'], { avg: 65, count: 2 });
+  assert.equal(by.met_heart.byMonth['2026-01'], undefined);
+  assert.equal(by.sleep.avg, 7.5);
+  assert.equal(by.mood.avg, 4);
+  assert.equal(by.met_screen.avg, 1.5, 'zero hours of screen is a value');
+  assert.equal(by.met_coffee, undefined, 'nothing logged, no row');
+});
+
+test('Phone app: resting heart rate is taken, and its item is added only if it was never in the list', function () {
+  var hash = '#auto=' + Buffer.from(JSON.stringify({ v: 1, days: {
+    '2026-03-01': { heart: 58, steps: 0 },
+    '2026-03-02': { heart: 9 }
+  } })).toString('base64url');
+  assert.deepEqual(analytics.phoneItemsToAdd(hash, []), ['met_heart']);
+  assert.deepEqual(analytics.phoneItemsToAdd(hash, [{ item_id: 'met_heart', active: false }]), []);
+  assert.deepEqual(analytics.phoneItemsToAdd('#auto=broken', []), []);
+  assert.deepEqual(analytics.parsePhoneValues(hash, '2026-03-02', [{ item_id: 'met_heart', active: true }], {}),
+    { '2026-03-01': { 'item:met_heart': 58 } });
+  assert.deepEqual(analytics.parsePhoneValues(hash, '2026-03-02', [{ item_id: 'met_heart', active: false }], {}), {});
 });

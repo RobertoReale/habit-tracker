@@ -2120,7 +2120,464 @@ body.picking .app-main {
   border-radius: 2px;
 }
 
-/* Fingers need bigger targets than a mouse (at the end of the file: it must win over the base rules) */
+[hidden] {
+  display: none !important;
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn.active {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+/* Today: a value that came by itself, and the tip for the first taps */
+.auto-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auto-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.auto-line strong {
+  font-size: 17px;
+}
+
+.metric-box.auto-box {
+  padding: 8px 8px 8px 12px;
+}
+
+.tap-tip {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+
+/* Items: details of a symptom */
+.list-rows {
+  margin-top: 10px;
+}
+
+.bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.bulk-row .card-subtitle {
+  margin: 0 4px 0 0;
+}
+
+.detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.detail-chip {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.detail-chip button {
+  border: 0;
+  background: transparent;
+  min-height: 34px;
+  padding: 4px 6px 4px 12px;
+  text-align: left;
+}
+
+.detail-chip .detail-remove {
+  padding: 4px 11px 4px 7px;
+  color: var(--text-muted);
+}
+
+.detail-chip .detail-remove:hover {
+  color: var(--danger);
+}
+
+.detail-add {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail-form {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.detail-form .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Settings */
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.settings-head .pick-heading {
+  margin: 0;
+}
+
+.settings-list,
+.settings-head {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.settings-card > .card-subtitle {
+  margin: 4px 0 12px;
+}
+
+.setting-row,
+.import-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+.setting-row + .setting-row,
+.import-row + .import-row {
+  border-top: 1px solid var(--border);
+}
+
+.setting-row > :first-child,
+.import-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-row small,
+.import-row small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.setting-row .select-input,
+.setting-row .text-input,
+.import-row .select-input {
+  width: auto;
+  max-width: 100%;
+}
+
+.setting-row .btn,
+.import-row .btn {
+  flex-shrink: 0;
+}
+
+.switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 50px;
+  height: 30px;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+  background: var(--on-accent);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.setting-warn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.source-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.source-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.source-list span {
+  color: var(--text-muted);
+}
+
+.source-list .on span {
+  color: var(--positive);
+  font-weight: 700;
+}
+
+.settings-foot {
+  margin: 4px 0 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* First run: ready-made lists */
+.set-grid {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.set-card {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 12px 44px 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+  position: relative;
+}
+
+.set-card small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.set-card::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.set-card[aria-pressed="true"] {
+  border-color: var(--positive);
+  background: var(--positive-soft);
+}
+
+.set-card[aria-pressed="true"]::after {
+  content: '✓';
+  border-color: var(--positive);
+  background: var(--positive);
+  color: var(--bg);
+}
+
+@media (min-width: 700px) {
+  .set-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Item dialog */
+.segmented {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.segmented legend {
+  padding: 0;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.segmented > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.segmented label {
+  margin: 0;
+  position: relative;
+  color: var(--text);
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segmented span {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  border-radius: 9px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.segmented input:checked + span {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.segmented[disabled] {
+  opacity: 0.6;
+}
+
+.segmented small {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+}
+
+.modal-actions {
+  justify-content: flex-end;
+}
+
+.modal-actions .btn-danger {
+  margin-right: auto;
+}
+
+/* Stats: numbers and months */
+.welcome-card {
+  text-align: center;
+  padding: 40px 20px !important;
+}
+
+.welcome-card .card-subtitle {
+  margin: 8px auto 18px;
+  max-width: 440px;
+}
+
+.number-now {
+  text-align: right;
+}
+
+.number-now strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.number-now small {
+  color: var(--text-muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.compact-table {
+  margin-top: 6px;
+}
+
+.compact-table td,
+.compact-table thead th + th {
+  text-align: right;
+  padding-inline: 6px;
+}
+
+.compact-table td {
+  white-space: nowrap;
+}
+
+.compact-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.compact-table thead th {
+  vertical-align: bottom;
+  line-height: 1.25;
+}
+
+.compact-table tbody th {
+  position: sticky;
+  left: 0;
+  padding-left: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.months-table .year-line th,
+.months-table .year-line td {
+  font-weight: 800;
+}
+
 /* ================= PHONE ================= */
 @media (max-width: 640px) {
   .phone-only {
@@ -2494,6 +2951,32 @@ body.picking .app-main {
     min-width: 0;
     padding: 8px 0;
   }
+  .can-open .detail-row {
+    padding: 0 10px 10px 0;
+  }
+  .import-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .import-row .toolbar-group {
+    flex-wrap: nowrap;
+  }
+  .import-row .select-input {
+    flex: 1;
+    min-width: 0;
+  }
+  .settings-card > .toolbar-group .btn {
+    flex: 1 1 100%;
+  }
+  .settings-card .btn {
+    justify-content: center;
+    text-align: center;
+  }
+  .stats-head .subtabs-row {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .can-open .list-item-meta {
     flex-direction: column;
     align-items: flex-end;
@@ -2543,6 +3026,7 @@ body.picking .app-main {
   }
 }
 
+/* Fingers need bigger targets than a mouse (at the end of the file: it must win over the base rules) */
 @media (pointer: coarse) {
   .btn,
   .btn-sm,
@@ -2552,6 +3036,8 @@ body.picking .app-main {
   .int-btn-clear,
   .subtheme-chip,
   .subtab-btn,
+  .detail-chip button,
+  .detail-add,
   .icon-btn,
   .stepper-input,
   .date-picker-input,

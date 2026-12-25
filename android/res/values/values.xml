@@ -1,48 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Habit Tracker</string>
+    <string name="app_name" translatable="false">Habit Tracker</string>
     <string name="settings">Settings</string>
+    <string name="app_settings">App settings</string>
     <string name="opening">Opening…</string>
     <string name="no_browser">No browser found.</string>
+    <string name="file_saved">File saved.</string>
+    <string name="file_not_saved">The file was not saved.</string>
 
-    <string name="page_heading">1. Your page</string>
-    <string name="page_text">Paste the address of your tracker on Google. It ends with /exec.</string>
-    <string name="page_wrong">Paste the full address: it starts with https://script.google.com/ and ends with /exec</string>
-
-    <string name="reminder_heading">2. Daily reminder</string>
-    <string name="reminder_on">On, every day at %1$s. Tap to turn it off</string>
-    <string name="reminder_off">Off. Tap to choose a time</string>
+    <string name="reminder_heading">Daily reminder</string>
+    <string name="reminder_switch">Remind me every day</string>
+    <string name="reminder_time">Time: %1$s</string>
     <string name="channel">Daily reminder</string>
-    <string name="reminder_title">Habit Tracker</string>
+    <string name="reminder_title" translatable="false">Habit Tracker</string>
     <string name="reminder_text">Two minutes to fill in today</string>
 
-    <string name="usage_heading">3. Time in apps (optional)</string>
-    <string name="usage_text">Fills in Screen time with the hours spent in the apps you choose. If Android blocks the switch: App info, ⋮, Allow restricted settings.</string>
+    <string name="health_heading">Sleep, steps and resting heart rate</string>
+    <string name="health_text">They come from Health Connect, where the app of your watch or band saves them. With a Fitbit or a Pixel Watch, turn Health Connect on once in the Google Health app, under Connections.</string>
+    <string name="health_allow">Allow Health Connect</string>
+    <string name="health_sleep">Sleep</string>
+    <string name="health_steps">Steps</string>
+    <string name="health_heart">Resting heart rate</string>
+    <string name="allowed">✓ Allowed</string>
+    <string name="not_allowed">Not allowed</string>
+
+    <string name="usage_heading">Time in apps</string>
+    <string name="usage_text">Fills in Screen time with the hours spent in the apps you choose.</string>
     <string name="usage_allow">Allow usage access</string>
+    <string name="usage_help">If Android says that access was denied: open the app info, tap ⋮ at the top right, then “Allow restricted settings”. After that, try the button above again. Android asks this once for apps that do not come from its store.</string>
+    <string name="usage_info">Open the app info</string>
     <string name="apps_title">Apps to count</string>
     <string name="apps_none">Choose the apps to count</string>
     <string name="apps_some">Apps to count: %1$d</string>
 
-    <string name="health_heading">4. Sleep and steps (optional)</string>
-    <string name="health_text">Read from Health Connect, where your watch or band app saves them.</string>
-    <string name="health_allow">Allow Health Connect</string>
-    <string name="health_sleep">Sleep</string>
-    <string name="health_steps">Steps</string>
-    <string name="allowed">✓ Allowed</string>
-    <string name="not_allowed">Not allowed</string>
+    <string name="language_heading">Language</string>
+    <string name="language_choose">Choose the language of the app</string>
 
-    <string name="done_heading">5. Done</string>
-    <string name="done_text">From now on the icon opens the tracker. To come back here, hold the icon and choose Settings.</string>
+    <string name="page_heading">Google Sheet (optional)</string>
+    <string name="page_text">To have the same data on your computer, the tracker can save in your own Google Sheet instead of this phone. Follow the guide of the project, then paste here the address of your page: it ends with /exec. The days already on this phone do not move by themselves: download a backup first and restore it there.</string>
+    <string name="page_use">Use this page</string>
+    <string name="page_wrong">Paste the full address: it starts with https://script.google.com/ and ends with /exec</string>
+    <string name="page_forget">Stop using the Google Sheet</string>
+    <string name="page_forget_sure">The app goes back to the days saved on this phone. Those in the Google Sheet stay there: to see them here, download a backup from that page first.</string>
+
     <string name="open">Open the tracker</string>
     <string name="open_settings">Allow it from the app\'s settings.</string>
 
     <string name="privacy_title">How your data is used</string>
-    <string name="privacy_text">Habit Tracker reads the hours you slept and your steps to fill them in for you.\n\nIt has no internet access. When you open the tracker, it passes the daily totals of the last 14 days to your own private page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nThe app has no internet access: your days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
 
-    <color name="background">#0f1117</color>
-    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+    <color name="background">#f3f5f9</color>
+    <color name="text">#0f172a</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>
-        <item name="android:colorAccent">#2dd4bf</item>
+        <item name="android:colorAccent">#0d9488</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

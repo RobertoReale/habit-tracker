@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings">Impostazioni</string>
+    <string name="app_settings">Impostazioni dell\'app</string>
+    <string name="opening">Apro…</string>
+    <string name="no_browser">Nessun browser trovato.</string>
+    <string name="file_saved">File salvato.</string>
+    <string name="file_not_saved">Il file non è stato salvato.</string>
+
+    <string name="reminder_heading">Promemoria</string>
+    <string name="reminder_switch">Ricordamelo ogni giorno</string>
+    <string name="reminder_time">Ora: %1$s</string>
+    <string name="channel">Promemoria</string>
+    <string name="reminder_text">Due minuti per compilare la giornata</string>
+
+    <string name="health_heading">Sonno, passi e battito a riposo</string>
+    <string name="health_text">Arrivano da Connessione Salute (Health Connect), dove li salva l\'app dell\'orologio o del bracciale. Con un Fitbit o un Pixel Watch, attiva Health Connect una volta nell\'app Google Health, in Connessioni.</string>
+    <string name="health_allow">Consenti Health Connect</string>
+    <string name="health_sleep">Sonno</string>
+    <string name="health_steps">Passi</string>
+    <string name="health_heart">Battito a riposo</string>
+    <string name="allowed">✓ Consentito</string>
+    <string name="not_allowed">Non consentito</string>
+
+    <string name="usage_heading">Tempo nelle app</string>
+    <string name="usage_text">Compila il tempo allo schermo con le ore passate nelle app che scegli.</string>
+    <string name="usage_allow">Consenti l\'accesso ai dati di utilizzo</string>
+    <string name="usage_help">Se Android dice che l\'accesso è stato negato: apri le informazioni sull\'app, tocca ⋮ in alto a destra, poi “Consenti impostazioni con restrizioni”. Dopo riprova con il pulsante qui sopra. Android lo chiede una volta sola per le app che non vengono dal suo store.</string>
+    <string name="usage_info">Apri le informazioni sull\'app</string>
+    <string name="apps_title">App da contare</string>
+    <string name="apps_none">Scegli le app da contare</string>
+    <string name="apps_some">App da contare: %1$d</string>
+
+    <string name="language_heading">Lingua</string>
+    <string name="language_choose">Scegli la lingua dell\'app</string>
+
+    <string name="page_heading">Foglio Google (facoltativo)</string>
+    <string name="page_text">Per avere gli stessi dati sul computer, il tracker può salvare in un tuo foglio Google invece che su questo telefono. Segui la guida del progetto, poi incolla qui l\'indirizzo della tua pagina: finisce con /exec. I giorni già su questo telefono non si spostano da soli: prima scarica un backup e poi ripristinalo là.</string>
+    <string name="page_use">Usa questa pagina</string>
+    <string name="page_wrong">Incolla l\'indirizzo intero: inizia con https://script.google.com/ e finisce con /exec</string>
+    <string name="page_forget">Non usare più il foglio Google</string>
+    <string name="page_forget_sure">L\'app torna ai giorni salvati su questo telefono. Quelli nel foglio Google restano là: per vederli qui, prima scarica un backup da quella pagina.</string>
+
+    <string name="open">Apri il tracker</string>
+    <string name="open_settings">Consentilo dalle impostazioni dell\'app.</string>
+
+    <string name="privacy_title">Come vengono usati i tuoi dati</string>
+    <string name="privacy_text">Habit Tracker legge le ore di sonno, i passi e il battito a riposo per compilarli al posto tuo.\n\nL\'app non ha accesso a internet: i tuoi giorni restano su questo telefono. Se hai attivato il backup di Android, sono anche nel tuo backup cifrato.\n\nSolo se imposti l\'indirizzo di una tua pagina su Google, l\'app passa i totali degli ultimi 14 giorni a quella pagina nel browser, che li salva nel tuo foglio Google. Non vanno da nessun\'altra parte, ma il browser può tenere quell\'indirizzo nella cronologia.\n\nPuoi togliere il permesso quando vuoi da Health Connect.</string>
+</resources>

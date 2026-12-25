@@ -1,6 +1,6 @@
 /**
  * Data persistence, with the same interface for both modes:
- *  - local: everything in localStorage;
+ *  - local: everything in localStorage, or in the files of the Android app;
  *  - Google Apps Script: Google Sheets is the source, localStorage is a cache.
  *
  * In Google mode every change first goes into an outbox saved on disk, and leaves it only when the
@@ -38,6 +38,11 @@
     });
   }
 
+  /** Inside the Android app the data are files of the app; elsewhere they are in the browser's storage. */
+  function phoneStore() {
+    return root.TrackerApp || null;
+  }
+
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
@@ -47,7 +52,7 @@
       return JSON.parse(memoryStore[key]);
     }
     try {
-      var raw = localStorage.getItem(key);
+      var raw = phoneStore() ? phoneStore().read(key) : localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) {
       return fallback;
@@ -58,7 +63,8 @@
   function writeJson(key, val) {
     var raw = JSON.stringify(val);
     try {
-      localStorage.setItem(key, raw);
+      if (!phoneStore()) localStorage.setItem(key, raw);
+      else if (!phoneStore().write(key, raw)) throw new Error('not saved');
       delete memoryStore[key];
       return true;
     } catch (e) {
@@ -70,7 +76,8 @@
   function removeKey(key) {
     delete memoryStore[key];
     try {
-      localStorage.removeItem(key);
+      if (phoneStore()) phoneStore().write(key, '');
+      else localStorage.removeItem(key);
     } catch (e) {
       // storage unavailable: the in-memory copy is already gone
     }
@@ -179,7 +186,9 @@
       });
       if (!gasMode) {
         if (ok) notify('saved');
-        else notify('error', 'The browser cannot save (storage full or private browsing). Download a JSON backup now.');
+        else notify('error', phoneStore()
+          ? 'The phone cannot save: free some space, then try again.'
+          : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.');
       }
       return ok;
     }
@@ -486,7 +495,7 @@
       stopDemo: stopDemo,
       resetLocalData: resetLocalData,
       loadPrefs: function () {
-        return Object.assign({ theme: 'dark', hideSupportBox: false }, readJson(PREFS_KEY, {}));
+        return Object.assign({ theme: 'auto', hideSupportBox: false }, readJson(PREFS_KEY, {}));
       },
       savePrefs: function (prefs) {
         writeJson(PREFS_KEY, prefs);

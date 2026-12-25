@@ -1,0 +1,349 @@
+package io.github.habittracker;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.LocaleManager;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Insets;
+import android.health.connect.HealthPermissions;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.LocaleList;
+import android.print.PrintManager;
+import android.provider.Settings;
+import android.util.AtomicFile;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalTime;
+import java.util.Locale;
+
+/**
+ * The tracker itself, without Google and without a network: the page packed in the app, whose days are
+ * saved in the app's private files. The page and the app talk through {@link Bridge}.
+ */
+public final class TrackerActivity extends Activity {
+    private static final String PAGE = "file:///android_asset/tracker.html";
+    private static final int ASK_NOTIFICATIONS = 1;
+    private static final int PICK_FILE = 2;
+    private static final int SAVE_FILE = 3;
+
+    private Store store;
+    private FrameLayout frame;
+    private WebView web;
+    private ValueCallback<Uri[]> picked;
+    private String fileName;
+    private String fileContent;
+    private volatile String values = "";
+    private boolean reading;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        store = new Store(this);
+        frame = new FrameLayout(this);
+        frame.setOnApplyWindowInsetsListener((v, all) -> {
+            Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(in.left, in.top, in.right, in.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.background));
+        web.getSettings().setJavaScriptEnabled(true);
+        web.setWebViewClient(new OnlyThisPage());
+        web.setWebChromeClient(new Dialogs());
+        web.addJavascriptInterface(new Bridge(), "TrackerApp");
+        frame.addView(web);
+        setContentView(frame);
+        web.loadUrl(PAGE);
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Reminder.schedule(this);
+        UsageJob.schedule(this);
+        readValues();
+        tell("resume()"); // the permissions may have changed in the meantime
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+
+    /** Health Connect can only be read once the app is really in front. */
+    private void readValues() {
+        if (reading) return;
+        reading = true;
+        new Thread(() -> {
+            String found = Handoff.values(this);
+            runOnUiThread(() -> {
+                reading = false;
+                if (found.isEmpty()) return;
+                values = found;
+                tell("resume()");
+            });
+        }).start();
+    }
+
+    /** Calls the page, if it is there. */
+    private void tell(String call) {
+        if (web != null) web.evaluateJavascript("window.TrackerPage && TrackerPage." + call, null);
+    }
+
+    private void back() {
+        if (web == null) return;
+        web.evaluateJavascript("Boolean(window.TrackerPage && TrackerPage.back())", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        tell("resume()");
+        if (results.length == 0 || results[0] == PackageManager.PERMISSION_GRANTED) return;
+        // After two refusals Android no longer asks: the only way left is its settings.
+        if (!shouldShowRequestPermissionRationale(names[0])) {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_FILE && picked != null) {
+            picked.onReceiveValue(result == RESULT_OK && data != null ? chosen(data) : null);
+            picked = null;
+        } else if (request == SAVE_FILE && result == RESULT_OK && data != null) {
+            saveTo(data.getData());
+        }
+    }
+
+    private static Uri[] chosen(Intent data) {
+        ClipData many = data.getClipData();
+        if (many == null) return new Uri[] {data.getData()};
+        Uri[] out = new Uri[many.getItemCount()];
+        for (int i = 0; i < out.length; i++) out[i] = many.getItemAt(i).getUri();
+        return out;
+    }
+
+    private void saveTo(Uri target) {
+        boolean saved = false;
+        if (fileContent != null) {
+            try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+                out.write(fileContent.getBytes(StandardCharsets.UTF_8));
+                saved = true;
+            } catch (IOException | RuntimeException e) {
+                saved = false;
+            }
+        }
+        Toast.makeText(this, saved ? R.string.file_saved : R.string.file_not_saved, Toast.LENGTH_LONG).show();
+        if (saved) tell("saved(" + JSONObject.quote(fileName) + ")");
+        fileContent = null;
+    }
+
+    /** Links open in the browser; nothing else can take the place of the page, which can use the bridge. */
+    private final class OnlyThisPage extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String scheme = String.valueOf(request.getUrl().getScheme());
+            if (scheme.equals("https") || scheme.equals("tel")) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(TrackerActivity.this, R.string.no_browser, Toast.LENGTH_LONG).show();
+                }
+            }
+            return true;
+        }
+
+        /** Android may stop the page to free memory: the days are in the files, so it just starts again. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            frame.removeView(view);
+            view.destroy();
+            web = null;
+            recreate();
+            return true;
+        }
+    }
+
+    private final class Dialogs extends WebChromeClient {
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            new AlertDialog.Builder(TrackerActivity.this).setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener(dialog -> result.confirm()).show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            boolean[] yes = {false};
+            new AlertDialog.Builder(TrackerActivity.this).setMessage(message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, button) -> yes[0] = true)
+                .setOnDismissListener(dialog -> {
+                    if (yes[0]) result.confirm();
+                    else result.cancel();
+                }).show();
+            return true;
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            if (picked != null) picked.onReceiveValue(null);
+            picked = callback;
+            // Any type: file managers do not agree on what a .json file is, and the page checks the content.
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), PICK_FILE);
+            return true;
+        }
+    }
+
+    /** What the page can ask to the app. These methods do not run on the main thread. */
+    private final class Bridge {
+        private AtomicFile file(String key) {
+            if (!key.matches("tracker_[a-z0-9_]+")) throw new IllegalArgumentException(key);
+            return new AtomicFile(new File(getDir("days", MODE_PRIVATE), key + ".json"));
+        }
+
+        @JavascriptInterface
+        public String read(String key) {
+            try {
+                return new String(file(key).readFully(), StandardCharsets.UTF_8);
+            } catch (FileNotFoundException e) {
+                return "";
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** An empty value deletes. Returns false if the phone could not save: the old value is still there. */
+        @JavascriptInterface
+        public boolean write(String key, String value) {
+            AtomicFile file = file(key);
+            if (value.isEmpty()) {
+                file.delete();
+                return true;
+            }
+            FileOutputStream out = null;
+            try {
+                out = file.startWrite();
+                out.write(value.getBytes(StandardCharsets.UTF_8));
+                file.finishWrite(out);
+                return true;
+            } catch (IOException e) {
+                file.failWrite(out);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String info() throws JSONException {
+            return new JSONObject()
+                .put("reminder", new JSONObject()
+                    .put("on", store.reminderOn())
+                    .put("time", store.time())
+                    .put("blocked", !getSystemService(NotificationManager.class).areNotificationsEnabled()))
+                .put("health", new JSONObject()
+                    .put("sleep", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_SLEEP))
+                    .put("steps", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_STEPS))
+                    .put("heart", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_RESTING_HEART_RATE)))
+                .put("usage", UsageReader.allowed(TrackerActivity.this) && !store.apps().isEmpty())
+                .toString();
+        }
+
+        /** @param time HH:mm */
+        @JavascriptInterface
+        public void setReminder(boolean on, String time) {
+            LocalTime at = LocalTime.parse(time);
+            store.setReminder(on, at.getHour(), at.getMinute());
+            Reminder.schedule(TrackerActivity.this);
+            if (on && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS));
+            }
+        }
+
+        /** The day already filled in, or "": its reminder is not needed. */
+        @JavascriptInterface
+        public void logged(String day) {
+            store.setLogged(day);
+        }
+
+        @JavascriptInterface
+        public String values() {
+            return values;
+        }
+
+        @JavascriptInterface
+        public void openSettings() {
+            startActivity(new Intent(TrackerActivity.this, SettingsActivity.class));
+        }
+
+        /** The language chosen in the page, for the screens and the notification of the app. Empty: like the phone. */
+        @JavascriptInterface
+        public void language(String tag) {
+            getSystemService(LocaleManager.class).setApplicationLocales(
+                tag.isEmpty() ? LocaleList.getEmptyLocaleList() : new LocaleList(Locale.forLanguageTag(tag)));
+        }
+
+        /** The bars of the system take the colors of the page. */
+        @JavascriptInterface
+        public void look(String theme) {
+            boolean light = theme.equals("light");
+            runOnUiThread(() -> {
+                frame.setBackgroundColor(light ? 0xfff3f5f9 : 0xff0f1117);
+                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(light ? bars : 0, bars);
+            });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String name, String type, String content) {
+            runOnUiThread(() -> {
+                fileName = name;
+                fileContent = content;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(type.split(";")[0]).putExtra(Intent.EXTRA_TITLE, name), SAVE_FILE);
+            });
+        }
+
+        @JavascriptInterface
+        public void print() {
+            runOnUiThread(() -> {
+                String title = getString(R.string.app_name);
+                getSystemService(PrintManager.class).print(title, web.createPrintDocumentAdapter(title), null);
+            });
+        }
+    }
+}

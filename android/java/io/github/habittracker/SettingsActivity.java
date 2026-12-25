@@ -11,8 +11,10 @@ import android.health.connect.HealthPermissions;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,51 +22,79 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** The first screen; later, long-press the icon and choose Settings. */
+/**
+ * What only Android can do: reminder, permissions, language and the address of a page on Google. It opens from the
+ * settings of the page, or by holding the icon.
+ */
 public final class SettingsActivity extends Activity {
     private static final int ASK_NOTIFICATIONS = 1;
     private static final int ASK_HEALTH = 2;
-    private static final String[] HEALTH = {HealthPermissions.READ_SLEEP, HealthPermissions.READ_STEPS};
+    private static final String[] HEALTH = {
+        HealthPermissions.READ_SLEEP, HealthPermissions.READ_STEPS, HealthPermissions.READ_RESTING_HEART_RATE};
+    private static final int[] HEALTH_NAMES = {R.string.health_sleep, R.string.health_steps, R.string.health_heart};
+    private static final String ASKED_USAGE = "asked_usage";
 
     private Store store;
     private EditText page;
-    private Button reminder;
-    private TextView usageState;
-    private Button apps;
+    private Switch reminder;
+    private Button time;
     private TextView healthState;
+    private TextView usageState;
+    private TextView usageHelp;
+    private Button usageInfo;
+    private Button apps;
+    private Button forget;
+    private boolean askedUsage;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        askedUsage = state != null && state.getBoolean(ASKED_USAGE);
         store = new Store(this);
         Ui ui = new Ui(this);
-        ui.title(getString(R.string.app_name));
+        ui.title(getString(R.string.settings));
+
+        ui.heading(getString(R.string.reminder_heading));
+        reminder = ui.toggle(getString(R.string.reminder_switch), on -> setReminder(on, store.hour(), store.minute()));
+        time = ui.button("", this::chooseTime);
+
+        ui.heading(getString(R.string.health_heading));
+        ui.text(getString(R.string.health_text));
+        healthState = ui.text("");
+        ui.button(getString(R.string.health_allow), () -> requestPermissions(HEALTH, ASK_HEALTH));
+
+        ui.heading(getString(R.string.usage_heading));
+        ui.text(getString(R.string.usage_text));
+        usageState = ui.text("");
+        ui.button(getString(R.string.usage_allow), () -> {
+            askedUsage = true;
+            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        });
+        usageHelp = ui.text(getString(R.string.usage_help));
+        usageInfo = ui.button(getString(R.string.usage_info), this::openAppInfo);
+        apps = ui.button("", this::chooseApps);
+
+        ui.heading(getString(R.string.language_heading));
+        ui.button(getString(R.string.language_choose), () -> startActivity(new Intent(Settings.ACTION_APP_LOCALE_SETTINGS,
+            Uri.fromParts("package", getPackageName(), null))));
 
         ui.heading(getString(R.string.page_heading));
         ui.text(getString(R.string.page_text));
         page = ui.field("https://script.google.com/macros/s/…/exec", store.page());
         page.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        ui.button(getString(R.string.page_use), this::usePage);
+        forget = ui.button(getString(R.string.page_forget), this::forgetPage);
 
-        ui.heading(getString(R.string.reminder_heading));
-        reminder = ui.button("", this::changeReminder);
-
-        ui.heading(getString(R.string.usage_heading));
-        usageState = ui.text("");
-        ui.button(getString(R.string.usage_allow), () -> startActivity(
-            new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        apps = ui.button("", this::chooseApps);
-
-        ui.heading(getString(R.string.health_heading));
-        healthState = ui.text("");
-        ui.button(getString(R.string.health_allow), () -> requestPermissions(HEALTH, ASK_HEALTH));
-
-        ui.heading(getString(R.string.done_heading));
-        ui.text(getString(R.string.done_text));
         ui.button(getString(R.string.open), this::openTracker);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(ASKED_USAGE, askedUsage);
     }
 
     @Override
@@ -73,63 +103,74 @@ public final class SettingsActivity extends Activity {
         refresh();
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        savePage();
-    }
-
     private void refresh() {
-        reminder.setText(store.reminderOn()
-            ? getString(R.string.reminder_on, time()) : getString(R.string.reminder_off));
-        usageState.setText(getString(R.string.usage_text) + "\n" + state(UsageReader.allowed(this)));
+        reminder.setChecked(store.reminderOn());
+        time.setText(getString(R.string.reminder_time, store.time()));
+        StringBuilder health = new StringBuilder();
+        for (int i = 0; i < HEALTH.length; i++) {
+            if (i > 0) health.append('\n');
+            health.append(getString(HEALTH_NAMES[i])).append(": ").append(state(HealthReader.allowed(this, HEALTH[i])));
+        }
+        healthState.setText(health);
+        boolean usage = UsageReader.allowed(this);
+        usageState.setText(state(usage));
+        int help = askedUsage && !usage ? View.VISIBLE : View.GONE;
+        usageHelp.setVisibility(help);
+        usageInfo.setVisibility(help);
         int count = store.apps().size();
         apps.setText(count == 0 ? getString(R.string.apps_none) : getString(R.string.apps_some, count));
-        healthState.setText(getString(R.string.health_text)
-            + "\n" + getString(R.string.health_sleep) + ": " + state(HealthReader.allowed(this, HEALTH[0]))
-            + "\n" + getString(R.string.health_steps) + ": " + state(HealthReader.allowed(this, HEALTH[1])));
+        forget.setVisibility(store.page().isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private String state(boolean allowed) {
         return getString(allowed ? R.string.allowed : R.string.not_allowed);
     }
 
-    private String time() {
-        return String.format(Locale.ROOT, "%02d:%02d", store.hour(), store.minute());
-    }
-
-    private boolean savePage() {
+    private void usePage() {
         String url = page.getText().toString().trim();
-        if (!Store.isPage(url)) return false;
-        store.setPage(url);
-        return true;
-    }
-
-    private void openTracker() {
-        if (!savePage()) {
+        if (!Store.isPage(url)) {
             page.setError(getString(R.string.page_wrong));
             page.requestFocus();
             return;
         }
+        store.setPage(url);
+        openTracker();
+    }
+
+    private void forgetPage() {
+        new AlertDialog.Builder(this)
+            .setMessage(R.string.page_forget_sure)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, (dialog, button) -> {
+                store.setPage("");
+                page.setText("");
+                refresh();
+            })
+            .show();
+    }
+
+    private void openTracker() {
         startActivity(new Intent(this, MainActivity.class));
         finish();
     }
 
-    private void changeReminder() {
-        if (store.reminderOn()) {
-            store.setReminder(false, store.hour(), store.minute());
-            Reminder.schedule(this);
-            refresh();
-            return;
+    private void openAppInfo() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+    }
+
+    private void setReminder(boolean on, int hour, int minute) {
+        store.setReminder(on, hour, minute);
+        Reminder.schedule(this);
+        refresh();
+        if (on && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS);
         }
-        new TimePickerDialog(this, (view, hour, minute) -> {
-            store.setReminder(true, hour, minute);
-            Reminder.schedule(this);
-            refresh();
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS);
-            }
-        }, store.hour(), store.minute(), true).show();
+    }
+
+    /** Choosing a time also turns the reminder on: nobody picks one for a reminder they do not want. */
+    private void chooseTime() {
+        new TimePickerDialog(this, (view, hour, minute) -> setReminder(true, hour, minute),
+            store.hour(), store.minute(), true).show();
     }
 
     private void chooseApps() {
@@ -179,8 +220,7 @@ public final class SettingsActivity extends Activity {
             startActivity(settings);
         } catch (RuntimeException e) {
             Toast.makeText(this, R.string.open_settings, Toast.LENGTH_LONG).show();
-            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", getPackageName(), null)));
+            openAppInfo();
         }
     }
 }

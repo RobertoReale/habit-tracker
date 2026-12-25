@@ -8,10 +8,12 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 /**
- * The icon and the reminder open the tracker straight away; the first time, the settings.
+ * The icon and the reminder come here: the tracker is the page packed in the app or, if the user has set its
+ * address, the one on Google.
  *
- * It stays under the browser tab it opens: being singleTask, another tap on the icon closes that tab and
- * comes back here with a new intent, so the page always gets fresh values. Going back from the tab leaves.
+ * The one on Google opens in a browser tab and this activity stays below: being singleTask, another tap on
+ * the icon closes that tab and comes back here with a new intent, so the page always gets fresh values. Going
+ * back from the tab leaves.
  */
 public final class MainActivity extends Activity {
     private static final String OPENED = "opened";
@@ -24,7 +26,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         opened = state != null && state.getBoolean(OPENED);
-        new Ui(this).text(getString(R.string.opening));
+        if (!new Store(this).page().isEmpty()) new Ui(this).text(getString(R.string.opening));
     }
 
     @Override
@@ -51,7 +53,7 @@ public final class MainActivity extends Activity {
         if (busy) return;
         busy = true;
         if (new Store(this).page().isEmpty()) {
-            startActivity(new Intent(this, SettingsActivity.class));
+            startActivity(new Intent(this, TrackerActivity.class));
             finish();
             return;
         }
@@ -73,7 +75,7 @@ public final class MainActivity extends Activity {
         busy = false;
         if (isDestroyed() || !inFront) return; // left in the meantime: it starts again on the way back
         try {
-            startActivity(Handoff.intent(address));
+            startActivity(Handoff.intent(this, address));
             opened = true;
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show();

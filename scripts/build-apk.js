@@ -89,9 +89,13 @@ function build(debug) {
   var file = function (name) { return path.join(OUT, name); };
   var version = require(path.join(ROOT, 'package.json')).version;
 
+  // The page the app opens. It is the public one, with the generic items.
+  fs.mkdirSync(file('assets'));
+  fs.copyFileSync(path.join(ROOT, 'dist', 'tracker.html'), path.join(file('assets'), 'tracker.html'));
+
   run(path.join(tools, 'aapt2' + EXE), ['compile', '--dir', path.join(APP, 'res'), '-o', file('res.zip')]);
   run(path.join(tools, 'aapt2' + EXE), ['link', '-I', androidJar, '--manifest', path.join(APP, 'AndroidManifest.xml'),
-    '--java', file('gen'), '--min-sdk-version', MIN_SDK, '--target-sdk-version', '36',
+    '-A', file('assets'), '--java', file('gen'), '--min-sdk-version', MIN_SDK, '--target-sdk-version', '36',
     // Minutes since 1970: every build counts as newer than the one before.
     '--version-code', String(Math.floor(Date.now() / 60000)), '--version-name', version,
     '-o', file('unsigned.apk'), file('res.zip')]);

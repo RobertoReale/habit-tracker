@@ -15,10 +15,8 @@
     'November',
     'December'
   ];
-  var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  var WEEKDAY_INITIAL = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   var TIMES_OF_DAY = [
     { key: 'morning', label: 'Morning' },
@@ -37,6 +35,24 @@
   /** Loaded before this file in the page and in Code.gs; required in Node. */
   function Auto() {
     return root.TrackerAuto || require('./auto.js');
+  }
+
+  /** Loaded before this file in the page; Code.gs does not need it. */
+  function tr(text, params) {
+    return (root.TrackerI18n || require('./i18n.js')).tr(text, params);
+  }
+
+  function decimal(value) {
+    return (root.TrackerI18n || require('./i18n.js')).decimal(value);
+  }
+
+  /** @param {number} m 1-12 */
+  function monthName(m) {
+    return tr(MONTH_NAMES[m - 1]);
+  }
+
+  function monthShort(m) {
+    return monthName(m).slice(0, 3);
   }
 
   function hasValue(v) {
@@ -119,7 +135,7 @@
       ym: y + '-' + pad2(m),
       year: y,
       month: m,
-      monthName: MONTH_NAMES[m - 1],
+      monthName: monthName(m),
       daysInMonth: lastDay,
       startDate: startDate,
       endDate: endDate,
@@ -367,7 +383,7 @@
       startDate = addDays(ref, -6);
       prevEndDate = addDays(startDate, -1);
       prevStartDate = addDays(prevEndDate, -6);
-      label = 'Last 7 days';
+      label = tr('Last 7 days');
     } else if (preset === 'month') {
       var mb = getMonthBounds(selectedMonthYM || ref.slice(0, 7));
       var pmb = getMonthBounds(shiftMonthYM(mb.ym, -1));
@@ -381,7 +397,7 @@
       startDate = addDays(ref, -89);
       prevEndDate = addDays(startDate, -1);
       prevStartDate = addDays(prevEndDate, -89);
-      label = 'Last 90 days';
+      label = tr('Last 90 days');
     } else if (preset === 'year') {
       var y = ref.slice(0, 4);
       var py = String(parseInt(y, 10) - 1);
@@ -389,7 +405,7 @@
       endDate = y + '-12-31';
       prevStartDate = py + '-01-01';
       prevEndDate = py + '-12-31';
-      label = 'Year ' + y;
+      label = tr('Year {year}', { year: y });
     } else if (preset === 'all') {
       var validDates = (allDataDates || []).filter(function (d) {
         return Boolean(parseYMD(d));
@@ -400,13 +416,13 @@
         : ref;
       prevStartDate = '';
       prevEndDate = '';
-      label = 'All history';
+      label = tr('All history');
     } else {
       endDate = ref;
       startDate = addDays(ref, -29);
       prevEndDate = addDays(startDate, -1);
       prevStartDate = addDays(prevEndDate, -29);
-      label = 'Last 30 days';
+      label = tr('Last 30 days');
     }
 
     return {
@@ -612,7 +628,7 @@
         bandLabel: '',
         prevScore: null,
         delta: null,
-        explanation: 'At least 3 consecutive days of mood are needed to compute stability.'
+        explanation: tr('At least 3 consecutive days of mood are needed to compute stability.')
       };
     }
 
@@ -629,12 +645,10 @@
     var prevScore = prev.hasEnoughData ? prev.score : null;
     var delta = prevScore !== null ? curr.score - prevScore : null;
 
-    var explanation =
-      'From one day to the next your mood changes by ' +
-      curr.madStep.toFixed(1) +
-      ' points out of 5 on average (' +
-      curr.ratedCount +
-      ' days). The closer the number is to 100, the steadier it is.';
+    var explanation = tr('From one day to the next your mood changes by {step} points out of 5 on average ({n} days). The closer the number is to 100, the steadier it is.', {
+      step: curr.madStep.toFixed(1),
+      n: curr.ratedCount
+    });
 
     return {
       hasEnoughData: true,
@@ -907,12 +921,12 @@
     var higherIsBetter = outcomeTarget === 'mood';
     var maxScale = 5;
     var targetItem = null;
-    var outcomeLabel = 'Mood (1–5)';
+    var outcomeLabel = tr('Mood (1–5)');
 
     if (outcomeTarget === 'symptom_index') {
       higherIsBetter = false;
       maxScale = Math.max(3, symptomItemsForIndex.length * 1.5);
-      outcomeLabel = 'Overall symptom index';
+      outcomeLabel = tr('Overall symptom index');
     } else if (outcomeTarget !== 'mood') {
       targetItem = byId[outcomeTarget] || null;
       higherIsBetter = targetItem ? targetItem.polarity === 'positive' : false;
@@ -982,10 +996,10 @@
 
     if (factorCategory === 'sleep' || factorCategory === 'all') {
       var sleepBuckets = [
-        { id: 'sleep_lt_6', label: 'Sleep < 6h', test: function (h) { return h < 6; } },
-        { id: 'sleep_6_7', label: 'Sleep 6–7h', test: function (h) { return h >= 6 && h < 7; } },
-        { id: 'sleep_7_8', label: 'Sleep 7–8h', test: function (h) { return h >= 7 && h <= 8; } },
-        { id: 'sleep_gt_8', label: 'Sleep > 8h', test: function (h) { return h > 8; } }
+        { id: 'sleep_lt_6', label: tr('Sleep') + ' < 6h', test: function (h) { return h < 6; } },
+        { id: 'sleep_6_7', label: tr('Sleep') + ' 6–7h', test: function (h) { return h >= 6 && h < 7; } },
+        { id: 'sleep_7_8', label: tr('Sleep') + ' 7–8h', test: function (h) { return h >= 7 && h <= 8; } },
+        { id: 'sleep_gt_8', label: tr('Sleep') + ' > 8h', test: function (h) { return h > 8; } }
       ];
       sleepBuckets.forEach(function (sb) {
         predictors.push({
@@ -1041,7 +1055,7 @@
       if (screenCfg.input_type === 'boolean') {
         predictors.push({
           id: 'screen_bool_yes',
-          label: screenCfg.name + ': Yes',
+          label: screenCfg.name + ': ' + tr('Yes'),
           category: 'screen_hours',
           evalDay: function (d) {
             var core = coreMap[d];
@@ -1484,6 +1498,78 @@
     };
   }
 
+  /** Month by month and overall averages of the days that have a value. Zero means "nothing noted". */
+  function averageByMonth(values) {
+    var months = {};
+    values.forEach(function (v) {
+      var ym = v.date.slice(0, 7);
+      if (!months[ym]) months[ym] = { sum: 0, count: 0 };
+      months[ym].sum += v.value;
+      months[ym].count++;
+    });
+    var out = {};
+    Object.keys(months).forEach(function (ym) { out[ym] = { avg: months[ym].sum / months[ym].count, count: months[ym].count }; });
+    return out;
+  }
+
+  /**
+   * Trend and averages of everything measured with a number: sleep, screen time and the items of the
+   * Numbers block, whether typed or filled in by the phone. `prevAvg` is the period before.
+   * @returns {{rows: Array, months: Array<string>}} months from the oldest, only those with some value
+   */
+  function computeNumbersReport(dates, prevDates, configItems, coreMap, logMap, includeHidden) {
+    function fromCore(field) {
+      return function (d) {
+        var core = coreMap[d];
+        return core && hasValue(core[field]) && !Number.isNaN(Number(core[field])) ? Number(core[field]) : null;
+      };
+    }
+    function fromLog(id) {
+      return function (d) {
+        var v = Number((logMap[d] && logMap[d][id]) || 0);
+        return v > 0 ? v : null;
+      };
+    }
+    function valuesOn(days, read) {
+      return days.map(function (d) { return { date: d, value: read(d) }; }).filter(function (v) { return v.value !== null; });
+    }
+    function mean(values) {
+      return values.length > 0 ? values.reduce(function (sum, v) { return sum + v.value; }, 0) / values.length : null;
+    }
+
+    var sources = [
+      { id: 'mood', name: tr('Mood'), unit: '', read: fromCore('mood') },
+      { id: 'sleep', name: tr('Sleep'), unit: 'h', read: fromCore('sleep_hours') }
+    ];
+    getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden }).forEach(function (item) {
+      if (item.input_type !== 'number') return;
+      sources.push(item.item_id === 'met_screen'
+        ? { id: item.item_id, name: item.name, unit: 'h', read: fromCore('screen_hours') }
+        : { id: item.item_id, name: item.name, unit: '', read: fromLog(item.item_id) });
+    });
+
+    var known = {};
+    var rows = sources.map(function (s) {
+      var values = valuesOn(dates, s.read);
+      var byMonth = averageByMonth(values);
+      Object.keys(byMonth).forEach(function (ym) { known[ym] = true; });
+      var numbers = values.map(function (v) { return v.value; });
+      return {
+        id: s.id,
+        name: s.name,
+        unit: s.unit,
+        count: values.length,
+        avg: mean(values),
+        prevAvg: mean(valuesOn(prevDates || [], s.read)),
+        min: numbers.length > 0 ? Math.min.apply(null, numbers) : null,
+        max: numbers.length > 0 ? Math.max.apply(null, numbers) : null,
+        series: dates.map(function (d) { return { date: d, value: s.read(d) }; }),
+        byMonth: byMonth
+      };
+    }).filter(function (r) { return r.count > 0; });
+    return { rows: rows, months: Object.keys(known).sort() };
+  }
+
   /**
    * Dedicated analysis of one symptom: when it shows up and what goes with it (time of day, weekdays,
    * triggers/co-occurrences, protective factors and episode log).
@@ -1572,7 +1658,7 @@
     var candidateRisks = [
       {
         id: 'risk_sleep_lt6_same',
-        label: 'Sleep < 6h (last night)',
+        label: tr('Sleep') + ' < 6h (' + tr('last night') + ')',
         type: 'trigger',
         evalFn: function (d) {
           var c = coreMap[d];
@@ -1581,7 +1667,7 @@
       },
       {
         id: 'risk_sleep_lt6_prev',
-        label: 'Sleep < 6h (the night before last)',
+        label: tr('Sleep') + ' < 6h (' + tr('the night before last') + ')',
         type: 'trigger',
         evalFn: function (d) {
           var prevD = addDays(d, -1);
@@ -1591,8 +1677,8 @@
       },
       {
         id: 'risk_high_screen',
-        label: (byId['met_screen'] ? byId['met_screen'].name : 'Screen time') +
-          (byId['met_screen'] && byId['met_screen'].input_type === 'boolean' ? ': Yes' : ' > 1.5h'),
+        label: (byId['met_screen'] ? byId['met_screen'].name : tr('Screen time')) +
+          (byId['met_screen'] && byId['met_screen'].input_type === 'boolean' ? ': ' + tr('Yes') : ' > ' + decimal(1.5) + 'h'),
         type: 'trigger',
         evalFn: function (d) {
           var c = coreMap[d];
@@ -1607,7 +1693,7 @@
     getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
       candidateRisks.push({
         id: 'not_' + habit.item_id,
-        label: 'Without: ' + habit.name,
+        label: tr('Without') + ': ' + habit.name,
         type: 'trigger',
         evalFn: function (d) {
           if (!wasTracked(habit.item_id, d)) return null;
@@ -1629,7 +1715,7 @@
       candidateRisks.push({
         id: sym.item_id,
         label: sym.parent_id && byId[sym.parent_id]
-          ? 'Theme: ' + sym.name
+          ? sym.name + ' (' + byId[sym.parent_id].name + ')'
           : sym.name,
         type: 'cooccurrence',
         evalFn: function (d) {
@@ -1928,8 +2014,7 @@
     if (Number(obj.formatVersion) > TIME_DIARY_VERSION) {
       return {
         entries: [],
-        error: 'This backup comes from a newer version of Online Time Diary (format ' + obj.formatVersion +
-          '). This page reads format ' + TIME_DIARY_VERSION + '.'
+        error: 'This backup comes from a newer version of Online Time Diary.'
       };
     }
     if (['all', 'social', 'youtube'].indexOf(what) === -1) {
@@ -2059,22 +2144,35 @@
 
   /**
    * The values the Android app puts in the address of the page: "auto=" + base64url of
-   * { v: 1, days: { "YYYY-MM-DD": { sleep: hours, phone: hours, steps: count } } }.
+   * { v: 1, days: { "YYYY-MM-DD": { sleep: hours, phone: hours, steps: count, heart: bpm } } }.
+   */
+  function readPhoneDays(hash) {
+    var m = /^#?auto=([\w-]+)$/.exec(String(hash || ''));
+    if (!m) return {};
+    try {
+      var sent = JSON.parse(root.atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return (sent.v === 1 && sent.days && typeof sent.days === 'object' && sent.days) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /** The items the phone has values for but the list has never had. One that was hidden stays hidden. */
+  function phoneItemsToAdd(hash, configItems) {
+    var days = readPhoneDays(hash);
+    return [['phone', 'met_screen'], ['steps', 'met_steps'], ['heart', 'met_heart']].filter(function (pair) {
+      return Object.keys(days).some(function (d) { return days[d] && days[d][pair[0]] > 0; }) &&
+        !configItems.some(function (v) { return v.item_id === pair[1]; });
+    }).map(function (pair) { return pair[1]; });
+  }
+
+  /**
    * Anyone could write such a link, so everything is checked and only recent days are taken.
    * @returns {Object} date → automatic values for queueAutoValues, without those already known
    */
   function parsePhoneValues(hash, today, configItems, coreMap) {
     var out = {};
-    var m = /^#?auto=([\w-]+)$/.exec(String(hash || ''));
-    if (!m) return out;
-    var days;
-    try {
-      var sent = JSON.parse(root.atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
-      days = sent.v === 1 && sent.days;
-    } catch (e) {
-      return out;
-    }
-    if (!days || typeof days !== 'object') return out;
+    var days = readPhoneDays(hash);
 
     function isActive(id) {
       return configItems.some(function (v) { return v.item_id === id && v.active; });
@@ -2082,6 +2180,8 @@
     var fields = [{ from: 'sleep', to: 'sleep_hours', min: 0.25, max: 24 }];
     if (isActive('met_screen')) fields.push({ from: 'phone', to: 'screen_phone', min: 0, max: 24 });
     if (isActive('met_steps')) fields.push({ from: 'steps', to: 'item:met_steps', min: 10, max: 200000, divide: 1000 });
+
+    if (isActive('met_heart')) fields.push({ from: 'heart', to: 'item:met_heart', min: 25, max: 200 });
 
     var oldest = addDays(today, -PHONE_DAYS);
     Object.keys(days).forEach(function (ymd) {
@@ -2199,9 +2299,9 @@
 
   var TrackerAnalytics = {
     MONTH_NAMES: MONTH_NAMES,
-    MONTH_SHORT: MONTH_SHORT,
+    monthName: monthName,
+    monthShort: monthShort,
     WEEKDAY_SHORT: WEEKDAY_SHORT,
-    WEEKDAY_INITIAL: WEEKDAY_INITIAL,
     TIMES_OF_DAY: TIMES_OF_DAY,
     hasValue: hasValue,
     parseYMD: parseYMD,
@@ -2221,6 +2321,7 @@
     countCheckinsAfter: countCheckinsAfter,
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
+    phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
     parseSleepFile: parseSleepFile,
     parseTimeDiaryBackup: parseTimeDiaryBackup,
@@ -2241,6 +2342,7 @@
     computeWeeklyReport: computeWeeklyReport,
     computeSymptomsReport: computeSymptomsReport,
     computeSleepReport: computeSleepReport,
+    computeNumbersReport: computeNumbersReport,
     computeFocusReport: computeFocusReport,
     parseFitbitSleepCsv: parseFitbitSleepCsv
   };

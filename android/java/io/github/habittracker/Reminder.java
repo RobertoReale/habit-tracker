@@ -57,7 +57,9 @@ public final class Reminder extends BroadcastReceiver {
     }
 
     private static void show(Context context) {
-        new Store(context).setReminded(LocalDate.now());
+        Store store = new Store(context);
+        store.setReminded(LocalDate.now());
+        if (store.page().isEmpty() && store.logged().equals(LocalDate.now().toString())) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(
             new NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT));

@@ -27,6 +27,7 @@ function fakeLocalStorage(store, opts) {
 function openTab(store, opts) {
   var ctx = { localStorage: fakeLocalStorage(store, opts), setTimeout: setTimeout, clearTimeout: clearTimeout };
   ctx.addEventListener = function () {};
+  if (opts && opts.app) ctx.TrackerApp = opts.app;
   if (opts && opts.server) ctx.google = FakeGoogle.createScriptRun(opts.server, 5);
   vm.createContext(ctx);
   SOURCES.forEach(function (src) { vm.runInContext(src, ctx); });
@@ -239,4 +240,31 @@ test('Google: an outbox saved by the previous version still loads and is sent', 
   await tab.adapter.flush();
   assert.equal(srv.days['2026-12-20'].mood, 4);
   assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days, {});
+});
+
+test('Android app: the days are saved by the app, and a failed save is reported', function () {
+  var files = {};
+  var full = false;
+  var app = {
+    read: function (key) { return files[key] || ''; },
+    write: function (key, value) {
+      if (full) return false;
+      if (value) files[key] = value;
+      else delete files[key];
+      return true;
+    }
+  };
+  var browser = {};
+  var first = openTab(browser, { app: app });
+  first.adapter.queueDayPatch('2026-01-10', { mood: 4 }, { hab_read: 1 });
+  assert.equal(openTab(browser, { app: app }).adapter.getCachedBootstrap().dailyCore[0].mood, 4);
+  assert.deepEqual(browser, {}, 'nothing in the storage of the browser');
+
+  first.adapter.startDemo('2026-01-10');
+  assert.equal(first.adapter.stopDemo().dailyCore.length, 1);
+
+  full = true;
+  first.adapter.queueDayPatch('2026-01-11', { mood: 2 }, null);
+  assert.equal(first.statuses.pop(), 'error');
+  assert.equal(first.adapter.getCachedBootstrap().dailyCore.length, 2, 'still there until the app is closed');
 });

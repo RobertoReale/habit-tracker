@@ -11,6 +11,8 @@ import android.health.connect.LocalTimeRangeFilter;
 import android.health.connect.ReadRecordsRequestUsingFilters;
 import android.health.connect.ReadRecordsResponse;
 import android.health.connect.TimeInstantRangeFilter;
+import android.health.connect.datatypes.AggregationType;
+import android.health.connect.datatypes.RestingHeartRateRecord;
 import android.health.connect.datatypes.SleepSessionRecord;
 import android.health.connect.datatypes.StepsRecord;
 import android.os.OutcomeReceiver;
@@ -87,11 +89,21 @@ final class HealthReader {
     /** The totals of Health Connect itself, which counts once the steps seen by both phone and watch. */
     static Map<LocalDate, Long> steps(Context context, LocalDate from) {
         if (!allowed(context, HealthPermissions.READ_STEPS)) return Collections.emptyMap();
+        return daily(context, from, StepsRecord.STEPS_COUNT_TOTAL);
+    }
+
+    /** Beats per minute at rest, computed by the watch or band once a day. */
+    static Map<LocalDate, Long> restingHeart(Context context, LocalDate from) {
+        if (!allowed(context, HealthPermissions.READ_RESTING_HEART_RATE)) return Collections.emptyMap();
+        return daily(context, from, RestingHeartRateRecord.BPM_AVG);
+    }
+
+    private static Map<LocalDate, Long> daily(Context context, LocalDate from, AggregationType<Long> type) {
         AggregateRecordsRequest<Long> request = new AggregateRecordsRequest.Builder<Long>(
             new LocalTimeRangeFilter.Builder()
                 .setStartTime(from.atStartOfDay())
                 .setEndTime(LocalDate.now().plusDays(1).atStartOfDay()).build())
-            .addAggregationType(StepsRecord.STEPS_COUNT_TOTAL).build();
+            .addAggregationType(type).build();
         Reply<List<AggregateRecordsGroupedByPeriodResponse<Long>>> reply = new Reply<>();
         manager(context).aggregateGroupByPeriod(request, Period.ofDays(1), DIRECT, reply);
         List<AggregateRecordsGroupedByPeriodResponse<Long>> found = reply.await();
@@ -99,8 +111,8 @@ final class HealthReader {
 
         Map<LocalDate, Long> out = new TreeMap<>();
         for (AggregateRecordsGroupedByPeriodResponse<Long> day : found) {
-            Long count = day.get(StepsRecord.STEPS_COUNT_TOTAL);
-            if (count != null && count > 0) out.put(day.getStartTime().toLocalDate(), count);
+            Long value = day.get(type);
+            if (value != null && value > 0) out.put(day.getStartTime().toLocalDate(), value);
         }
         return out;
     }

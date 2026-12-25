@@ -11,6 +11,7 @@ import java.time.LocalTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -32,12 +33,15 @@ final class Store {
         return PAGE.matcher(url).matches();
     }
 
+    /** The address of the tracker on Google, or "" when the days are on this phone. */
     String page() { return prefs.getString("page", ""); }
     void setPage(String url) { prefs.edit().putString("page", url).apply(); }
 
     boolean reminderOn() { return prefs.getBoolean("reminder", false); }
     int hour() { return prefs.getInt("hour", 21); }
     int minute() { return prefs.getInt("minute", 30); }
+
+    String time() { return String.format(Locale.ROOT, "%02d:%02d", hour(), minute()); }
 
     void setReminder(boolean on, int hour, int minute) {
         prefs.edit().putBoolean("reminder", on).putInt("hour", hour).putInt("minute", minute).apply();
@@ -48,6 +52,10 @@ final class Store {
     /** The last day the reminder was shown, to make up for one missed while the phone was off. */
     String reminded() { return prefs.getString("reminded", ""); }
     void setReminded(LocalDate day) { prefs.edit().putString("reminded", day.toString()).apply(); }
+
+    /** The last day filled in by hand in the page of the app. */
+    String logged() { return prefs.getString("logged", ""); }
+    void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
 
     Set<String> apps() {
         return new HashSet<>(prefs.getStringSet("apps", Collections.emptySet()));

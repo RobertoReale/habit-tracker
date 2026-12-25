@@ -83,8 +83,14 @@
     item('met_screen', 'Screen time', 'metrics', '', 1)
   ];
 
-  /** The items already on when choosing from the generic list for the first time. */
-  var STARTER_IDS = ['hab_exercise', 'hab_water', 'hab_read', 'hab_walk', 'hab_clean'];
+  /** Ready-made short lists to start from. The first one is already on. */
+  var STARTER_SETS = [
+    { key: 'basics', label: 'The basics', ids: ['hab_exercise', 'hab_walk', 'hab_water', 'hab_read'] },
+    { key: 'calm', label: 'Sleep and calm', ids: ['hab_bedtime', 'hab_meditate', 'hab_journal', 'sym_stress'] },
+    { key: 'focus', label: 'Study and work', ids: ['hab_plan', 'hab_work', 'hab_language'] },
+    { key: 'life', label: 'Home and people', ids: ['hab_clean', 'hab_cook', 'hab_friends', 'hab_family'] },
+    { key: 'body', label: 'How my body feels', ids: ['sym_headache', 'sym_fatigue', 'sym_back', 'sym_stomach'] }
+  ];
 
   /** More suggestions, offered in the item picker but off. */
   var SUGGESTED_ITEMS = [
@@ -107,7 +113,8 @@
     item('sym_cold', 'Cold', 'symptoms', '', 103),
     item('sym_stress', 'Stress', 'symptoms', '', 104),
     item('met_coffee', 'Coffees', 'metrics', '', 101),
-    item('met_steps', 'Steps (thousands)', 'metrics', '', 102)
+    item('met_steps', 'Steps (thousands)', 'metrics', '', 102),
+    item('met_heart', 'Resting heart rate', 'metrics', '', 103)
   ];
 
   var INITIAL_CONFIG_ITEMS =
@@ -119,6 +126,12 @@
     return INITIAL_CONFIG_ITEMS.map(function (v) {
       return Object.assign({}, v);
     });
+  }
+
+  /** The name an item comes with, or '' for one added by the user. */
+  function nameOf(id) {
+    var found = INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).filter(function (v) { return v.item_id === id; })[0];
+    return found ? found.name : '';
   }
 
   /** Everything that can be picked: the items in `base` plus the suggestions it lacks. */
@@ -138,6 +151,11 @@
       out.push(Object.assign({}, v, { active: false }));
     });
     return out;
+  }
+
+  /** This file also runs without the page, where there is no dictionary. */
+  function translate(text) {
+    return root.TrackerI18n ? root.TrackerI18n.tr(text) : text;
   }
 
   function pad2(n) {
@@ -203,6 +221,9 @@
       'Dinner with friends.',
       'Busy day at work.'
     ];
+    // A number that usually comes from a watch, to show its chart; not in a list of your own.
+    var extra = INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS && withSuggestions([]).filter(function (v) { return v.item_id === 'met_heart'; })
+      .map(function (v) { return Object.assign(v, { active: true }); })[0];
     var contexts = ['Long day at the desk', 'Short night', 'Skipped lunch'];
 
     for (var idx = 0; idx < totalDays; idx++) {
@@ -236,6 +257,7 @@
         log[s.item_id] = s.input_type === 'scale_0_3' ? Math.max(1, Math.min(3, Math.round(load * (0.7 + rand())))) : 1;
       });
       metrics.forEach(function (m) { log[m.item_id] = 1 + Math.floor(rand() * 4); });
+      if (extra) log.met_heart = Math.round(66 - moodToday - (sleep - 7) * 2 + rand() * 4);
 
       dailyCore.push({
         date: ymd,
@@ -243,10 +265,10 @@
         sleep_hours: sleep,
         sleep_source: idx % 5 === 0 ? 'fitbit_import' : 'manual',
         screen_hours: Math.round((0.5 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0)) * 4) / 4,
-        note: idx % 4 === 0 ? notes[idx % notes.length] : '',
+        note: idx % 4 === 0 ? translate(notes[idx % notes.length]) : '',
         no_symptoms_confirmed: !hasSymptom,
         symptom_time: hasSymptom ? TIMES_OF_DAY[Math.floor(rand() * 4)].key : '',
-        symptom_context: hasSymptom ? contexts[idx % contexts.length] : '',
+        symptom_context: hasSymptom ? translate(contexts[idx % contexts.length]) : '',
         updated_at: updatedAt
       });
       Object.keys(log).forEach(function (id) {
@@ -254,7 +276,7 @@
       });
     }
 
-    return { configItems: cloneInitialConfigItems(), dailyCore: dailyCore, dailyLog: dailyLog };
+    return { configItems: cloneInitialConfigItems().concat(extra ? [extra] : []), dailyCore: dailyCore, dailyLog: dailyLog };
   }
 
   var TrackerSeed = {
@@ -263,7 +285,8 @@
     SCALE_0_3_LABELS: SCALE_0_3_LABELS,
     GROUPS: GROUPS,
     // With a list of your own (personal/items.json) the items are already chosen.
-    STARTER_IDS: INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS ? STARTER_IDS : null,
+    STARTER_SETS: INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS ? STARTER_SETS : null,
+    nameOf: nameOf,
     withSuggestions: withSuggestions,
     TIMES_OF_DAY: TIMES_OF_DAY,
     INITIAL_CONFIG_ITEMS: INITIAL_CONFIG_ITEMS,

@@ -12,6 +12,7 @@ var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 var seed = require('../src/data/seed.js');
+var version = require('../package.json').version;
 
 var ROOT = path.resolve(__dirname, '..');
 var PERSONAL_CONFIG = path.join(ROOT, 'personal', 'items.json');
@@ -39,6 +40,7 @@ function buildHtml(customConfig) {
     : '';
   var html = read('src/ui/template.html');
   html = inject(html, '/* __INJECT_CSS__ */', read('src/ui/styles.css'));
+  html = inject(html, '/* __INJECT_I18N_JS__ */', "globalThis.TRACKER_VERSION = '" + version + "';\n" + read('src/i18n/it.js') + '\n' + read('src/core/i18n.js'));
   html = inject(html, '/* __INJECT_SEED_JS__ */', configJs + read('src/data/seed.js'));
   html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js'));
   html = inject(html, '/* __INJECT_ANALYTICS_JS__ */', read('src/core/analytics.js'));

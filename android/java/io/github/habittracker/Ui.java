@@ -10,9 +10,12 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
-/** A single scrolling column of texts, buttons and fields. */
+import java.util.function.Consumer;
+
+/** A single scrolling column of texts, buttons, switches and fields. */
 final class Ui {
     private final Activity activity;
     private final LinearLayout column;
@@ -53,7 +56,7 @@ final class Ui {
         TextView view = new TextView(activity);
         view.setText(text);
         view.setTextSize(15);
-        view.setTextColor(0xffe2e8f0);
+        view.setTextColor(activity.getColor(R.color.text));
         view.setLineSpacing(dp(3), 1);
         view.setPadding(0, dp(6), 0, dp(6));
         return add(view);
@@ -65,6 +68,15 @@ final class Ui {
         view.setAllCaps(false);
         view.setMinHeight(dp(48));
         view.setOnClickListener(v -> action.run());
+        return add(view);
+    }
+
+    Switch toggle(String text, Consumer<Boolean> action) {
+        Switch view = new Switch(activity);
+        view.setText(text);
+        view.setTextSize(15);
+        view.setMinHeight(dp(48));
+        view.setOnClickListener(v -> action.accept(view.isChecked()));
         return add(view);
     }
 
