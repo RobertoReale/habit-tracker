@@ -54,7 +54,9 @@ To see them on a computer you can:
 
 ### Use the app with a Google Sheet
 
-Set up the page first, then in the app open **⚙ → Use a Google Sheet**, paste the address that ends with `/exec` and press **Use this page**. From then on the icon and the reminder open that page in the browser, where you are already signed in. If you had days on the phone, download a backup first and restore it in the page. **Stop using the Google Sheet** goes back to the days on the phone.
+Set up the page first, then in the app open **⚙ → Use a Google Sheet**, paste the address that ends with `/exec` and press **Use this page**. From then on the icon and the reminder open that page in the browser, where you are already signed in. If you had days on the phone, download a backup first, restore it in the page and choose **Put them together**.
+
+To come back: close the page with ✕ or the back gesture. The app then offers the page, its settings, or **Stop using the Google Sheet**, which goes back to the days on the phone.
 
 What changes with a Google Sheet:
 

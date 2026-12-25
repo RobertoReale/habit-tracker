@@ -104,6 +104,7 @@
     };
     services = {
       sheets: sheets,
+      sheetZone: 'Europe/Rome',
       properties: props,
       activeUser: 'owner@example.com',
       effectiveUser: 'owner@example.com',
@@ -117,6 +118,7 @@
         getActiveSpreadsheet: function () {
           services.opened++;
           return {
+            getSpreadsheetTimeZone: function () { return services.sheetZone; },
             getSheetByName: function (n) { return sheets[n] || null; },
             insertSheet: function (n) { sheets[n] = new FakeSheet(n); return sheets[n]; }
           };
@@ -155,8 +157,13 @@
         createTextOutput: function (text) { return new TextOutput(text); }
       },
       Utilities: {
-        formatDate: function (d) {
-          return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        formatDate: function (d, zone, pattern) {
+          var parts = {};
+          new Intl.DateTimeFormat('en-GB', {
+            timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+          }).formatToParts(d).forEach(function (p) { parts[p.type] = p.value; });
+          return pattern.replace('yyyy', parts.year).replace('MM', parts.month).replace('dd', parts.day)
+            .replace('HH', parts.hour).replace('mm', parts.minute);
         }
       }
     };
@@ -170,11 +177,11 @@
         get: function (_, prop) {
           if (prop === 'withSuccessHandler') return function (fn) { return runner(fn, fail); };
           if (prop === 'withFailureHandler') return function (fn) { return runner(ok, fn); };
-          return function (arg) {
+          return function (arg, more) {
             setTimeout(function () {
               var res;
               try {
-                res = call(prop, arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)));
+                res = call(prop, arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)), more);
                 res = JSON.parse(JSON.stringify(res));
               } catch (e) {
                 if (fail) fail(e);

@@ -498,7 +498,12 @@
     /* Questions, imports and errors */
     'Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.': 'Ripristinare nomi, ordine e voci della lista iniziale? I giorni segnati restano. Le voci aggiunte da te vengono nascoste se hanno dati, eliminate se mai usate.',
     'Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.': 'Eliminare tutti i giorni segnati? La lista delle voci resta. Non si può annullare: nel dubbio scarica prima un backup.',
-    'The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?': 'Il backup contiene {days} giorni e {items} voci. Sostituirà i {current} giorni che hai adesso. Continuo?',
+    'The backup contains {days} days and {items} items. Restore it?': 'Il backup contiene {days} giorni e {items} voci. Lo ripristino?',
+    'Days in the backup: {days}. Days you have here: {current}.': 'Giorni nel backup: {days}. Giorni che hai qui: {current}.',
+    'Put them together': 'Unisci',
+    'Nothing is lost. Where both have a value for the same day, the one here stays.': 'Non si perde niente. Se lo stesso giorno ha un valore in entrambi, resta quello di qui.',
+    'Keep only the backup': 'Tieni solo il backup',
+    'What you have here now is deleted.': 'Quello che hai qui adesso viene eliminato.',
     'Backup restored.': 'Backup ripristinato.',
     'Restore failed:': 'Ripristino non riuscito:',
     'Import failed:': 'Importazione non riuscita:',

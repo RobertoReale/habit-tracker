@@ -37,11 +37,17 @@
     <string name="language_choose">Choose the language of the app</string>
 
     <string name="page_heading">Google Sheet (optional)</string>
-    <string name="page_text">To have the same data on your computer, the tracker can save in your own Google Sheet instead of this phone. Follow the guide of the project, then paste here the address of your page: it ends with /exec. The days already on this phone do not move by themselves: download a backup first and restore it there.</string>
+    <string name="page_text">To have the same data on your computer, the tracker can save in your own Google Sheet instead of this phone. Follow the guide of the project, then paste here the address of your page: it ends with /exec. The days already on this phone do not move by themselves: download a backup first, then restore it there and choose “Put them together”.</string>
     <string name="page_use">Use this page</string>
+    <string name="reminder_blocked">The notifications of this app are turned off, so the reminder cannot show.</string>
+    <string name="reminder_unblock">Allow notifications</string>
+    <string name="page_use_title">Two separate places</string>
+    <string name="page_use_sure">The Google page shows only the days saved in your Google Sheet. Those you logged in the app stay on this phone, and come back when you stop using the Google Sheet.\n\nTo have them there too: tap Cancel, open the tracker, download a backup from its settings, then restore it in the Google page and choose “Put them together”.</string>
+    <string name="page_on_google">Your days are in your Google Sheet</string>
+    <string name="page_on_google_text">The tracker opens in the browser. If you stop using the Google Sheet, the app goes back to the days saved on this phone.</string>
     <string name="page_wrong">Paste the full address: it starts with https://script.google.com/ and ends with /exec</string>
     <string name="page_forget">Stop using the Google Sheet</string>
-    <string name="page_forget_sure">The app goes back to the days saved on this phone. Those in the Google Sheet stay there: to see them here, download a backup from that page first.</string>
+    <string name="page_forget_sure">The app goes back to the days saved on this phone. Those in the Google Sheet stay there: to have them here too, download a backup from that page and restore it in the app.</string>
 
     <string name="open">Open the tracker</string>
     <string name="open_settings">Allow it from the app\'s settings.</string>

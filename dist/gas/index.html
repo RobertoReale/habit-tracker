@@ -2521,6 +2521,16 @@ body.picking .app-main {
   margin-right: auto;
 }
 
+.restore-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.restore-choice small {
+  color: var(--text-muted);
+}
+
 /* Stats: numbers and months */
 .welcome-card {
   text-align: center;
@@ -3145,7 +3155,7 @@ body.picking .app-main {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.2.0';
+    globalThis.TRACKER_VERSION = '1.2.1';
 /** Italian texts of the page: English → Italian. Texts missing here stay in English. */
 (function (root) {
   'use strict';
@@ -3646,7 +3656,12 @@ body.picking .app-main {
     /* Questions, imports and errors */
     'Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.': 'Ripristinare nomi, ordine e voci della lista iniziale? I giorni segnati restano. Le voci aggiunte da te vengono nascoste se hanno dati, eliminate se mai usate.',
     'Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.': 'Eliminare tutti i giorni segnati? La lista delle voci resta. Non si può annullare: nel dubbio scarica prima un backup.',
-    'The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?': 'Il backup contiene {days} giorni e {items} voci. Sostituirà i {current} giorni che hai adesso. Continuo?',
+    'The backup contains {days} days and {items} items. Restore it?': 'Il backup contiene {days} giorni e {items} voci. Lo ripristino?',
+    'Days in the backup: {days}. Days you have here: {current}.': 'Giorni nel backup: {days}. Giorni che hai qui: {current}.',
+    'Put them together': 'Unisci',
+    'Nothing is lost. Where both have a value for the same day, the one here stays.': 'Non si perde niente. Se lo stesso giorno ha un valore in entrambi, resta quello di qui.',
+    'Keep only the backup': 'Tieni solo il backup',
+    'What you have here now is deleted.': 'Quello che hai qui adesso viene eliminato.',
     'Backup restored.': 'Backup ripristinato.',
     'Restore failed:': 'Ripristino non riuscito:',
     'Import failed:': 'Importazione non riuscita:',
@@ -6604,6 +6619,110 @@ body.picking .app-main {
     };
   }
 
+  /**
+   * Puts two sets of data together, both already gone through normalizeBackup. Where both have a value for the
+   * same day, the first wins; two different notes are both kept. Nothing is ever taken away from the first.
+   * @returns {{configItems: Array, dailyCore: Array, dailyLog: Array}}
+   */
+  function mergeBackups(mine, other) {
+    var known = {};
+    var config = mine.configItems.map(function (v) {
+      known[v.item_id] = Object.assign({}, v);
+      return known[v.item_id];
+    });
+    var last = config.reduce(function (max, v) { return Math.max(max, v.order); }, 0);
+    other.configItems.forEach(function (v) {
+      var same = known[v.item_id];
+      if (!same) config.push(Object.assign({}, v, { order: last + v.order }));
+      // The days of the other count from when the item was there.
+      else if (v.created_at && same.created_at && v.created_at < same.created_at) same.created_at = v.created_at;
+    });
+
+    var typeThere = {};
+    other.configItems.forEach(function (v) { typeThere[v.item_id] = v.input_type; });
+    var maps = buildMaps(mine.dailyCore, mine.dailyLog);
+    var autoIn = {};
+    var core = {};
+    mine.dailyCore.forEach(function (c) {
+      core[c.date] = Object.assign({}, c);
+      autoIn[c.date] = Auto().parseAuto(c.auto);
+    });
+    var taken = {}; // date → fields that come from the other
+    function take(date, field) {
+      (taken[date] = taken[date] || []).push(field);
+    }
+    /** Empty, and not because it was emptied by hand: an automatic value that is known but not there was deleted. */
+    function isFree(date, field, value) {
+      var auto = autoIn[date] || {};
+      return !hasValue(value) && (auto.typed || []).indexOf(field) === -1 &&
+        sourcesOf(field).every(function (key) { return auto[key] === undefined; });
+    }
+
+    var log = mine.dailyLog.slice();
+    other.dailyLog.forEach(function (l) {
+      if (!isFree(l.date, 'item:' + l.item_id, (maps.logMap[l.date] || {})[l.item_id])) return;
+      var from = typeThere[l.item_id];
+      var to = known[l.item_id] ? known[l.item_id].input_type : from;
+      var isScale = from !== 'number' && to !== 'number' && l.value > 0;
+      log.push(Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value }));
+      take(l.date, 'item:' + l.item_id);
+    });
+
+    other.dailyCore.forEach(function (c) {
+      var into = core[c.date];
+      if (!into) {
+        // Only items were logged here on that day: what they were filled with stays theirs.
+        core[c.date] = Object.assign({}, c, { auto: '' });
+        ['sleep_hours', 'screen_hours'].forEach(function (field) { take(c.date, field); });
+      } else {
+        ['mood', 'sleep_hours', 'screen_hours', 'symptom_time', 'symptom_context'].forEach(function (field) {
+          if (!hasValue(c[field]) || !isFree(c.date, field, into[field])) return;
+          into[field] = c[field];
+          if (field === 'sleep_hours') into.sleep_source = c.sleep_source;
+          take(c.date, field);
+        });
+        if (c.note && into.note.indexOf(c.note) === -1) {
+          into.note = into.note && c.note.indexOf(into.note) === -1 ? into.note + '\n' + c.note : c.note;
+        }
+        into.no_symptoms_confirmed = into.no_symptoms_confirmed || c.no_symptoms_confirmed;
+        if (c.updated_at > into.updated_at) into.updated_at = c.updated_at;
+      }
+      core[c.date].auto = mergeAutoText(core[c.date].auto, c.auto, taken[c.date] || []);
+    });
+
+    var symptoms = {};
+    config.forEach(function (v) { if (v.block === 'symptoms') symptoms[v.item_id] = true; });
+    log.forEach(function (l) {
+      if (symptoms[l.item_id] && core[l.date]) core[l.date].no_symptoms_confirmed = false;
+    });
+    return normalizeBackup({
+      configItems: config,
+      dailyCore: Object.keys(core).map(function (d) { return core[d]; }),
+      dailyLog: log
+    }).data;
+  }
+
+  /** The automatic values a field is made of. */
+  function sourcesOf(field) {
+    return field === 'screen_hours' ? ['screen_phone', 'screen_pc'] : [field];
+  }
+
+  /** What is known about the automatic values follows the values taken. */
+  function mergeAutoText(mine, other, fields) {
+    var out = Auto().parseAuto(mine);
+    var from = Auto().parseAuto(other);
+    var typed = out.typed || [];
+    fields.forEach(function (field) {
+      sourcesOf(field).forEach(function (key) {
+        delete out[key];
+        if (from[key] !== undefined) out[key] = from[key];
+      });
+      if ((from.typed || []).indexOf(field) !== -1 && typed.indexOf(field) === -1) typed = typed.concat(field);
+    });
+    if (typed.length > 0) out.typed = typed;
+    return autoText(out);
+  }
+
   var TrackerAnalytics = {
     MONTH_NAMES: MONTH_NAMES,
     monthName: monthName,
@@ -6630,6 +6749,7 @@ body.picking .app-main {
     parsePhoneValues: parsePhoneValues,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
+    mergeBackups: mergeBackups,
     parseSleepFile: parseSleepFile,
     parseTimeDiaryBackup: parseTimeDiaryBackup,
     countScreenImport: countScreenImport,
@@ -7408,15 +7528,15 @@ body.picking .app-main {
     return typeof google !== 'undefined' && Boolean(google.script && google.script.run);
   }
 
-  function runGas(fnName, arg) {
+  function runGas(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
       var runner = google.script.run
         .withSuccessHandler(resolve)
         .withFailureHandler(function (err) {
           reject(new Error((err && err.message) || String(err || 'Apps Script error')));
         });
-      if (arg !== undefined) runner[fnName](arg);
-      else runner[fnName]();
+      runner[fnName].apply(runner, args);
     });
   }
 
@@ -7596,7 +7716,7 @@ body.picking .app-main {
     /** Each day has a `core`, `log` and `auto` part; an outbox from an older version has no `auto`. */
     function readOutbox() {
       var box = readJson(OUTBOX_KEY, null);
-      if (!box || !box.days) return { days: {}, config: null };
+      if (!box || !box.days) return { days: {}, config: null, known: null };
       Object.keys(box.days).forEach(function (ymd) {
         outboxDay(box, ymd);
       });
@@ -7641,6 +7761,7 @@ body.picking .app-main {
       });
       if (sent.config && JSON.stringify(sent.config) === JSON.stringify(box.config)) {
         box.config = null;
+        box.known = null;
       }
       writeJson(OUTBOX_KEY, box);
       return box;
@@ -7680,7 +7801,7 @@ body.picking .app-main {
       notify('saving');
 
       var dates = Object.keys(sent.days);
-      inFlight = (sent.config ? runGas('apiSaveConfigItems', sent.config) : Promise.resolve())
+      inFlight = (sent.config ? runGas('apiSaveConfigItems', sent.config, sent.known || null) : Promise.resolve())
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
@@ -7753,10 +7874,13 @@ body.picking .app-main {
 
     function saveConfigItems(list) {
       var db = readDb();
+      var before = db.configItems.map(function (v) { return v.item_id; });
       db.configItems = clone(list);
       writeDb(db);
       if (!gasMode) return;
       var box = readOutbox();
+      // What this device knew: the server keeps the items another one added in the meantime.
+      box.known = before.concat(box.known || []).filter(function (id, i, all) { return all.indexOf(id) === i; });
       box.config = clone(list);
       writeJson(OUTBOX_KEY, box);
       notify('saving');
@@ -7989,6 +8113,7 @@ body.picking .app-main {
     logMap: {},
     modalItem: null,
     scalePick: null,
+    restoring: null,
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -8138,6 +8263,12 @@ body.picking .app-main {
       }
     }
 
+    // With no symptom left, when it was and what was going on have nothing to be about.
+    var core = state.coreMap[ymd];
+    if (core && (core.symptom_time || core.symptom_context) && keys.some(function (id) { return isSymptom(id); }) &&
+        !Object.keys(state.logMap[ymd]).some(function (id) { return isSymptom(id) && state.logMap[ymd][id] > 0; })) {
+      extraCorePatch = Object.assign({ symptom_time: '', symptom_context: '' }, extraCorePatch);
+    }
     if (extraCorePatch) {
       var rec = getOrCreateCore(ymd);
       Object.assign(rec, extraCorePatch, { updated_at: nowIso });
@@ -8176,6 +8307,19 @@ body.picking .app-main {
     if (item.active === active) return;
     item.active = active;
     item.archived_at = active ? '' : new Date().toISOString();
+  }
+
+  function isSymptom(id) {
+    var item = getItemById(id);
+    return Boolean(item) && item.block === 'symptoms';
+  }
+
+  /** The numbers follow the order shown in Items, by group, so Today and Month have the same one. */
+  function renumber(block) {
+    var n = 0;
+    splitByGroup(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
+      g.items.forEach(function (v) { v.order = ++n; });
+    });
   }
 
   function getItemById(id) {
@@ -8403,7 +8547,9 @@ body.picking .app-main {
 
   /** How many days the Today grid shows at once. */
   function homeColumns() {
-    return isPhone() ? (window.innerWidth < 350 ? 4 : 5) : 14;
+    if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    // On a tablet, an open foldable or a phone on its side the names need room too.
+    return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
   }
 
   /** Small line under the name: weekly goal or current streak. */
@@ -8428,6 +8574,7 @@ body.picking .app-main {
   function renderHabitCard(ymd, isToday) {
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
     var cols = homeColumns();
+    state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
     var done = habits.filter(function (h) { return habitValue(h.item_id, ymd) > 0; }).length;
@@ -10082,7 +10229,9 @@ body.picking .app-main {
     var name = input.value.trim();
     if (!name) return;
     var block = form.getAttribute('data-pick-form');
-    var same = state.picker.items.filter(function (v) { return v.name.toLowerCase() === name.toLowerCase(); })[0];
+    var same = state.picker.items.filter(function (v) {
+      return v.block === block && !v.parent_id && v.name.toLowerCase() === name.toLowerCase();
+    })[0];
     if (!same) {
       same = newItem(block, name);
       state.picker.items.push(same);
@@ -10209,7 +10358,25 @@ body.picking .app-main {
   function closeModal() {
     state.modalItem = null;
     state.scalePick = null;
+    state.restoring = null;
     renderModal();
+  }
+
+  /** The file has days and so does this place: the user says what happens to them. */
+  function renderRestoreChoice(rootEl) {
+    var r = state.restoring;
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Restore backup') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p>' + tr('Days in the backup: {days}. Days you have here: {current}.', { days: r.days, current: r.current }) + '</p>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-primary" data-action="restore-merge">' + tr('Put them together') + '</button>' +
+      '<small>' + tr('Nothing is lost. Where both have a value for the same day, the one here stays.') + '</small></div>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-danger" data-action="restore-replace">' + tr('Keep only the backup') + '</button>' +
+      '<small>' + tr('What you have here now is deleted.') + '</small></div>' +
+      '</div></div>';
+    rootEl.querySelector('[data-action="restore-merge"]').focus();
   }
 
   function openScalePad(itemId, ymd) {
@@ -10275,6 +10442,10 @@ body.picking .app-main {
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
+    if (state.restoring) {
+      renderRestoreChoice(rootEl);
+      return;
+    }
     if (state.scalePick) {
       renderScalePad(rootEl);
       return;
@@ -10543,7 +10714,7 @@ body.picking .app-main {
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick) closeModal();
+    if (state.modalItem || state.scalePick || state.restoring) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -10849,8 +11020,7 @@ body.picking .app-main {
       var mItem = getItemById(mId);
       if (mItem) {
         // Make every order number unique, hidden items included, then swap the two.
-        Analytics.getFilteredItems(state.configItems, { block: mItem.block, includeHidden: true })
-          .forEach(function (it, idx) { it.order = idx + 1; });
+        renumber(mItem.block);
         var siblings = getSiblings(mItem);
         var pos = siblings.findIndex(function (x) { return x.item_id === mId; });
         var swapPos = pos + dir;
@@ -10905,6 +11075,8 @@ body.picking .app-main {
       togglePick(el.getAttribute('data-id'), el);
     } else if (action === 'save-picker') {
       savePicker();
+    } else if (action === 'restore-merge' || action === 'restore-replace') {
+      finishRestore(action === 'restore-merge');
     } else if (action === 'restore-list') {
       if (window.confirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.'))) {
         restoreInitialList();
@@ -10952,7 +11124,7 @@ body.picking .app-main {
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick) return;
+      if (!state.modalItem && !state.scalePick && !state.restoring) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -11151,6 +11323,7 @@ body.picking .app-main {
           existing.parent_id = parentId;
         }
       }
+      renumber(block);
 
       closeModal();
       adapter.saveConfigItems(state.configItems);
@@ -11178,21 +11351,41 @@ body.picking .app-main {
       if (!backup.ok) throw new Error(backup.error);
       leaveDemo();
       var current = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
-      if (!window.confirm(tr('The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?', {
-        days: backup.days, items: backup.data.configItems.length, current: current
+      if (current > 0) {
+        state.restoring = { data: backup.data, days: backup.days, current: current };
+        renderModal();
+        return null;
+      }
+      if (!window.confirm(tr('The backup contains {days} days and {items} items. Restore it?', {
+        days: backup.days, items: backup.data.configItems.length
       }))) return null;
-      return adapter.importBackup(backup.data).then(function (data) {
-        state.picker = null;
-        prefs.setupDone = true;
-        markBackup();
-        reloadFrom(data);
-        tellLogged();
-        updateSyncBadge();
-        window.alert(tr('Backup restored.'));
-      });
-    }).catch(function (err) {
-      window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+      return putBackup(backup.data, true);
+    }).catch(restoreFailed);
+  }
+
+  /** `isCopy`: what is here is now the same as the file. */
+  function putBackup(backup, isCopy) {
+    return adapter.importBackup(backup).then(function (data) {
+      state.picker = null;
+      prefs.setupDone = true;
+      if (isCopy) markBackup();
+      else adapter.savePrefs(prefs);
+      reloadFrom(data);
+      tellLogged();
+      updateSyncBadge();
+      window.alert(tr('Backup restored.'));
     });
+  }
+
+  function restoreFailed(err) {
+    window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+  }
+
+  function finishRestore(together) {
+    var backup = state.restoring.data;
+    closeModal();
+    var here = Analytics.normalizeBackup({ configItems: state.configItems, dailyCore: state.dailyCore, dailyLog: state.dailyLog });
+    putBackup(together && here.ok ? Analytics.mergeBackups(here.data, backup) : backup, !together).catch(restoreFailed);
   }
 
   function importSleep(files) {
@@ -11252,6 +11445,11 @@ body.picking .app-main {
   function refreshToday(isBack) {
     var now = Analytics.todayYMD();
     if (now === state.today) return;
+    var typing = document.activeElement;
+    if (typing && typing.closest('#app-root') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
+      if (!isBack) return; // still writing at midnight: the day changes once done
+      typing.blur(); // saves it, on the day it was written for
+    }
     if (state.selectedDate === state.today) {
       state.selectedDate = now;
       state.weekAnchorDate = now;
@@ -11359,7 +11557,10 @@ body.picking .app-main {
     window.addEventListener('pagehide', function () { adapter.flush(); });
     window.addEventListener('online', function () { adapter.flush(); });
     window.addEventListener('resize', function () {
-      if (state.activeTab === 'month' && !state.loading) render();
+      // The keyboard of a phone also resizes the page: whoever is typing there must not lose the field.
+      if (state.loading || state.picker || state.phoneStep) return;
+      if (state.activeTab === 'month') render();
+      else if (state.activeTab === 'today' && state.shownColumns !== homeColumns()) keepDraft(render);
     });
     setInterval(function () { refreshToday(); }, 60000);
 

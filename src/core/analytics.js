@@ -2299,6 +2299,110 @@
     };
   }
 
+  /**
+   * Puts two sets of data together, both already gone through normalizeBackup. Where both have a value for the
+   * same day, the first wins; two different notes are both kept. Nothing is ever taken away from the first.
+   * @returns {{configItems: Array, dailyCore: Array, dailyLog: Array}}
+   */
+  function mergeBackups(mine, other) {
+    var known = {};
+    var config = mine.configItems.map(function (v) {
+      known[v.item_id] = Object.assign({}, v);
+      return known[v.item_id];
+    });
+    var last = config.reduce(function (max, v) { return Math.max(max, v.order); }, 0);
+    other.configItems.forEach(function (v) {
+      var same = known[v.item_id];
+      if (!same) config.push(Object.assign({}, v, { order: last + v.order }));
+      // The days of the other count from when the item was there.
+      else if (v.created_at && same.created_at && v.created_at < same.created_at) same.created_at = v.created_at;
+    });
+
+    var typeThere = {};
+    other.configItems.forEach(function (v) { typeThere[v.item_id] = v.input_type; });
+    var maps = buildMaps(mine.dailyCore, mine.dailyLog);
+    var autoIn = {};
+    var core = {};
+    mine.dailyCore.forEach(function (c) {
+      core[c.date] = Object.assign({}, c);
+      autoIn[c.date] = Auto().parseAuto(c.auto);
+    });
+    var taken = {}; // date → fields that come from the other
+    function take(date, field) {
+      (taken[date] = taken[date] || []).push(field);
+    }
+    /** Empty, and not because it was emptied by hand: an automatic value that is known but not there was deleted. */
+    function isFree(date, field, value) {
+      var auto = autoIn[date] || {};
+      return !hasValue(value) && (auto.typed || []).indexOf(field) === -1 &&
+        sourcesOf(field).every(function (key) { return auto[key] === undefined; });
+    }
+
+    var log = mine.dailyLog.slice();
+    other.dailyLog.forEach(function (l) {
+      if (!isFree(l.date, 'item:' + l.item_id, (maps.logMap[l.date] || {})[l.item_id])) return;
+      var from = typeThere[l.item_id];
+      var to = known[l.item_id] ? known[l.item_id].input_type : from;
+      var isScale = from !== 'number' && to !== 'number' && l.value > 0;
+      log.push(Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value }));
+      take(l.date, 'item:' + l.item_id);
+    });
+
+    other.dailyCore.forEach(function (c) {
+      var into = core[c.date];
+      if (!into) {
+        // Only items were logged here on that day: what they were filled with stays theirs.
+        core[c.date] = Object.assign({}, c, { auto: '' });
+        ['sleep_hours', 'screen_hours'].forEach(function (field) { take(c.date, field); });
+      } else {
+        ['mood', 'sleep_hours', 'screen_hours', 'symptom_time', 'symptom_context'].forEach(function (field) {
+          if (!hasValue(c[field]) || !isFree(c.date, field, into[field])) return;
+          into[field] = c[field];
+          if (field === 'sleep_hours') into.sleep_source = c.sleep_source;
+          take(c.date, field);
+        });
+        if (c.note && into.note.indexOf(c.note) === -1) {
+          into.note = into.note && c.note.indexOf(into.note) === -1 ? into.note + '\n' + c.note : c.note;
+        }
+        into.no_symptoms_confirmed = into.no_symptoms_confirmed || c.no_symptoms_confirmed;
+        if (c.updated_at > into.updated_at) into.updated_at = c.updated_at;
+      }
+      core[c.date].auto = mergeAutoText(core[c.date].auto, c.auto, taken[c.date] || []);
+    });
+
+    var symptoms = {};
+    config.forEach(function (v) { if (v.block === 'symptoms') symptoms[v.item_id] = true; });
+    log.forEach(function (l) {
+      if (symptoms[l.item_id] && core[l.date]) core[l.date].no_symptoms_confirmed = false;
+    });
+    return normalizeBackup({
+      configItems: config,
+      dailyCore: Object.keys(core).map(function (d) { return core[d]; }),
+      dailyLog: log
+    }).data;
+  }
+
+  /** The automatic values a field is made of. */
+  function sourcesOf(field) {
+    return field === 'screen_hours' ? ['screen_phone', 'screen_pc'] : [field];
+  }
+
+  /** What is known about the automatic values follows the values taken. */
+  function mergeAutoText(mine, other, fields) {
+    var out = Auto().parseAuto(mine);
+    var from = Auto().parseAuto(other);
+    var typed = out.typed || [];
+    fields.forEach(function (field) {
+      sourcesOf(field).forEach(function (key) {
+        delete out[key];
+        if (from[key] !== undefined) out[key] = from[key];
+      });
+      if ((from.typed || []).indexOf(field) !== -1 && typed.indexOf(field) === -1) typed = typed.concat(field);
+    });
+    if (typed.length > 0) out.typed = typed;
+    return autoText(out);
+  }
+
   var TrackerAnalytics = {
     MONTH_NAMES: MONTH_NAMES,
     monthName: monthName,
@@ -2325,6 +2429,7 @@
     parsePhoneValues: parsePhoneValues,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
+    mergeBackups: mergeBackups,
     parseSleepFile: parseSleepFile,
     parseTimeDiaryBackup: parseTimeDiaryBackup,
     countScreenImport: countScreenImport,

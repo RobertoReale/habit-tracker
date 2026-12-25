@@ -46,7 +46,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 | **One HTML file** | In that browser | Download [`dist/tracker.html`](dist/tracker.html) and double-click it |
 | **Your own Google Sheet** | In your Google Drive, the same on phone and PC | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) |
 
-You can start with one and move later: download a backup in the first and restore it in the other. To look around first, press **See an example first**.
+You can start with one and move later: download a backup in the first and restore it in the other. If both have days, they can be put together. To look around first, press **See an example first**.
 
 In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 

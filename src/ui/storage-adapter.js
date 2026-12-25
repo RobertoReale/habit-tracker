@@ -26,15 +26,15 @@
     return typeof google !== 'undefined' && Boolean(google.script && google.script.run);
   }
 
-  function runGas(fnName, arg) {
+  function runGas(fnName) {
+    var args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (resolve, reject) {
       var runner = google.script.run
         .withSuccessHandler(resolve)
         .withFailureHandler(function (err) {
           reject(new Error((err && err.message) || String(err || 'Apps Script error')));
         });
-      if (arg !== undefined) runner[fnName](arg);
-      else runner[fnName]();
+      runner[fnName].apply(runner, args);
     });
   }
 
@@ -214,7 +214,7 @@
     /** Each day has a `core`, `log` and `auto` part; an outbox from an older version has no `auto`. */
     function readOutbox() {
       var box = readJson(OUTBOX_KEY, null);
-      if (!box || !box.days) return { days: {}, config: null };
+      if (!box || !box.days) return { days: {}, config: null, known: null };
       Object.keys(box.days).forEach(function (ymd) {
         outboxDay(box, ymd);
       });
@@ -259,6 +259,7 @@
       });
       if (sent.config && JSON.stringify(sent.config) === JSON.stringify(box.config)) {
         box.config = null;
+        box.known = null;
       }
       writeJson(OUTBOX_KEY, box);
       return box;
@@ -298,7 +299,7 @@
       notify('saving');
 
       var dates = Object.keys(sent.days);
-      inFlight = (sent.config ? runGas('apiSaveConfigItems', sent.config) : Promise.resolve())
+      inFlight = (sent.config ? runGas('apiSaveConfigItems', sent.config, sent.known || null) : Promise.resolve())
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
@@ -371,10 +372,13 @@
 
     function saveConfigItems(list) {
       var db = readDb();
+      var before = db.configItems.map(function (v) { return v.item_id; });
       db.configItems = clone(list);
       writeDb(db);
       if (!gasMode) return;
       var box = readOutbox();
+      // What this device knew: the server keeps the items another one added in the meantime.
+      box.known = before.concat(box.known || []).filter(function (id, i, all) { return all.indexOf(id) === i; });
       box.config = clone(list);
       writeJson(OUTBOX_KEY, box);
       notify('saving');

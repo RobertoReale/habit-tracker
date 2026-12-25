@@ -35,11 +35,17 @@
     <string name="language_choose">Scegli la lingua dell\'app</string>
 
     <string name="page_heading">Foglio Google (facoltativo)</string>
-    <string name="page_text">Per avere gli stessi dati sul computer, il tracker può salvare in un tuo foglio Google invece che su questo telefono. Segui la guida del progetto, poi incolla qui l\'indirizzo della tua pagina: finisce con /exec. I giorni già su questo telefono non si spostano da soli: prima scarica un backup e poi ripristinalo là.</string>
+    <string name="page_text">Per avere gli stessi dati sul computer, il tracker può salvare in un tuo foglio Google invece che su questo telefono. Segui la guida del progetto, poi incolla qui l\'indirizzo della tua pagina: finisce con /exec. I giorni già su questo telefono non si spostano da soli: prima scarica un backup, poi ripristinalo là e scegli «Unisci».</string>
     <string name="page_use">Usa questa pagina</string>
+    <string name="reminder_blocked">Le notifiche di questa app sono disattivate, quindi il promemoria non può comparire.</string>
+    <string name="reminder_unblock">Consenti le notifiche</string>
+    <string name="page_use_title">Due posti separati</string>
+    <string name="page_use_sure">La pagina Google mostra solo i giorni salvati nel tuo foglio Google. Quelli segnati nell\'app restano su questo telefono, e tornano quando smetti di usare il foglio.\n\nPer averli anche là: tocca Annulla, apri il tracker, scarica un backup dalle sue impostazioni, poi ripristinalo nella pagina Google e scegli «Unisci».</string>
+    <string name="page_on_google">I tuoi giorni sono nel foglio Google</string>
+    <string name="page_on_google_text">Il tracker si apre nel browser. Se smetti di usare il foglio Google, l\'app torna ai giorni salvati su questo telefono.</string>
     <string name="page_wrong">Incolla l\'indirizzo intero: inizia con https://script.google.com/ e finisce con /exec</string>
     <string name="page_forget">Non usare più il foglio Google</string>
-    <string name="page_forget_sure">L\'app torna ai giorni salvati su questo telefono. Quelli nel foglio Google restano là: per vederli qui, prima scarica un backup da quella pagina.</string>
+    <string name="page_forget_sure">L\'app torna ai giorni salvati su questo telefono. Quelli nel foglio Google restano là: per averli anche qui, scarica un backup da quella pagina e ripristinalo nell\'app.</string>
 
     <string name="open">Apri il tracker</string>
     <string name="open_settings">Consentilo dalle impostazioni dell\'app.</string>

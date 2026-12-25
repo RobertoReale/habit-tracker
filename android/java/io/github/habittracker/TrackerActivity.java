@@ -7,6 +7,7 @@ import android.app.LocaleManager;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -251,11 +252,20 @@ public final class TrackerActivity extends Activity {
         }
     }
 
+    private static File fileOf(Context context, String key) {
+        return new File(context.getDir("days", MODE_PRIVATE), key + ".json");
+    }
+
+    /** Whether the page of the app has already been used. The name is LOCAL_DB_KEY of storage-adapter.js. */
+    static boolean hasDays(Context context) {
+        return fileOf(context, "tracker_local_db_v2").exists();
+    }
+
     /** What the page can ask to the app. These methods do not run on the main thread. */
     private final class Bridge {
         private AtomicFile file(String key) {
             if (!key.matches("tracker_[a-z0-9_]+")) throw new IllegalArgumentException(key);
-            return new AtomicFile(new File(getDir("days", MODE_PRIVATE), key + ".json"));
+            return new AtomicFile(fileOf(TrackerActivity.this, key));
         }
 
         @JavascriptInterface

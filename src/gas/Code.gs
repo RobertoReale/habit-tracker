@@ -73,15 +73,28 @@ function todayYmd_() {
   return Utilities.formatDate(new Date(), getScriptTz_(), 'yyyy-MM-dd');
 }
 
+/** A date or a time typed in the Sheet is in the time zone of the Sheet, not in that of the script. */
+function getSheetTz_() {
+  if (!getSheetTz_.zone) getSheetTz_.zone = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || getScriptTz_();
+  return getSheetTz_.zone;
+}
+
+function isDate_(val) {
+  return Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime());
+}
+
+/** Text that is not a date stays as it is: see isYmd_. */
 function toYmd_(val) {
   if (val === null || val === undefined || val === '') return '';
-  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
-    return Utilities.formatDate(val, getScriptTz_(), 'yyyy-MM-dd');
-  }
+  if (isDate_(val)) return Utilities.formatDate(val, getSheetTz_(), 'yyyy-MM-dd');
   var s = String(val).trim();
-  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(s);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
   return s;
+}
+
+function isYmd_(text) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text);
 }
 
 function toBool_(val, fallback) {
@@ -90,10 +103,22 @@ function toBool_(val, fallback) {
   return Boolean(fallback);
 }
 
+/** Also what a hand may type in the Sheet: "7,5", or 7:30, which Google stores as a time of 1899. */
 function toNumberOrEmpty_(val) {
   if (val === '' || val === null || val === undefined) return '';
-  var n = Number(val);
+  if (isDate_(val)) {
+    if (val.getUTCFullYear() > 1900) return '';
+    var time = Utilities.formatDate(val, getSheetTz_(), 'HH:mm').split(':');
+    return Math.round((Number(time[0]) + Number(time[1]) / 60) * 100) / 100;
+  }
+  var text = String(val).trim();
+  var n = text === '' ? NaN : Number(text.replace(',', '.'));
   return isNaN(n) ? '' : n;
+}
+
+function toNumberIn_(val, min, max) {
+  var n = toNumberOrEmpty_(val);
+  return n !== '' && n >= min && n <= max ? n : '';
 }
 
 /** A leading space before "=" and "+" keeps user text from becoming a formula. */
@@ -156,7 +181,7 @@ function menuShowInfo() {
 
 function doGet() {
   if (!isOwner_()) return ContentService.createTextOutput('This page is private.');
-  ensureSheetsInitialized_();
+  withLock_(function () {});
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle('Habit Tracker')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -326,13 +351,13 @@ function readDailyCore_(coreSheet) {
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
     var date = m.date !== undefined ? toYmd_(row[m.date]) : '';
-    if (!date) continue;
+    if (!isYmd_(date)) continue;
     out.push({
       date: date,
-      mood: m.mood !== undefined ? toNumberOrEmpty_(row[m.mood]) : '',
-      sleep_hours: m.sleep_hours !== undefined ? toNumberOrEmpty_(row[m.sleep_hours]) : '',
+      mood: m.mood !== undefined ? toNumberIn_(row[m.mood], 1, 5) : '',
+      sleep_hours: m.sleep_hours !== undefined ? toNumberIn_(row[m.sleep_hours], 0, 24) : '',
       sleep_source: m.sleep_source !== undefined ? String(row[m.sleep_source] || 'manual') : 'manual',
-      screen_hours: m.screen_hours !== undefined ? toNumberOrEmpty_(row[m.screen_hours]) : '',
+      screen_hours: m.screen_hours !== undefined ? toNumberIn_(row[m.screen_hours], 0, 24) : '',
       note: m.note !== undefined ? String(row[m.note] || '').trim() : '',
       no_symptoms_confirmed: m.no_symptoms_confirmed !== undefined
         ? toBool_(row[m.no_symptoms_confirmed], false)
@@ -358,10 +383,10 @@ function readDailyLog_(logSheet) {
     var row = values[i];
     var date = m.date !== undefined ? toYmd_(row[m.date]) : '';
     var itemId = m.item_id !== undefined ? String(row[m.item_id] || '').trim() : '';
-    if (!date || !itemId) continue;
-    var val = m.value !== undefined ? Number(row[m.value]) : 0;
+    if (!isYmd_(date) || !itemId) continue;
+    var val = m.value !== undefined ? toNumberOrEmpty_(row[m.value]) : '';
     // 0 = answer removed, -1 = "not done".
-    if (isNaN(val) || val === 0) continue;
+    if (!val) continue;
     out.push({
       date: date,
       item_id: itemId,
@@ -376,7 +401,8 @@ function readDailyLog_(logSheet) {
 
 function apiGetBootstrap() {
   requireOwner_();
-  return getBootstrap_();
+  // Not while another device is writing: it would read half of the old data and half of the new.
+  return withLock_(getBootstrap_);
 }
 
 function apiSaveDays(days) {
@@ -384,9 +410,9 @@ function apiSaveDays(days) {
   return saveDays_(days);
 }
 
-function apiSaveConfigItems(list) {
+function apiSaveConfigItems(list, known) {
   requireOwner_();
-  return saveConfigItems_(list);
+  return saveConfigItems_(list, known);
 }
 
 function apiImportBackup(backup) {
@@ -554,11 +580,20 @@ function saveDays_(days) {
   });
 }
 
-function saveConfigItems_(list) {
+/**
+ * @param {Array<string>} [known]  the items the page had seen: one that is neither there nor in the list was added
+ *                                 by another device in the meantime, not deleted here, so it stays
+ */
+function saveConfigItems_(list, known) {
   if (!Array.isArray(list)) throw new Error('Invalid item list.');
   return withLock_(function (ss) {
-    replaceRows_(ss.getSheetByName(SHEET_CONFIG), list.map(configToRowObject_));
-    return { ok: true, count: list.length };
+    var sheet = ss.getSheetByName(SHEET_CONFIG);
+    var sent = list.map(function (v) { return v.item_id; });
+    var added = Array.isArray(known) ? readConfigItems_(sheet).filter(function (v) {
+      return sent.indexOf(v.item_id) === -1 && known.indexOf(v.item_id) === -1;
+    }) : [];
+    replaceRows_(sheet, list.concat(added).map(configToRowObject_));
+    return { ok: true, count: list.length + added.length };
   });
 }
 

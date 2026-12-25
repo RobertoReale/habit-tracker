@@ -328,3 +328,21 @@ test('Google: a load that started before a restore does not bring the old days b
   await Promise.all([loading, restoring]);
   assert.equal(a.getCachedBootstrap().dailyCore[0].mood, 5);
 });
+
+test('Google: a saved list says which items this device knew, also after two changes', async function () {
+  var sent = [];
+  var item = function (id) { return { item_id: id, name: id, active: true }; };
+  var a = openTab({}, { server: function (name, arg, more) {
+    if (name === 'apiGetBootstrap') return { configItems: [item('a'), item('b')], dailyCore: [], dailyLog: [] };
+    sent.push([name, arg.map(function (v) { return v.item_id; }), more]);
+    return { ok: true };
+  } }).adapter;
+  await a.loadBootstrap();
+  a.saveConfigItems([item('a')]);
+  a.saveConfigItems([item('a'), item('c')]);
+  await a.flush();
+  assert.deepEqual(plain(sent), [['apiSaveConfigItems', ['a', 'c'], ['a', 'b']]]);
+  a.saveConfigItems([item('c')]);
+  await a.flush();
+  assert.deepEqual(plain(sent[1]), ['apiSaveConfigItems', ['c'], ['a', 'c']]);
+});

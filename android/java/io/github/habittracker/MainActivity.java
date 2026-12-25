@@ -13,7 +13,7 @@ import android.widget.Toast;
  *
  * The one on Google opens in a browser tab and this activity stays below: being singleTask, another tap on
  * the icon closes that tab and comes back here with a new intent, so the page always gets fresh values. Going
- * back from the tab leaves.
+ * back from the tab shows here where to go from there: without it, there would be no visible way to the settings.
  */
 public final class MainActivity extends Activity {
     private static final String OPENED = "opened";
@@ -46,10 +46,24 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         inFront = true;
-        if (opened) {
-            finishAffinity(); // the settings too, if they were open below
+        if (opened && !new Store(this).page().isEmpty()) {
+            showChoices();
             return;
         }
+        openTracker();
+    }
+
+    private void showChoices() {
+        Ui ui = new Ui(this);
+        ui.title(getString(R.string.app_name));
+        ui.heading(getString(R.string.page_on_google));
+        ui.text(getString(R.string.page_on_google_text));
+        ui.button(getString(R.string.open), this::openTracker);
+        ui.button(getString(R.string.settings), () -> startActivity(new Intent(this, SettingsActivity.class)));
+        ui.button(getString(R.string.page_forget), () -> SettingsActivity.askForgetPage(this, this::openTracker));
+    }
+
+    private void openTracker() {
         if (busy) return;
         busy = true;
         if (new Store(this).page().isEmpty()) {

@@ -59,6 +59,7 @@
     logMap: {},
     modalItem: null,
     scalePick: null,
+    restoring: null,
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -208,6 +209,12 @@
       }
     }
 
+    // With no symptom left, when it was and what was going on have nothing to be about.
+    var core = state.coreMap[ymd];
+    if (core && (core.symptom_time || core.symptom_context) && keys.some(function (id) { return isSymptom(id); }) &&
+        !Object.keys(state.logMap[ymd]).some(function (id) { return isSymptom(id) && state.logMap[ymd][id] > 0; })) {
+      extraCorePatch = Object.assign({ symptom_time: '', symptom_context: '' }, extraCorePatch);
+    }
     if (extraCorePatch) {
       var rec = getOrCreateCore(ymd);
       Object.assign(rec, extraCorePatch, { updated_at: nowIso });
@@ -246,6 +253,19 @@
     if (item.active === active) return;
     item.active = active;
     item.archived_at = active ? '' : new Date().toISOString();
+  }
+
+  function isSymptom(id) {
+    var item = getItemById(id);
+    return Boolean(item) && item.block === 'symptoms';
+  }
+
+  /** The numbers follow the order shown in Items, by group, so Today and Month have the same one. */
+  function renumber(block) {
+    var n = 0;
+    splitByGroup(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
+      g.items.forEach(function (v) { v.order = ++n; });
+    });
   }
 
   function getItemById(id) {
@@ -473,7 +493,9 @@
 
   /** How many days the Today grid shows at once. */
   function homeColumns() {
-    return isPhone() ? (window.innerWidth < 350 ? 4 : 5) : 14;
+    if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    // On a tablet, an open foldable or a phone on its side the names need room too.
+    return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
   }
 
   /** Small line under the name: weekly goal or current streak. */
@@ -498,6 +520,7 @@
   function renderHabitCard(ymd, isToday) {
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
     var cols = homeColumns();
+    state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
     var done = habits.filter(function (h) { return habitValue(h.item_id, ymd) > 0; }).length;
@@ -2152,7 +2175,9 @@
     var name = input.value.trim();
     if (!name) return;
     var block = form.getAttribute('data-pick-form');
-    var same = state.picker.items.filter(function (v) { return v.name.toLowerCase() === name.toLowerCase(); })[0];
+    var same = state.picker.items.filter(function (v) {
+      return v.block === block && !v.parent_id && v.name.toLowerCase() === name.toLowerCase();
+    })[0];
     if (!same) {
       same = newItem(block, name);
       state.picker.items.push(same);
@@ -2279,7 +2304,25 @@
   function closeModal() {
     state.modalItem = null;
     state.scalePick = null;
+    state.restoring = null;
     renderModal();
+  }
+
+  /** The file has days and so does this place: the user says what happens to them. */
+  function renderRestoreChoice(rootEl) {
+    var r = state.restoring;
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Restore backup') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p>' + tr('Days in the backup: {days}. Days you have here: {current}.', { days: r.days, current: r.current }) + '</p>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-primary" data-action="restore-merge">' + tr('Put them together') + '</button>' +
+      '<small>' + tr('Nothing is lost. Where both have a value for the same day, the one here stays.') + '</small></div>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-danger" data-action="restore-replace">' + tr('Keep only the backup') + '</button>' +
+      '<small>' + tr('What you have here now is deleted.') + '</small></div>' +
+      '</div></div>';
+    rootEl.querySelector('[data-action="restore-merge"]').focus();
   }
 
   function openScalePad(itemId, ymd) {
@@ -2345,6 +2388,10 @@
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
+    if (state.restoring) {
+      renderRestoreChoice(rootEl);
+      return;
+    }
     if (state.scalePick) {
       renderScalePad(rootEl);
       return;
@@ -2613,7 +2660,7 @@
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick) closeModal();
+    if (state.modalItem || state.scalePick || state.restoring) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -2919,8 +2966,7 @@
       var mItem = getItemById(mId);
       if (mItem) {
         // Make every order number unique, hidden items included, then swap the two.
-        Analytics.getFilteredItems(state.configItems, { block: mItem.block, includeHidden: true })
-          .forEach(function (it, idx) { it.order = idx + 1; });
+        renumber(mItem.block);
         var siblings = getSiblings(mItem);
         var pos = siblings.findIndex(function (x) { return x.item_id === mId; });
         var swapPos = pos + dir;
@@ -2975,6 +3021,8 @@
       togglePick(el.getAttribute('data-id'), el);
     } else if (action === 'save-picker') {
       savePicker();
+    } else if (action === 'restore-merge' || action === 'restore-replace') {
+      finishRestore(action === 'restore-merge');
     } else if (action === 'restore-list') {
       if (window.confirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.'))) {
         restoreInitialList();
@@ -3022,7 +3070,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick) return;
+      if (!state.modalItem && !state.scalePick && !state.restoring) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -3221,6 +3269,7 @@
           existing.parent_id = parentId;
         }
       }
+      renumber(block);
 
       closeModal();
       adapter.saveConfigItems(state.configItems);
@@ -3248,21 +3297,41 @@
       if (!backup.ok) throw new Error(backup.error);
       leaveDemo();
       var current = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
-      if (!window.confirm(tr('The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?', {
-        days: backup.days, items: backup.data.configItems.length, current: current
+      if (current > 0) {
+        state.restoring = { data: backup.data, days: backup.days, current: current };
+        renderModal();
+        return null;
+      }
+      if (!window.confirm(tr('The backup contains {days} days and {items} items. Restore it?', {
+        days: backup.days, items: backup.data.configItems.length
       }))) return null;
-      return adapter.importBackup(backup.data).then(function (data) {
-        state.picker = null;
-        prefs.setupDone = true;
-        markBackup();
-        reloadFrom(data);
-        tellLogged();
-        updateSyncBadge();
-        window.alert(tr('Backup restored.'));
-      });
-    }).catch(function (err) {
-      window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+      return putBackup(backup.data, true);
+    }).catch(restoreFailed);
+  }
+
+  /** `isCopy`: what is here is now the same as the file. */
+  function putBackup(backup, isCopy) {
+    return adapter.importBackup(backup).then(function (data) {
+      state.picker = null;
+      prefs.setupDone = true;
+      if (isCopy) markBackup();
+      else adapter.savePrefs(prefs);
+      reloadFrom(data);
+      tellLogged();
+      updateSyncBadge();
+      window.alert(tr('Backup restored.'));
     });
+  }
+
+  function restoreFailed(err) {
+    window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+  }
+
+  function finishRestore(together) {
+    var backup = state.restoring.data;
+    closeModal();
+    var here = Analytics.normalizeBackup({ configItems: state.configItems, dailyCore: state.dailyCore, dailyLog: state.dailyLog });
+    putBackup(together && here.ok ? Analytics.mergeBackups(here.data, backup) : backup, !together).catch(restoreFailed);
   }
 
   function importSleep(files) {
@@ -3322,6 +3391,11 @@
   function refreshToday(isBack) {
     var now = Analytics.todayYMD();
     if (now === state.today) return;
+    var typing = document.activeElement;
+    if (typing && typing.closest('#app-root') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
+      if (!isBack) return; // still writing at midnight: the day changes once done
+      typing.blur(); // saves it, on the day it was written for
+    }
     if (state.selectedDate === state.today) {
       state.selectedDate = now;
       state.weekAnchorDate = now;
@@ -3429,7 +3503,10 @@
     window.addEventListener('pagehide', function () { adapter.flush(); });
     window.addEventListener('online', function () { adapter.flush(); });
     window.addEventListener('resize', function () {
-      if (state.activeTab === 'month' && !state.loading) render();
+      // The keyboard of a phone also resizes the page: whoever is typing there must not lose the field.
+      if (state.loading || state.picker || state.phoneStep) return;
+      if (state.activeTab === 'month') render();
+      else if (state.activeTab === 'today' && state.shownColumns !== homeColumns()) keepDraft(render);
     });
     setInterval(function () { refreshToday(); }, 60000);
 

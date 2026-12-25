@@ -778,3 +778,63 @@ test('Days before a symptom was added are not days without it', function () {
   var rep = analytics.computeFocusReport('s', dates, items, core, { '2026-01-10': { s: 1 } }, false);
   assert.deepEqual([rep.compiledCount, rep.episodeCount, rep.episodePct], [2, 1, 50]);
 });
+
+test('Two sets of data put together: nothing of the first is lost, the second fills the gaps', function () {
+  function item(id, more) { return Object.assign({ item_id: id, name: id, block: 'habits', input_type: 'boolean', active: true, order: 1 }, more); }
+  var mine = analytics.normalizeBackup({
+    configItems: [item('h', { created_at: '2026-01-02T00:00:00.000Z' }), item('s', { block: 'symptoms', order: 2 }), item('met_steps', { block: 'metrics', input_type: 'number', order: 3 })],
+    dailyCore: [
+      { date: '2026-01-02', mood: 4, note: 'mine', no_symptoms_confirmed: true },
+      { date: '2026-01-03', auto: JSON.stringify({ sleep_hours: 7, typed: ['sleep_hours'] }) }
+    ],
+    dailyLog: [{ date: '2026-01-02', item_id: 'h', value: 1 }]
+  }).data;
+  var other = analytics.normalizeBackup({
+    configItems: [item('h', { name: 'old name', active: false, created_at: '2026-01-01T00:00:00.000Z' }), item('s', { block: 'symptoms' }), item('new', { order: 2 }), item('met_steps', { block: 'metrics', input_type: 'number' })],
+    dailyCore: [
+      { date: '2026-01-01', mood: 2, sleep_hours: 7, sleep_source: 'health_connect', auto: JSON.stringify({ sleep_hours: 7, 'item:met_steps': 5 }) },
+      { date: '2026-01-02', mood: 1, screen_hours: 2, note: 'other', auto: JSON.stringify({ screen_phone: 2 }) },
+      { date: '2026-01-03', sleep_hours: 9 }
+    ],
+    dailyLog: [
+      { date: '2026-01-01', item_id: 'new', value: 1 }, { date: '2026-01-01', item_id: 'met_steps', value: 5 },
+      { date: '2026-01-02', item_id: 'h', value: -1 }, { date: '2026-01-02', item_id: 's', value: 1 }
+    ]
+  }).data;
+  var before = JSON.stringify([mine, other]);
+  var all = analytics.mergeBackups(mine, other);
+  assert.equal(JSON.stringify([mine, other]), before, 'the two are not touched');
+  assert.deepEqual(all.configItems.map(function (v) { return v.item_id; }), ['h', 's', 'met_steps', 'new']);
+  assert.equal(all.configItems[0].name, 'h');
+  assert.equal(all.configItems[0].active, true);
+  assert.equal(all.configItems[0].created_at, '2026-01-01T00:00:00.000Z');
+  var maps = analytics.buildMaps(all.dailyCore, all.dailyLog);
+  assert.deepEqual(maps.logMap['2026-01-02'], { h: 1, s: 1 });
+  assert.deepEqual(maps.logMap['2026-01-01'], { 'new': 1, met_steps: 5 });
+  assert.equal(maps.coreMap['2026-01-02'].mood, 4);
+  assert.equal(maps.coreMap['2026-01-02'].note, 'mine\nother');
+  assert.equal(maps.coreMap['2026-01-02'].no_symptoms_confirmed, false, 'there is one');
+  var auto = globalThis.TrackerAuto;
+  assert.equal(auto.isAutomatic(maps.coreMap['2026-01-01'], maps.logMap['2026-01-01'], 'sleep_hours'), true);
+  assert.equal(auto.isAutomatic(maps.coreMap['2026-01-01'], maps.logMap['2026-01-01'], 'item:met_steps'), true);
+  assert.equal(auto.isAutomatic(maps.coreMap['2026-01-02'], maps.logMap['2026-01-02'], 'screen_hours'), true);
+  assert.equal(maps.coreMap['2026-01-03'].sleep_hours, '', 'emptied by hand stays empty');
+  assert.deepEqual(analytics.mergeBackups(all, other), all, 'a second time changes nothing');
+  assert.deepEqual(analytics.mergeBackups(all, all), all);
+});
+
+test('Two sets of data put together: a deleted automatic value stays deleted, and scales are converted', function () {
+  function set(type, core, value) {
+    return analytics.normalizeBackup({
+      configItems: [{ item_id: 's', name: 'S', block: 'symptoms', input_type: type, order: 1 }, { item_id: 'm', name: 'M', block: 'metrics', input_type: 'number', order: 2 }],
+      dailyCore: [Object.assign({ date: '2026-01-03' }, core)],
+      dailyLog: value ? [{ date: '2026-01-02', item_id: 's', value: value }, { date: '2026-01-02', item_id: 'm', value: 70 }] : []
+    }).data;
+  }
+  var gone = { auto: JSON.stringify({ sleep_hours: 7, screen_phone: 2 }) };
+  var all = analytics.mergeBackups(set('scale_0_10', gone), set('scale_0_3', { sleep_hours: 7, screen_hours: 2, mood: 4 }, 3));
+  assert.deepEqual([all.dailyCore[0].sleep_hours, all.dailyCore[0].screen_hours, all.dailyCore[0].mood], ['', '', 4]);
+  assert.deepEqual(all.dailyLog.map(function (l) { return l.value; }), [70, 8]);
+  all = analytics.mergeBackups(set('scale_0_3', gone), set('scale_0_10', {}, 8));
+  assert.deepEqual(all.dailyLog.map(function (l) { return l.value; }), [70, 3]);
+});

@@ -2509,6 +2509,16 @@ body.picking .app-main {
   margin-right: auto;
 }
 
+.restore-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.restore-choice small {
+  color: var(--text-muted);
+}
+
 /* Stats: numbers and months */
 .welcome-card {
   text-align: center;

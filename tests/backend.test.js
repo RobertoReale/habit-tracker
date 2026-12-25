@@ -23,8 +23,8 @@ function startBackend(prepare) {
     // The script's global scope: its functions and the fake services.
     services: ctx,
     sheets: services.sheets,
-    call: function (name, arg) {
-      var res = ctx[name](arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)));
+    call: function (name, arg, more) {
+      var res = ctx[name](arg === undefined ? undefined : JSON.parse(JSON.stringify(arg)), more);
       return JSON.parse(JSON.stringify(res));
     }
   };
@@ -293,4 +293,38 @@ test('Access: menu functions do and reveal nothing outside the Sheet', function 
   b.services.inSheet = true;
   b.services.onOpen();
   assert.deepEqual(['onOpen'].concat(b.services.menu).sort(), menu);
+});
+
+test('What a hand types in the Sheet: dates of its time zone, times, commas; the rest is left out', function () {
+  var b = startBackend();
+  b.call('apiSaveDays', [{ date: '2026-07-01', corePatch: { mood: 3, sleep_hours: 8, screen_hours: 2 }, logPatches: { hab_exercise: 1 } }]);
+  var core = b.sheets.Daily_Core;
+  function put(row, values) {
+    ['date', 'mood', 'sleep_hours', 'screen_hours'].forEach(function (name, i) {
+      for (var c = 1; c <= 26; c++) if (core.cells['1,' + c] === name) core.cells[row + ',' + c] = values[i];
+    });
+  }
+  // Midnight of 15 July in Rome, and 7:30 as Google stores it.
+  put(3, [new Date('2026-07-14T22:00:00Z'), 9, new Date('1899-12-30T06:30:00Z'), '1,5']);
+  put(4, ['2026-7-5', '4', new Date('2026-07-05T22:00:00Z'), 30]);
+  put(5, ['25/12/2026', 4, 7, 1]);
+  var days = b.call('apiGetBootstrap').dailyCore.map(function (c) { return [c.date, c.mood, c.sleep_hours, c.screen_hours]; });
+  assert.deepEqual(days, [['2026-07-01', 3, 8, 2], ['2026-07-15', '', 7.5, 1.5], ['2026-07-05', 4, '', '']]);
+  b.call('apiSaveDays', [{ date: '2026-07-15', corePatch: { mood: 2 }, logPatches: {} }]);
+  assert.equal(b.call('apiGetBootstrap').dailyCore[1].date, '2026-07-15', 'saving does not move the day');
+  assert.equal(b.call('apiGetBootstrap').dailyCore[1].mood, 2);
+});
+
+test('An item added by another device is not lost; one deleted here is', function () {
+  var b = startBackend();
+  var list = b.call('apiGetBootstrap').configItems;
+  var known = list.map(function (v) { return v.item_id; });
+  var mine = Object.assign({}, list[0], { item_id: 'hab_a', name: 'A' });
+  b.call('apiSaveConfigItems', list.concat(mine), known);
+  // The second device never saw hab_a: it deletes one item and adds another.
+  var theirs = list.slice(1).concat(Object.assign({}, mine, { item_id: 'hab_b' }));
+  b.call('apiSaveConfigItems', theirs, known);
+  var ids = b.call('apiGetBootstrap').configItems.map(function (v) { return v.item_id; });
+  assert.equal(ids.indexOf('hab_a') !== -1 && ids.indexOf('hab_b') !== -1, true);
+  assert.equal(ids.indexOf(list[0].item_id), -1);
 });

@@ -40,7 +40,7 @@ On Android, the [app](ANDROID_APP.md#use-the-app-with-a-google-sheet) does more:
 
 ## Move your days to Google
 
-In the local version, or in the Android app: **⚙ → Backup → Download backup**. In the Google version: **⚙ → Backup → Restore backup**. Restoring replaces everything that is there.
+In the local version, or in the Android app: **⚙ → Backup → Download backup**. In the Google version: **⚙ → Backup → Restore backup**. If there are already days there, you choose: **Put them together**, or **Keep only the backup**, which deletes them.
 
 ## Import older nights from Fitbit
 

@@ -3,6 +3,7 @@ package io.github.habittracker;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -42,6 +43,8 @@ public final class SettingsActivity extends Activity {
     private EditText page;
     private Switch reminder;
     private Button time;
+    private TextView blocked;
+    private Button unblock;
     private TextView healthState;
     private TextView usageState;
     private TextView usageHelp;
@@ -63,6 +66,8 @@ public final class SettingsActivity extends Activity {
             if (on != store.reminderOn()) setReminder(on, store.hour(), store.minute()); // not when refresh() sets it
         });
         time = ui.button("", this::chooseTime);
+        blocked = ui.text(getString(R.string.reminder_blocked));
+        unblock = ui.button(getString(R.string.reminder_unblock), () -> openSettings(ASK_NOTIFICATIONS));
 
         ui.heading(getString(R.string.health_heading));
         ui.text(getString(R.string.health_text));
@@ -110,6 +115,9 @@ public final class SettingsActivity extends Activity {
     private void refresh() {
         reminder.setChecked(store.reminderOn());
         time.setText(getString(R.string.reminder_time, store.time()));
+        boolean silent = store.reminderOn() && !getSystemService(NotificationManager.class).areNotificationsEnabled();
+        blocked.setVisibility(silent ? View.VISIBLE : View.GONE);
+        unblock.setVisibility(silent ? View.VISIBLE : View.GONE);
         StringBuilder health = new StringBuilder();
         for (int i = 0; i < HEALTH.length; i++) {
             if (i > 0) health.append('\n');
@@ -144,24 +152,42 @@ public final class SettingsActivity extends Activity {
             page.requestFocus();
             return;
         }
+        if (!store.page().isEmpty() || !TrackerActivity.hasDays(this)) {
+            startUsing(url);
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.page_use_title)
+            .setMessage(R.string.page_use_sure)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.page_use, (dialog, button) -> startUsing(url))
+            .show();
+    }
+
+    private void startUsing(String url) {
         store.setPage(url);
         openTracker();
     }
 
     private void forgetPage() {
-        new AlertDialog.Builder(this)
+        askForgetPage(this, this::openTracker);
+    }
+
+    static void askForgetPage(Activity activity, Runnable done) {
+        new AlertDialog.Builder(activity)
             .setMessage(R.string.page_forget_sure)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, (dialog, button) -> {
-                store.setPage("");
-                page.setText("");
-                refresh();
+                new Store(activity).setPage("");
+                done.run();
             })
             .show();
     }
 
+    /** From scratch: the page used before must not stay below, where going back would show it again. */
     private void openTracker() {
-        startActivity(new Intent(this, MainActivity.class));
+        startActivity(new Intent(this, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         finish();
     }
 
