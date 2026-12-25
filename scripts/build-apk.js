@@ -3,6 +3,7 @@
  *
  *   node scripts/build-apk.js          → android/build/habit-tracker.apk, signed with your own key
  *   node scripts/build-apk.js --debug  → habit-tracker-debug.apk, with a throwaway key: only to check that it works
+ *   node scripts/build-apk.js --custom → habit-tracker-custom.apk, your own key and the page with your own items
  *   node scripts/build-apk.js --test   → only the tests of the calculations, on the PC
  *
  * Needs JAVA_HOME (JDK 17 or later) and, except for --test, ANDROID_HOME with the platform and the
@@ -81,7 +82,7 @@ function signingKey(debug) {
   return { store: store, passwordFile: passwordFile };
 }
 
-function build(debug) {
+function build(debug, custom) {
   var sdk = home('ANDROID_HOME');
   var tools = path.join(sdk, 'build-tools', BUILD_TOOLS);
   var androidJar = path.join(sdk, 'platforms', PLATFORM, 'android.jar');
@@ -89,9 +90,10 @@ function build(debug) {
   var file = function (name) { return path.join(OUT, name); };
   var version = require(path.join(ROOT, 'package.json')).version;
 
-  // The page the app opens. It is the public one, with the generic items.
+  // The page the app opens: the public one, or the one made from personal/.
+  var page = custom ? path.join(ROOT, 'local_preview.html') : path.join(ROOT, 'dist', 'tracker.html');
   fs.mkdirSync(file('assets'));
-  fs.copyFileSync(path.join(ROOT, 'dist', 'tracker.html'), path.join(file('assets'), 'tracker.html'));
+  fs.copyFileSync(page, path.join(file('assets'), 'tracker.html'));
 
   run(path.join(tools, 'aapt2' + EXE), ['compile', '--dir', path.join(APP, 'res'), '-o', file('res.zip')]);
   run(path.join(tools, 'aapt2' + EXE), ['link', '-I', androidJar, '--manifest', path.join(APP, 'AndroidManifest.xml'),
@@ -108,7 +110,7 @@ function build(debug) {
   jdk('jar', ['--update', '--file', file('unsigned.apk'), '--no-manifest', '-C', OUT, 'classes.dex']);
 
   var key = signingKey(debug);
-  var apk = file(debug ? 'habit-tracker-debug.apk' : 'habit-tracker.apk');
+  var apk = file('habit-tracker' + (custom ? '-custom' : '') + (debug ? '-debug' : '') + '.apk');
   run(path.join(tools, 'zipalign' + EXE), ['4', file('unsigned.apk'), apk]);
   var signer = path.join(tools, 'lib', 'apksigner.jar');
   jdk('java', ['-jar', signer, 'sign', '--ks', key.store, '--ks-pass', 'file:' + key.passwordFile, apk]);
@@ -117,4 +119,4 @@ function build(debug) {
 }
 
 test();
-if (process.argv.indexOf('--test') === -1) build(process.argv.indexOf('--debug') !== -1);
+if (process.argv.indexOf('--test') === -1) build(process.argv.indexOf('--debug') !== -1, process.argv.indexOf('--custom') !== -1);

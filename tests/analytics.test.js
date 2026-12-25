@@ -734,10 +734,26 @@ test('Phone app: resting heart rate is taken, and its item is added only if it w
     '2026-03-01': { heart: 58, steps: 0 },
     '2026-03-02': { heart: 9 }
   } })).toString('base64url');
-  assert.deepEqual(analytics.phoneItemsToAdd(hash, []), ['met_heart']);
-  assert.deepEqual(analytics.phoneItemsToAdd(hash, [{ item_id: 'met_heart', active: false }]), []);
-  assert.deepEqual(analytics.phoneItemsToAdd('#auto=broken', []), []);
+  assert.deepEqual(analytics.phoneItemsToAdd(hash, '2026-03-02', []), ['met_heart']);
+  assert.deepEqual(analytics.phoneItemsToAdd(hash, '2026-03-02', [{ item_id: 'met_heart', active: false }]), []);
+  assert.deepEqual(analytics.phoneItemsToAdd('#auto=broken', '2026-03-02', []), []);
+  assert.deepEqual(analytics.phoneItemsToAdd(hash, '2027-03-02', []), [], 'too old');
+  assert.equal(seed.itemOf('met_heart').name, 'Resting heart rate');
+  assert.equal(seed.itemOf('mine'), null);
   assert.deepEqual(analytics.parsePhoneValues(hash, '2026-03-02', [{ item_id: 'met_heart', active: true }], {}),
     { '2026-03-01': { 'item:met_heart': 58 } });
   assert.deepEqual(analytics.parsePhoneValues(hash, '2026-03-02', [{ item_id: 'met_heart', active: false }], {}), {});
+});
+
+test('The details in the list of episodes are only those of that symptom', function () {
+  var items = [
+    { item_id: 'a', name: 'A', block: 'symptoms', input_type: 'boolean', active: true, order: 1, parent_id: '' },
+    { item_id: 'a1', name: 'A1', block: 'symptoms', input_type: 'boolean', active: true, order: 2, parent_id: 'a' },
+    { item_id: 'b', name: 'B', block: 'symptoms', input_type: 'boolean', active: true, order: 3, parent_id: '' },
+    { item_id: 'b1', name: 'B1', block: 'symptoms', input_type: 'boolean', active: true, order: 4, parent_id: 'b' }
+  ];
+  var log = { '2026-01-01': { a: 1, a1: 1, b: 1, b1: 1 } };
+  var text = JSON.stringify(analytics.computeFocusReport('a', ['2026-01-01'], items, {}, log, false));
+  assert.match(text, /A1/);
+  assert.doesNotMatch(text, /B1/);
 });

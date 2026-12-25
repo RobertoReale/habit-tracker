@@ -99,7 +99,7 @@ test('An invalid restore deletes nothing; a valid one replaces everything', func
     { date: '2026-05-02', corePatch: { mood: 2 }, logPatches: { hab_exercise: 1 } }
   ]);
   assert.throws(function () { b.call('apiImportBackup', {}); }, /Invalid backup/);
-  assert.throws(function () { b.call('apiSaveConfigItems', []); }, /Invalid item list/);
+  assert.throws(function () { b.call('apiSaveConfigItems', null); }, /Invalid item list/);
   assert.equal(b.call('apiGetBootstrap').dailyCore.length, 2);
 
   var res = b.call('apiImportBackup', {
@@ -110,6 +110,11 @@ test('An invalid restore deletes nothing; a valid one replaces everything', func
   assert.equal(res.configItems.length, 3);
   assert.deepEqual(res.dailyCore.map(function (c) { return c.date; }), ['2026-06-01']);
   assert.deepEqual(res.dailyLog, []);
+
+  // Mood and sleep only: an empty list is a choice, not an error
+  b.call('apiSaveConfigItems', []);
+  assert.deepEqual(b.call('apiGetBootstrap').configItems, []);
+  assert.equal(b.call('apiGetBootstrap').dailyCore.length, 1);
 });
 
 test('The "not done" answer (-1) is saved, read back and can be cleared', function () {

@@ -9,14 +9,17 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.health.connect.HealthPermissions;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.LocaleList;
 import android.print.PrintManager;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.AtomicFile;
+import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
@@ -31,6 +34,7 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -96,7 +100,15 @@ public final class TrackerActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
+        web = null;
         super.onDestroy();
+    }
+
+    /** Dark or light, or another language: the page asks for them again. */
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        tell("resume()");
     }
 
     /** Health Connect can only be read once the app is really in front. */
@@ -107,9 +119,8 @@ public final class TrackerActivity extends Activity {
             String found = Handoff.values(this);
             runOnUiThread(() -> {
                 reading = false;
-                if (found.isEmpty()) return;
                 values = found;
-                tell("resume()");
+                if (!found.isEmpty()) tell("resume()");
             });
         }).start();
     }
@@ -168,7 +179,17 @@ public final class TrackerActivity extends Activity {
         }
         Toast.makeText(this, saved ? R.string.file_saved : R.string.file_not_saved, Toast.LENGTH_LONG).show();
         if (saved) tell("saved(" + JSONObject.quote(fileName) + ")");
+        else deleteEmpty(target);
         fileContent = null;
+    }
+
+    /** A file that was created but not written looks like a backup, and is not. */
+    private void deleteEmpty(Uri file) {
+        try {
+            DocumentsContract.deleteDocument(getContentResolver(), file);
+        } catch (FileNotFoundException | RuntimeException e) {
+            Log.w("HabitTracker", "Not deleted", e);
+        }
     }
 
     /** Links open in the browser; nothing else can take the place of the page, which can use the bridge. */
@@ -270,7 +291,15 @@ public final class TrackerActivity extends Activity {
 
         @JavascriptInterface
         public String info() throws JSONException {
+            LocaleManager locales = getSystemService(LocaleManager.class);
+            JSONArray languages = new JSONArray();
+            LocaleList system = locales.getSystemLocales();
+            for (int i = 0; i < system.size(); i++) languages.put(system.get(i).toLanguageTag());
+            int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             return new JSONObject()
+                .put("languages", languages)
+                .put("language", locales.getApplicationLocales().toLanguageTags()) // "" when it is the one of the phone
+                .put("dark", night == Configuration.UI_MODE_NIGHT_YES)
                 .put("reminder", new JSONObject()
                     .put("on", store.reminderOn())
                     .put("time", store.time())

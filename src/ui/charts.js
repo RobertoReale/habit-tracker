@@ -561,7 +561,7 @@
         var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(d + ': level ' + intensity + (core.symptom_time ? ' (' + core.symptom_time + ')' : '')) + '</title></rect>'
+          '<title>' + esc(d + ': ' + intensity + ' / ' + (max === 10 ? 10 : 3)) + '</title></rect>'
         );
       }
 

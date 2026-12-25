@@ -3264,7 +3264,7 @@ body.picking .app-main {
 
     /* Mood and intensity */
     'Mood': 'Umore',
-    'Great': 'Ottimo',
+    'Great': 'Benissimo',
     'Good': 'Bene',
     'Okay': 'Così così',
     'Bad': 'Male',
@@ -3303,7 +3303,7 @@ body.picking .app-main {
     'Increase {name}': 'Aumenta {name}',
     'Yes / No': 'Sì / No',
     'No / A little': 'No / Poco',
-    'Filled in automatically. Change it and your value stays.': 'Compilato da solo. Se lo cambi, resta il tuo valore.',
+    'Filled in automatically. Change it and your value stays.': 'Compilato automaticamente. Se lo cambi, resta il tuo valore.',
     '{n} thing noted': '{n} cosa segnata',
     '{n} things noted': '{n} cose segnate',
     'Daily note': 'Nota del giorno',
@@ -3341,7 +3341,7 @@ body.picking .app-main {
     'Dashed = 7.5h': 'Tratteggio = 7,5h',
     'Mood (1–5)': 'Umore (1–5)',
     'strong symptoms': 'sintomi forti',
-    'Awful → Great': 'Malissimo → Ottimo',
+    'Awful → Great': 'Malissimo → Benissimo',
 
     /* Stats: frame */
     'Overview': 'Riepilogo',
@@ -3436,14 +3436,14 @@ body.picking .app-main {
 
     /* Stats: impacts */
     'Average on days with and without each factor. It shows what goes together, not what causes what': 'Media dei giorni con e senza ogni fattore. Mostra cosa va insieme, non cosa causa cosa',
-    'How': 'Come',
+    'How': 'Confronta',
     'All factors': 'Tutti i fattori',
     'Sleep ranges': 'Fasce di sonno',
     'Screen time': 'Tempo allo schermo',
     'Other metrics': 'Altri numeri',
-    'relate to': 'si lega a',
+    'relate to': 'con',
     'Overall symptom index': 'Indice generale dei sintomi',
-    'on the': 'nel',
+    'on the': 'del',
     'Same day': 'Giorno stesso',
     'Next day': 'Giorno dopo',
     'At least 5 logged days with the selected outcome are needed to compute impacts ({n} to go).': 'Servono almeno 5 giorni compilati con questo risultato (ne mancano {n}).',
@@ -3548,7 +3548,7 @@ body.picking .app-main {
     'Intensity scale (0–3)': 'Scala di intensità (0–3)',
     'Intensity scale (0–10)': 'Scala di intensità (0–10)',
     'Number (hours, amount)': 'Numero (ore, quantità)',
-    'Heading': 'Titolo sotto cui sta',
+    'Heading': 'Gruppo',
     'Health': 'Salute',
     'Productivity': 'Produttività',
     'Social & leisure': 'Persone e tempo libero',
@@ -3934,9 +3934,14 @@ body.picking .app-main {
     });
   }
 
-  /** The name an item comes with, or '' for one added by the user. */
-  function nameOf(id) {
+  /** An item as it comes, hidden, or null for one added by the user. */
+  function itemOf(id) {
     var found = INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).filter(function (v) { return v.item_id === id; })[0];
+    return found ? Object.assign({}, found, { active: false }) : null;
+  }
+
+  function nameOf(id) {
+    var found = itemOf(id);
     return found ? found.name : '';
   }
 
@@ -4092,6 +4097,7 @@ body.picking .app-main {
     GROUPS: GROUPS,
     // With a list of your own (personal/items.json) the items are already chosen.
     STARTER_SETS: INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS ? STARTER_SETS : null,
+    itemOf: itemOf,
     nameOf: nameOf,
     withSuggestions: withSuggestions,
     TIMES_OF_DAY: TIMES_OF_DAY,
@@ -6141,7 +6147,7 @@ body.picking .app-main {
       block: 'symptoms',
       includeHidden: includeHidden,
       includeChildren: true
-    }).filter(function (s) { return Boolean(s.parent_id); });
+    }).filter(function (s) { return s.parent_id === symptomId; });
 
     var episodesLog = episodeDates.slice().sort().reverse().map(function (d) {
       var core = coreMap[d] || {};
@@ -6456,12 +6462,12 @@ body.picking .app-main {
   }
 
   /** The items the phone has values for but the list has never had. One that was hidden stays hidden. */
-  function phoneItemsToAdd(hash, configItems) {
-    var days = readPhoneDays(hash);
-    return [['phone', 'met_screen'], ['steps', 'met_steps'], ['heart', 'met_heart']].filter(function (pair) {
-      return Object.keys(days).some(function (d) { return days[d] && days[d][pair[0]] > 0; }) &&
-        !configItems.some(function (v) { return v.item_id === pair[1]; });
-    }).map(function (pair) { return pair[1]; });
+  function phoneItemsToAdd(hash, today, configItems) {
+    return [['met_screen', 'screen_phone'], ['met_steps', 'item:met_steps'], ['met_heart', 'item:met_heart']].filter(function (pair) {
+      if (configItems.some(function (v) { return v.item_id === pair[0]; })) return false;
+      var values = parsePhoneValues(hash, today, [{ item_id: pair[0], active: true }], {});
+      return Object.keys(values).some(function (d) { return values[d][pair[1]] > 0; });
+    }).map(function (pair) { return pair[0]; });
   }
 
   /**
@@ -6546,7 +6552,6 @@ body.picking .app-main {
         archived_at: String(v.archived_at || '')
       });
     });
-    if (config.length === 0) return fail('The backup contains no items.');
 
     var days = {};
     var coreByDate = {};
@@ -6582,6 +6587,9 @@ body.picking .app-main {
         updated_at: String(l.updated_at || '')
       };
     });
+
+    // A list can be empty, with mood and sleep only: a file with no days either has nothing to restore.
+    if (config.length === 0 && Object.keys(days).length === 0) return fail('The backup contains no items.');
 
     return {
       ok: true,
@@ -7216,7 +7224,7 @@ body.picking .app-main {
         var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(d + ': level ' + intensity + (core.symptom_time ? ' (' + core.symptom_time + ')' : '')) + '</title></rect>'
+          '<title>' + esc(d + ': ' + intensity + ' / ' + (max === 10 ? 10 : 3)) + '</title></rect>'
         );
       }
 
@@ -7521,6 +7529,7 @@ body.picking .app-main {
     var statusListener = null;
     var inFlight = null;
     var bootstrapping = false;
+    var restoring = false;
 
     function notify(status, detail) {
       if (typeof statusListener === 'function') statusListener(status, detail || '');
@@ -7532,8 +7541,8 @@ body.picking .app-main {
 
     function isValidDb(db) {
       return Boolean(
-        db && Array.isArray(db.configItems) && db.configItems.length > 0 &&
-        Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
+        // An empty list is fine: mood and sleep are always there.
+        db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
       );
     }
 
@@ -7551,6 +7560,12 @@ body.picking .app-main {
       return isValidDb(db) ? db : newDb();
     }
 
+    function cannotSave() {
+      return phoneStore()
+        ? 'The phone cannot save: free some space, then try again.'
+        : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.';
+    }
+
     function writeDb(db) {
       var ok = writeJson(dbKey(), {
         configItems: db.configItems,
@@ -7559,9 +7574,7 @@ body.picking .app-main {
       });
       if (!gasMode) {
         if (ok) notify('saved');
-        else notify('error', phoneStore()
-          ? 'The phone cannot save: free some space, then try again.'
-          : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.');
+        else notify('error', cannotSave());
       }
       return ok;
     }
@@ -7644,7 +7657,7 @@ body.picking .app-main {
       if (inFlight) return inFlight;
       // Wait during the initial load: otherwise the response might miss a change already
       // removed from the queue, and it would look lost on screen.
-      if (bootstrapping) return Promise.resolve();
+      if (bootstrapping || restoring) return Promise.resolve();
 
       var sent = readOutbox();
       if (outboxIsEmpty(sent)) {
@@ -7777,9 +7790,13 @@ body.picking .app-main {
     function importBackup(data) {
       if (!gasMode) {
         removeKey(DEMO_DB_KEY);
-        writeDb(data);
-        return Promise.resolve(snapshot(readDb()));
+        if (writeDb(data)) return Promise.resolve(snapshot(readDb()));
+        // What is on disk is still the data of before: go back to it.
+        delete memoryStore[LOCAL_DB_KEY];
+        return Promise.reject(new Error(cannotSave()));
       }
+      // Changes still in the queue must not reach the sheet after the restored data.
+      restoring = true;
       notify('saving');
       return (inFlight || Promise.resolve())
         .then(function () {
@@ -7788,12 +7805,15 @@ body.picking .app-main {
         .then(function (res) {
           // A restore replaces everything, including changes still in the queue.
           removeKey(OUTBOX_KEY);
+          restoring = false;
           writeDb(res);
           notify('saved');
           return snapshot(res);
         })
         .catch(function (err) {
+          restoring = false;
           notify('error', err.message);
+          retryTimer = setTimeout(flush, RETRY_MS);
           throw err;
         });
     }
@@ -7899,6 +7919,7 @@ body.picking .app-main {
   /** The Android app, when the page runs inside it: it keeps the data, the reminder and the values of the phone. */
   var phone = root.TrackerApp || null;
   var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  var deviceLanguages = navigator.languages;
 
   var adapter = StorageApi.createStorageAdapter();
   var prefs = adapter.loadPrefs();
@@ -7969,14 +7990,24 @@ body.picking .app-main {
   /** `theme`: dark, light, or auto to follow the device. */
   function applyTheme(theme) {
     prefs.theme = ['dark', 'light'].indexOf(theme) === -1 ? 'auto' : theme;
-    var shown = prefs.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : prefs.theme;
+    var info = phone ? phoneInfo() : {};
+    var isDark = typeof info.dark === 'boolean' ? info.dark : darkQuery.matches;
+    var shown = prefs.theme === 'auto' ? (isDark ? 'dark' : 'light') : prefs.theme;
     document.documentElement.setAttribute('data-theme', shown);
     if (phone) phone.look(shown);
   }
 
+  /** In the Android app the language is the one Android keeps for the app: it can also be changed from the phone's settings. */
+  function readPhoneLanguage() {
+    var info = phone ? phoneInfo() : {};
+    if (!info.languages) return;
+    deviceLanguages = info.languages;
+    prefs.language = info.language ? I18n.pick('', [info.language]) : '';
+  }
+
   /** The words of the page outside the views: tabs and header. */
   function applyLanguage() {
-    I18n.setLanguage(I18n.pick(prefs.language || root.TRACKER_DEFAULT_LANG, navigator.languages));
+    I18n.setLanguage(I18n.pick(prefs.language || root.TRACKER_DEFAULT_LANG, deviceLanguages));
     document.documentElement.lang = I18n.language();
     Array.prototype.forEach.call(document.querySelectorAll('[data-tr]'), function (el) {
       el.textContent = tr(el.getAttribute('data-tr'));
@@ -10230,7 +10261,7 @@ body.picking .app-main {
     var m = state.modalItem;
     var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
     var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
-      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id;
+      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
     });
     // Screen time and items with details cannot change block.
     var lockBlock = m.item_id === 'met_screen' || hasChildren;
@@ -10857,6 +10888,7 @@ body.picking .app-main {
     } else if (action === 'reset-local') {
       if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.'))) {
         reloadFrom(adapter.resetLocalData());
+        tellLogged();
       }
     }
   }
@@ -10926,6 +10958,7 @@ body.picking .app-main {
 
     /** Number fields are saved on leaving the field, so a half-typed "7:" is not parsed. */
     function commitNumber(el) {
+      el.removeAttribute('data-draft');
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
       var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
@@ -10957,9 +10990,13 @@ body.picking .app-main {
       var label = box.querySelector('.metric-label');
       var pill = label.querySelector('.auto-pill');
       if (pill) pill.remove();
-      var field = isMetric ? 'item:' + el.getAttribute('data-metric-id') : el.id === 'sleep-input' ? 'sleep_hours' : 'screen_hours';
+      var field = fieldOfInput(el);
       label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
+
+    document.addEventListener('focusout', function (e) {
+      if (e.target.isConnected && e.target.hasAttribute('data-draft')) commitNumber(e.target);
+    });
 
     document.addEventListener('change', function (e) {
       var id = e.target.id;
@@ -11006,14 +11043,15 @@ body.picking .app-main {
       } else if (id === 'pref-language') {
         prefs.language = e.target.value;
         adapter.savePrefs(prefs);
-        applyLanguage();
         if (phone) phone.language(prefs.language);
+        applyLanguage();
         localizeItems(state.configItems);
         render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         phone.setReminder(document.getElementById('pref-reminder').checked, document.getElementById('pref-reminder-time').value || '21:30');
         render();
       } else if (id === 'm-parent') {
+        if (e.target.value) document.getElementById('m-type').value = 'boolean';
         updateModalFields();
       } else if (e.target.name === 'm-block') {
         document.getElementById('m-type').value = { symptoms: 'scale_0_3', metrics: 'number', habits: 'boolean' }[e.target.value];
@@ -11093,7 +11131,6 @@ body.picking .app-main {
   }
 
   function restoreBackup(file) {
-    leaveDemo();
     file.text().then(function (text) {
       var parsed;
       try {
@@ -11103,14 +11140,17 @@ body.picking .app-main {
       }
       var backup = Analytics.normalizeBackup(parsed);
       if (!backup.ok) throw new Error(backup.error);
+      leaveDemo();
       var current = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
       if (!window.confirm(tr('The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?', {
         days: backup.days, items: backup.data.configItems.length, current: current
       }))) return null;
       return adapter.importBackup(backup.data).then(function (data) {
         state.picker = null;
+        prefs.setupDone = true;
         markBackup();
         reloadFrom(data);
+        tellLogged();
         updateSyncBadge();
         window.alert(tr('Backup restored.'));
       });
@@ -11120,7 +11160,6 @@ body.picking .app-main {
   }
 
   function importSleep(files) {
-    leaveDemo();
     Promise.all(files.map(function (f) { return f.text(); })).then(function (texts) {
       var byDate = {};
       var firstError = '';
@@ -11134,6 +11173,7 @@ body.picking .app-main {
         window.alert(tr(firstError || 'No nights of sleep found.'));
         return;
       }
+      leaveDemo();
       var overwritten = entries.filter(function (en) {
         var c = state.coreMap[en.date];
         return c && Analytics.hasValue(c.sleep_hours) && Number(c.sleep_hours) !== en.sleep_hours;
@@ -11195,10 +11235,10 @@ body.picking .app-main {
   /** What the Android app left in the address. It waits for the first good load, so it is never lost. */
   function takePhoneValues() {
     if (!phoneValues || state.demo || state.picker) return;
-    var missing = Analytics.phoneItemsToAdd(phoneValues, state.configItems);
+    var missing = Analytics.phoneItemsToAdd(phoneValues, state.today, state.configItems);
     if (missing.length > 0) {
-      Seed.withSuggestions(state.configItems).forEach(function (v) {
-        if (missing.indexOf(v.item_id) === -1) return;
+      missing.forEach(function (id) {
+        var v = Seed.itemOf(id);
         setItemActive(v, true);
         state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
       });
@@ -11212,18 +11252,24 @@ body.picking .app-main {
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));
   }
 
+  function fieldOfInput(el) {
+    return { 'sleep-input': 'sleep_hours', 'screen-input': 'screen_hours' }[el.id] || el.id.replace('metric-', 'item:');
+  }
+
   function keepDraft(redraw) {
     var typing = document.activeElement;
     var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
     if (draft && typing.value !== typing.defaultValue) {
       // An automatic value arriving now must not take the field away.
-      var field = { 'sleep-input': 'sleep_hours', 'screen-input': 'screen_hours' }[draft.id] || draft.id.replace('metric-', 'item:');
-      state.autoEdit[state.selectedDate + ' ' + field] = true;
+      state.autoEdit[state.selectedDate + ' ' + fieldOfInput(typing)] = true;
+      draft.changed = true;
     }
     redraw();
     var input = draft && document.getElementById(draft.id);
     if (!input) return;
     input.value = draft.value;
+    // For the browser this text was already there, so it would not report the change when leaving the field.
+    if (draft.changed) input.setAttribute('data-draft', '');
     if (document.activeElement !== input) input.focus();
   }
 
@@ -11253,6 +11299,7 @@ body.picking .app-main {
   }
 
   function init() {
+    readPhoneLanguage();
     applyLanguage();
     applyTheme(prefs.theme);
     adapter.onSyncStatus(function (status, detail) {
@@ -11311,8 +11358,13 @@ body.picking .app-main {
       back: goBack,
       resume: function () {
         refreshToday();
+        var before = I18n.language();
+        readPhoneLanguage();
+        applyLanguage();
+        applyTheme(prefs.theme);
+        if (I18n.language() !== before) localizeItems(state.configItems);
         takeFromPhone();
-        if (state.activeTab === 'settings' || state.phoneStep) render();
+        if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();

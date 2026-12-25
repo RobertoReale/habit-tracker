@@ -268,3 +268,37 @@ test('Android app: the days are saved by the app, and a failed save is reported'
   assert.equal(first.statuses.pop(), 'error');
   assert.equal(first.adapter.getCachedBootstrap().dailyCore.length, 2, 'still there until the app is closed');
 });
+
+test('A list with no items, only mood and sleep, keeps the days', function () {
+  var store = {};
+  var a = openTab(store).adapter;
+  a.saveConfigItems([]);
+  a.queueDayPatch('2026-01-10', { mood: 4 }, null);
+  var again = openTab(store).adapter.getCachedBootstrap();
+  assert.equal(again.dailyCore.length, 1);
+  assert.equal(again.configItems.length, 0);
+});
+
+test('Local: a restore that cannot be saved is refused, and the old days stay', async function () {
+  var opts = {};
+  var store = {};
+  var a = openTab(store, opts).adapter;
+  a.queueDayPatch('2026-01-10', { mood: 4 }, null);
+  opts.full = true;
+  await assert.rejects(a.importBackup({ configItems: [], dailyCore: [], dailyLog: [] }), /cannot save/);
+  assert.equal(a.getCachedBootstrap().dailyCore.length, 1);
+});
+
+test('Google: changes still queued never reach the sheet after a restore', async function () {
+  var calls = [];
+  var a = openTab({}, { server: function (name) {
+    calls.push(name);
+    return name === 'apiSaveDays' ? { ok: true } : { configItems: [], dailyCore: [], dailyLog: [] };
+  } }).adapter;
+  a.queueDayPatch('2026-01-10', { mood: 1 }, null);
+  var done = a.importBackup({ configItems: [], dailyCore: [], dailyLog: [] });
+  a.flush();
+  await done;
+  await wait(500);
+  assert.deepEqual(calls, ['apiImportBackup']);
+});

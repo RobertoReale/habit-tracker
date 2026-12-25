@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#0f1117</color>
-    <color name="text">#e2e8f0</color>
+    <color name="text">#f1f5f9</color>
+    <color name="muted">#94a3b8</color>
+    <color name="surface">#181c26</color>
+    <color name="button">#212736</color>
+    <color name="border">#3b455e</color>
+    <color name="accent">#2dd4bf</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>

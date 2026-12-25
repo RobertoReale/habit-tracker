@@ -909,7 +909,7 @@ function saveDays_(days) {
 }
 
 function saveConfigItems_(list) {
-  if (!Array.isArray(list) || list.length === 0) throw new Error('Invalid item list.');
+  if (!Array.isArray(list)) throw new Error('Invalid item list.');
   return withLock_(function (ss) {
     replaceRows_(ss.getSheetByName(SHEET_CONFIG), list.map(configToRowObject_));
     return { ok: true, count: list.length };
@@ -918,8 +918,7 @@ function saveConfigItems_(list) {
 
 /** The client has already checked the backup (TrackerAnalytics.normalizeBackup). */
 function importBackup_(backup) {
-  if (!backup || !Array.isArray(backup.configItems) || backup.configItems.length === 0 ||
-      !Array.isArray(backup.dailyCore) || !Array.isArray(backup.dailyLog)) {
+  if (!backup || !Array.isArray(backup.configItems) || !Array.isArray(backup.dailyCore) || !Array.isArray(backup.dailyLog)) {
     throw new Error('Invalid backup: existing data was not touched.');
   }
   return withLock_(function (ss) {

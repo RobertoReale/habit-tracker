@@ -117,7 +117,7 @@
 
     /* Mood and intensity */
     'Mood': 'Umore',
-    'Great': 'Ottimo',
+    'Great': 'Benissimo',
     'Good': 'Bene',
     'Okay': 'Così così',
     'Bad': 'Male',
@@ -156,7 +156,7 @@
     'Increase {name}': 'Aumenta {name}',
     'Yes / No': 'Sì / No',
     'No / A little': 'No / Poco',
-    'Filled in automatically. Change it and your value stays.': 'Compilato da solo. Se lo cambi, resta il tuo valore.',
+    'Filled in automatically. Change it and your value stays.': 'Compilato automaticamente. Se lo cambi, resta il tuo valore.',
     '{n} thing noted': '{n} cosa segnata',
     '{n} things noted': '{n} cose segnate',
     'Daily note': 'Nota del giorno',
@@ -194,7 +194,7 @@
     'Dashed = 7.5h': 'Tratteggio = 7,5h',
     'Mood (1–5)': 'Umore (1–5)',
     'strong symptoms': 'sintomi forti',
-    'Awful → Great': 'Malissimo → Ottimo',
+    'Awful → Great': 'Malissimo → Benissimo',
 
     /* Stats: frame */
     'Overview': 'Riepilogo',
@@ -289,14 +289,14 @@
 
     /* Stats: impacts */
     'Average on days with and without each factor. It shows what goes together, not what causes what': 'Media dei giorni con e senza ogni fattore. Mostra cosa va insieme, non cosa causa cosa',
-    'How': 'Come',
+    'How': 'Confronta',
     'All factors': 'Tutti i fattori',
     'Sleep ranges': 'Fasce di sonno',
     'Screen time': 'Tempo allo schermo',
     'Other metrics': 'Altri numeri',
-    'relate to': 'si lega a',
+    'relate to': 'con',
     'Overall symptom index': 'Indice generale dei sintomi',
-    'on the': 'nel',
+    'on the': 'del',
     'Same day': 'Giorno stesso',
     'Next day': 'Giorno dopo',
     'At least 5 logged days with the selected outcome are needed to compute impacts ({n} to go).': 'Servono almeno 5 giorni compilati con questo risultato (ne mancano {n}).',
@@ -401,7 +401,7 @@
     'Intensity scale (0–3)': 'Scala di intensità (0–3)',
     'Intensity scale (0–10)': 'Scala di intensità (0–10)',
     'Number (hours, amount)': 'Numero (ore, quantità)',
-    'Heading': 'Titolo sotto cui sta',
+    'Heading': 'Gruppo',
     'Health': 'Salute',
     'Productivity': 'Produttività',
     'Social & leisure': 'Persone e tempo libero',

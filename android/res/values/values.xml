@@ -51,6 +51,11 @@
 
     <color name="background">#f3f5f9</color>
     <color name="text">#0f172a</color>
+    <color name="muted">#475569</color>
+    <color name="surface">#ffffff</color>
+    <color name="button">#f8fafc</color>
+    <color name="border">#cbd5e1</color>
+    <color name="accent">#0c5f59</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>

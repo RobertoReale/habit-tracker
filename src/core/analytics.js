@@ -1843,7 +1843,7 @@
       block: 'symptoms',
       includeHidden: includeHidden,
       includeChildren: true
-    }).filter(function (s) { return Boolean(s.parent_id); });
+    }).filter(function (s) { return s.parent_id === symptomId; });
 
     var episodesLog = episodeDates.slice().sort().reverse().map(function (d) {
       var core = coreMap[d] || {};
@@ -2158,12 +2158,12 @@
   }
 
   /** The items the phone has values for but the list has never had. One that was hidden stays hidden. */
-  function phoneItemsToAdd(hash, configItems) {
-    var days = readPhoneDays(hash);
-    return [['phone', 'met_screen'], ['steps', 'met_steps'], ['heart', 'met_heart']].filter(function (pair) {
-      return Object.keys(days).some(function (d) { return days[d] && days[d][pair[0]] > 0; }) &&
-        !configItems.some(function (v) { return v.item_id === pair[1]; });
-    }).map(function (pair) { return pair[1]; });
+  function phoneItemsToAdd(hash, today, configItems) {
+    return [['met_screen', 'screen_phone'], ['met_steps', 'item:met_steps'], ['met_heart', 'item:met_heart']].filter(function (pair) {
+      if (configItems.some(function (v) { return v.item_id === pair[0]; })) return false;
+      var values = parsePhoneValues(hash, today, [{ item_id: pair[0], active: true }], {});
+      return Object.keys(values).some(function (d) { return values[d][pair[1]] > 0; });
+    }).map(function (pair) { return pair[0]; });
   }
 
   /**
@@ -2248,7 +2248,6 @@
         archived_at: String(v.archived_at || '')
       });
     });
-    if (config.length === 0) return fail('The backup contains no items.');
 
     var days = {};
     var coreByDate = {};
@@ -2284,6 +2283,9 @@
         updated_at: String(l.updated_at || '')
       };
     });
+
+    // A list can be empty, with mood and sleep only: a file with no days either has nothing to restore.
+    if (config.length === 0 && Object.keys(days).length === 0) return fail('The backup contains no items.');
 
     return {
       ok: true,

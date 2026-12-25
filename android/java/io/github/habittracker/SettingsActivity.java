@@ -19,6 +19,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -63,12 +64,12 @@ public final class SettingsActivity extends Activity {
 
         ui.heading(getString(R.string.health_heading));
         ui.text(getString(R.string.health_text));
-        healthState = ui.text("");
-        ui.button(getString(R.string.health_allow), () -> requestPermissions(HEALTH, ASK_HEALTH));
+        healthState = ui.state("");
+        ui.button(getString(R.string.health_allow), this::askHealth);
 
         ui.heading(getString(R.string.usage_heading));
         ui.text(getString(R.string.usage_text));
-        usageState = ui.text("");
+        usageState = ui.state("");
         ui.button(getString(R.string.usage_allow), () -> {
             askedUsage = true;
             startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
@@ -120,6 +121,13 @@ public final class SettingsActivity extends Activity {
         int count = store.apps().size();
         apps.setText(count == 0 ? getString(R.string.apps_none) : getString(R.string.apps_some, count));
         forget.setVisibility(store.page().isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /** Asks only for what is still missing; with nothing missing, opens the place where it can be taken back. */
+    private void askHealth() {
+        String[] missing = Arrays.stream(HEALTH).filter(p -> !HealthReader.allowed(this, p)).toArray(String[]::new);
+        if (missing.length == 0) openSettings(ASK_HEALTH);
+        else requestPermissions(missing, ASK_HEALTH);
     }
 
     private String state(boolean allowed) {
@@ -207,15 +215,19 @@ public final class SettingsActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         refresh();
-        boolean granted = false;
-        for (int r : results) granted |= r == PackageManager.PERMISSION_GRANTED;
-        if (granted || results.length == 0) return;
-        // After two refusals Android no longer asks: the only way left is its settings.
+        if (results.length == 0) return;
+        for (int i = 0; i < results.length; i++) {
+            if (results[i] == PackageManager.PERMISSION_GRANTED || shouldShowRequestPermissionRationale(names[i])) return;
+        }
+        openSettings(request); // after two refusals Android no longer asks: the only way left is its settings
+    }
+
+    private void openSettings(int request) {
         Intent settings = request == ASK_HEALTH
             ? new Intent("android.health.connect.action.HEALTH_HOME_SETTINGS") // no constant in the SDK
             : new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-        if (shouldShowRequestPermissionRationale(names[0])) return;
+
         try {
             startActivity(settings);
         } catch (RuntimeException e) {

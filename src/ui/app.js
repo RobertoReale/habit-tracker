@@ -13,6 +13,7 @@
   /** The Android app, when the page runs inside it: it keeps the data, the reminder and the values of the phone. */
   var phone = root.TrackerApp || null;
   var darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  var deviceLanguages = navigator.languages;
 
   var adapter = StorageApi.createStorageAdapter();
   var prefs = adapter.loadPrefs();
@@ -83,14 +84,24 @@
   /** `theme`: dark, light, or auto to follow the device. */
   function applyTheme(theme) {
     prefs.theme = ['dark', 'light'].indexOf(theme) === -1 ? 'auto' : theme;
-    var shown = prefs.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : prefs.theme;
+    var info = phone ? phoneInfo() : {};
+    var isDark = typeof info.dark === 'boolean' ? info.dark : darkQuery.matches;
+    var shown = prefs.theme === 'auto' ? (isDark ? 'dark' : 'light') : prefs.theme;
     document.documentElement.setAttribute('data-theme', shown);
     if (phone) phone.look(shown);
   }
 
+  /** In the Android app the language is the one Android keeps for the app: it can also be changed from the phone's settings. */
+  function readPhoneLanguage() {
+    var info = phone ? phoneInfo() : {};
+    if (!info.languages) return;
+    deviceLanguages = info.languages;
+    prefs.language = info.language ? I18n.pick('', [info.language]) : '';
+  }
+
   /** The words of the page outside the views: tabs and header. */
   function applyLanguage() {
-    I18n.setLanguage(I18n.pick(prefs.language || root.TRACKER_DEFAULT_LANG, navigator.languages));
+    I18n.setLanguage(I18n.pick(prefs.language || root.TRACKER_DEFAULT_LANG, deviceLanguages));
     document.documentElement.lang = I18n.language();
     Array.prototype.forEach.call(document.querySelectorAll('[data-tr]'), function (el) {
       el.textContent = tr(el.getAttribute('data-tr'));
@@ -2344,7 +2355,7 @@
     var m = state.modalItem;
     var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
     var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
-      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id;
+      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
     });
     // Screen time and items with details cannot change block.
     var lockBlock = m.item_id === 'met_screen' || hasChildren;
@@ -2971,6 +2982,7 @@
     } else if (action === 'reset-local') {
       if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.'))) {
         reloadFrom(adapter.resetLocalData());
+        tellLogged();
       }
     }
   }
@@ -3040,6 +3052,7 @@
 
     /** Number fields are saved on leaving the field, so a half-typed "7:" is not parsed. */
     function commitNumber(el) {
+      el.removeAttribute('data-draft');
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
       var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
@@ -3071,9 +3084,13 @@
       var label = box.querySelector('.metric-label');
       var pill = label.querySelector('.auto-pill');
       if (pill) pill.remove();
-      var field = isMetric ? 'item:' + el.getAttribute('data-metric-id') : el.id === 'sleep-input' ? 'sleep_hours' : 'screen_hours';
+      var field = fieldOfInput(el);
       label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
+
+    document.addEventListener('focusout', function (e) {
+      if (e.target.isConnected && e.target.hasAttribute('data-draft')) commitNumber(e.target);
+    });
 
     document.addEventListener('change', function (e) {
       var id = e.target.id;
@@ -3120,14 +3137,15 @@
       } else if (id === 'pref-language') {
         prefs.language = e.target.value;
         adapter.savePrefs(prefs);
-        applyLanguage();
         if (phone) phone.language(prefs.language);
+        applyLanguage();
         localizeItems(state.configItems);
         render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         phone.setReminder(document.getElementById('pref-reminder').checked, document.getElementById('pref-reminder-time').value || '21:30');
         render();
       } else if (id === 'm-parent') {
+        if (e.target.value) document.getElementById('m-type').value = 'boolean';
         updateModalFields();
       } else if (e.target.name === 'm-block') {
         document.getElementById('m-type').value = { symptoms: 'scale_0_3', metrics: 'number', habits: 'boolean' }[e.target.value];
@@ -3207,7 +3225,6 @@
   }
 
   function restoreBackup(file) {
-    leaveDemo();
     file.text().then(function (text) {
       var parsed;
       try {
@@ -3217,14 +3234,17 @@
       }
       var backup = Analytics.normalizeBackup(parsed);
       if (!backup.ok) throw new Error(backup.error);
+      leaveDemo();
       var current = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
       if (!window.confirm(tr('The backup contains {days} days and {items} items. It will replace the {current} days you have now. Continue?', {
         days: backup.days, items: backup.data.configItems.length, current: current
       }))) return null;
       return adapter.importBackup(backup.data).then(function (data) {
         state.picker = null;
+        prefs.setupDone = true;
         markBackup();
         reloadFrom(data);
+        tellLogged();
         updateSyncBadge();
         window.alert(tr('Backup restored.'));
       });
@@ -3234,7 +3254,6 @@
   }
 
   function importSleep(files) {
-    leaveDemo();
     Promise.all(files.map(function (f) { return f.text(); })).then(function (texts) {
       var byDate = {};
       var firstError = '';
@@ -3248,6 +3267,7 @@
         window.alert(tr(firstError || 'No nights of sleep found.'));
         return;
       }
+      leaveDemo();
       var overwritten = entries.filter(function (en) {
         var c = state.coreMap[en.date];
         return c && Analytics.hasValue(c.sleep_hours) && Number(c.sleep_hours) !== en.sleep_hours;
@@ -3309,10 +3329,10 @@
   /** What the Android app left in the address. It waits for the first good load, so it is never lost. */
   function takePhoneValues() {
     if (!phoneValues || state.demo || state.picker) return;
-    var missing = Analytics.phoneItemsToAdd(phoneValues, state.configItems);
+    var missing = Analytics.phoneItemsToAdd(phoneValues, state.today, state.configItems);
     if (missing.length > 0) {
-      Seed.withSuggestions(state.configItems).forEach(function (v) {
-        if (missing.indexOf(v.item_id) === -1) return;
+      missing.forEach(function (id) {
+        var v = Seed.itemOf(id);
         setItemActive(v, true);
         state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
       });
@@ -3326,18 +3346,24 @@
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));
   }
 
+  function fieldOfInput(el) {
+    return { 'sleep-input': 'sleep_hours', 'screen-input': 'screen_hours' }[el.id] || el.id.replace('metric-', 'item:');
+  }
+
   function keepDraft(redraw) {
     var typing = document.activeElement;
     var draft = typing && typing.classList.contains('stepper-input') ? { id: typing.id, value: typing.value } : null;
     if (draft && typing.value !== typing.defaultValue) {
       // An automatic value arriving now must not take the field away.
-      var field = { 'sleep-input': 'sleep_hours', 'screen-input': 'screen_hours' }[draft.id] || draft.id.replace('metric-', 'item:');
-      state.autoEdit[state.selectedDate + ' ' + field] = true;
+      state.autoEdit[state.selectedDate + ' ' + fieldOfInput(typing)] = true;
+      draft.changed = true;
     }
     redraw();
     var input = draft && document.getElementById(draft.id);
     if (!input) return;
     input.value = draft.value;
+    // For the browser this text was already there, so it would not report the change when leaving the field.
+    if (draft.changed) input.setAttribute('data-draft', '');
     if (document.activeElement !== input) input.focus();
   }
 
@@ -3367,6 +3393,7 @@
   }
 
   function init() {
+    readPhoneLanguage();
     applyLanguage();
     applyTheme(prefs.theme);
     adapter.onSyncStatus(function (status, detail) {
@@ -3425,8 +3452,13 @@
       back: goBack,
       resume: function () {
         refreshToday();
+        var before = I18n.language();
+        readPhoneLanguage();
+        applyLanguage();
+        applyTheme(prefs.theme);
+        if (I18n.language() !== before) localizeItems(state.configItems);
         takeFromPhone();
-        if (state.activeTab === 'settings' || state.phoneStep) render();
+        if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();

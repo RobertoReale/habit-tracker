@@ -128,9 +128,14 @@
     });
   }
 
-  /** The name an item comes with, or '' for one added by the user. */
-  function nameOf(id) {
+  /** An item as it comes, hidden, or null for one added by the user. */
+  function itemOf(id) {
     var found = INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).filter(function (v) { return v.item_id === id; })[0];
+    return found ? Object.assign({}, found, { active: false }) : null;
+  }
+
+  function nameOf(id) {
+    var found = itemOf(id);
     return found ? found.name : '';
   }
 
@@ -286,6 +291,7 @@
     GROUPS: GROUPS,
     // With a list of your own (personal/items.json) the items are already chosen.
     STARTER_SETS: INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS ? STARTER_SETS : null,
+    itemOf: itemOf,
     nameOf: nameOf,
     withSuggestions: withSuggestions,
     TIMES_OF_DAY: TIMES_OF_DAY,

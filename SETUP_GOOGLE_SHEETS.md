@@ -1,6 +1,8 @@
 # Set up the tracker on Google Sheets
 
-You will end up with a private web page, the same on phone and PC, that saves to a Google Sheet of yours. It takes about ten minutes, **on a computer**.
+You need this only to have the same data on phone and PC. For one device, the [Android app](ANDROID_APP.md) or [`dist/tracker.html`](dist/tracker.html) work on their own.
+
+You will end up with a private web page that saves to a Google Sheet of yours. It takes about ten minutes, **on a computer**.
 
 The files to copy are in `dist/gas/`. If you built a version with your own items, use the ones in `gas/` instead.
 
@@ -34,57 +36,15 @@ Open the same URL on your phone, with the same Google account.
 
 It is a link to the page: depending on the phone it may open inside the browser. If you have several Google accounts and get an access error, open the page in a browser profile that uses only the right account.
 
-On Android, the app below does more: a daily reminder, and values that fill themselves in. On an iPhone, set a daily alarm or calendar event.
+On Android, the [app](ANDROID_APP.md#use-the-app-with-a-google-sheet) does more: a daily reminder, and sleep, steps, resting heart rate and time in apps that fill themselves in. On an iPhone, set a daily alarm or calendar event.
 
-## The Android app (optional)
+## Move your days to Google
 
-A small app (Android 14 or later) that:
+In the local version, or in the Android app: **⚙ → Backup → Download backup**. In the Google version: **⚙ → Backup → Restore backup**. Restoring replaces everything that is there.
 
-- sends a **daily reminder**;
-- fills in **Screen time** with the hours spent in the apps you choose;
-- fills in **sleep** and **steps** from Health Connect, where the app of your watch or band saves them (Google Health does, for Fitbit);
-- opens your page from its icon.
+## Import older nights from Fitbit
 
-It has no internet access and needs no password or key. Each time you open the tracker from its icon or from the reminder, it opens your page in the browser and adds the daily totals of the last 14 days to the address, after the `#`. That part of an address stays in the browser: your page reads it, removes it and saves the values. So open the tracker from the app, not from an old link.
-
-### Get it
-
-Download `habit-tracker.apk` from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest), or build it yourself. On a computer with Node.js, a JDK (17 or later) and the Android SDK (platform `android-36`, build tools `36.0.0`), with `JAVA_HOME` and `ANDROID_HOME` set:
-
-```bash
-npm run build:apk
-```
-
-The app is `android/build/habit-tracker.apk`. An app you built cannot update one from the releases, because the signing key is different: uninstall the other first. The first time, your key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.
-
-### Install it
-
-1. On the phone, turn on **Developer options → USB debugging**, connect the cable and run `adb install -r habit-tracker.apk`. Or copy the file to the phone and open it.
-2. Open **Habit Tracker** and follow the five steps: paste the address of your page (the one that ends with `/exec`), choose the time of the reminder and allow what you want filled in. Every permission is optional.
-3. If the switch for usage access is grey, open the phone's **Settings → Apps → Habit Tracker → ⋮ → Allow restricted settings** and try again.
-4. For sleep and steps from a Fitbit, turn on Health Connect in the Google Health app too.
-
-If sleep arrives but steps don't, open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band: Health Connect counts steps only from the apps in that list.
-
-Steps are saved only if the **Steps** item is on in **Items**, in thousands. To change the settings later, hold the app's icon and choose **Settings**.
-
-### What to know
-
-- A value you typed, or an automatic one you emptied, stays as it is. Values filled in by the app show **auto**.
-- Android remembers which apps you used for only a few days. The app saves the totals twice a day on the phone, so opening the tracker every now and then is enough: up to 14 days are filled in.
-- The browser may keep the address, with those totals, in its history, which may be synced with your account.
-- After you change the apps to count, the last few days are counted again with the new list.
-- Today's values are partial, and are updated the next time you open the tracker from the app.
-- Naps are not counted as sleep.
-- Hours imported from Online Time Diary are added to the hours in apps. If you import them, leave Chrome out of the apps to count, or the same time may count twice.
-
-## Move data from the PC to Google
-
-In the local version: **Items → Download backup**. In the Google version: **Items → Restore backup**. Restoring replaces everything that is there.
-
-## Import sleep from Fitbit
-
-**Items → Import Fitbit sleep** accepts:
+New nights arrive by themselves through the Android app. This is only for the ones before you started. **⚙ → Bring in older data → Nights from Fitbit** accepts:
 
 - the `sleep-….json` files from [Google Takeout](https://takeout.google.com), several at once if you like;
 - a CSV with a date column and one with minutes or hours of sleep.
@@ -93,15 +53,14 @@ Before importing, the app shows how many nights it found and how many would repl
 
 ## Import screen time from Online Time Diary
 
-In the Online Time Diary browser extension, export a backup (a `.json` file). Then, in **Items → Backup and
-export**, choose what counts as screen time (**Social media only**, **YouTube only** or **All online time**) and
-press **Import Online Time Diary**.
+In the Online Time Diary browser extension, export a backup (a `.json` file). Then, in **⚙ → Bring in older data**, choose what counts as screen time (**Social media only**, **YouTube only** or **All online time**) and pick the file.
 
 - Only the daily totals are read: no sites, page titles or searches.
 - The hours go into **Screen time** as time on the PC, added to any phone time filled in automatically.
 - A value you typed, or an automatic one you emptied, stays as it is. Before importing, the app shows how many days it
   found, how many will change and how many keep your value.
 - The day of the export is imported too; importing a later backup updates it.
+- The hours are added to the time in apps counted by the Android app. If you import them, leave Chrome out of the apps to count, or the same time may count twice.
 - The **Screen time** item must be visible: if it is hidden, show it again in **Items** first.
 
 ## Update to a new version

@@ -148,6 +148,7 @@
     var statusListener = null;
     var inFlight = null;
     var bootstrapping = false;
+    var restoring = false;
 
     function notify(status, detail) {
       if (typeof statusListener === 'function') statusListener(status, detail || '');
@@ -159,8 +160,8 @@
 
     function isValidDb(db) {
       return Boolean(
-        db && Array.isArray(db.configItems) && db.configItems.length > 0 &&
-        Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
+        // An empty list is fine: mood and sleep are always there.
+        db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
       );
     }
 
@@ -178,6 +179,12 @@
       return isValidDb(db) ? db : newDb();
     }
 
+    function cannotSave() {
+      return phoneStore()
+        ? 'The phone cannot save: free some space, then try again.'
+        : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.';
+    }
+
     function writeDb(db) {
       var ok = writeJson(dbKey(), {
         configItems: db.configItems,
@@ -186,9 +193,7 @@
       });
       if (!gasMode) {
         if (ok) notify('saved');
-        else notify('error', phoneStore()
-          ? 'The phone cannot save: free some space, then try again.'
-          : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.');
+        else notify('error', cannotSave());
       }
       return ok;
     }
@@ -271,7 +276,7 @@
       if (inFlight) return inFlight;
       // Wait during the initial load: otherwise the response might miss a change already
       // removed from the queue, and it would look lost on screen.
-      if (bootstrapping) return Promise.resolve();
+      if (bootstrapping || restoring) return Promise.resolve();
 
       var sent = readOutbox();
       if (outboxIsEmpty(sent)) {
@@ -404,9 +409,13 @@
     function importBackup(data) {
       if (!gasMode) {
         removeKey(DEMO_DB_KEY);
-        writeDb(data);
-        return Promise.resolve(snapshot(readDb()));
+        if (writeDb(data)) return Promise.resolve(snapshot(readDb()));
+        // What is on disk is still the data of before: go back to it.
+        delete memoryStore[LOCAL_DB_KEY];
+        return Promise.reject(new Error(cannotSave()));
       }
+      // Changes still in the queue must not reach the sheet after the restored data.
+      restoring = true;
       notify('saving');
       return (inFlight || Promise.resolve())
         .then(function () {
@@ -415,12 +424,15 @@
         .then(function (res) {
           // A restore replaces everything, including changes still in the queue.
           removeKey(OUTBOX_KEY);
+          restoring = false;
           writeDb(res);
           notify('saved');
           return snapshot(res);
         })
         .catch(function (err) {
+          restoring = false;
           notify('error', err.message);
+          retryTimer = setTimeout(flush, RETRY_MS);
           throw err;
         });
     }

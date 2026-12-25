@@ -1,0 +1,74 @@
+# The Android app
+
+For Android 14 or later. It works on its own: no account, no server, and no internet access at all.
+
+## Install it
+
+1. On the phone, open the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest) and download `habit-tracker.apk`.
+2. Open the file. Android asks once to allow installing apps from your browser: allow it, then press **Install**.
+3. Open **Habit Tracker**, choose a starting list and you are done.
+
+To update, install the new file over the old app: your days stay. Uninstalling deletes them, so download a backup first (**⚙ → Backup**).
+
+## What the phone can fill in
+
+All of it is optional. Open **⚙ → Filled in by itself → Choose what to fill in**.
+
+| Value | Where it comes from |
+| :--- | :--- |
+| Sleep, steps, resting heart rate | Health Connect, where the app of your watch or band saves them |
+| Time in apps | Android's own usage data, only for the apps you choose |
+
+- **With a Fitbit or a Pixel Watch**, turn Health Connect on once in the Google Health app: **Connections → Partner apps → Health Connect**.
+- Values arrive each time you open the app, for the last 14 days. Today's are partial until the day is over.
+- A value you typed, or an automatic one you emptied, always stays as it is.
+- The items these values need (**Steps**, **Resting heart rate**, **Screen time**) are added to your list the first time. If you hide one, it stays hidden and is no longer filled in.
+- Naps are not counted as sleep.
+
+### "App was denied access"
+
+Android blocks usage access for apps that do not come from a store, until you allow it once:
+
+1. Open the phone's **Settings → Apps → Habit Tracker**.
+2. Tap **⋮** at the top right, then **Allow restricted settings**. The entry appears only after Android has refused once.
+3. Go back to the app and press **Allow usage access** again.
+
+### If something does not arrive
+
+- **Sleep arrives but steps don't:** open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band. Health Connect counts steps only from the apps in that list.
+- **Nothing arrives:** check in Health Connect that the app of your watch or band is allowed to write.
+- **Time in apps is missing for older days:** Android remembers it for only a few days. The app saves the totals twice a day, so it starts from when you allowed it.
+
+## Daily reminder
+
+**⚙ → Evening reminder**: turn it on and choose the time. It does not ring on a day you have already filled in.
+
+## Phone and computer
+
+The days are saved in the app's private storage, which other apps cannot read. If Android's backup is on and the phone has a screen lock, they are also in its encrypted backup and move to a new phone with it.
+
+To see them on a computer you can:
+
+- **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Backup**), or the other way round;
+- **have the same data everywhere**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
+
+### Use the app with a Google Sheet
+
+Set up the page first, then in the app open **⚙ → Use a Google Sheet**, paste the address that ends with `/exec` and press **Use this page**. From then on the icon and the reminder open that page in the browser, where you are already signed in. If you had days on the phone, download a backup first and restore it in the page. **Stop using the Google Sheet** goes back to the days on the phone.
+
+What changes with a Google Sheet:
+
+- The app adds the daily totals of the last 14 days to the address, after the `#`. That part stays in the browser: your page reads it, removes it and saves the values. So open the tracker from the app, not from an old link.
+- The browser may keep the address, with those totals, in its history, which may be synced with your account.
+- The reminder comes every day, because the app cannot know what you wrote on the page.
+- To change the settings of the app, hold its icon and choose **Settings**, or use the button in the settings of the page.
+
+## Build it yourself
+
+On a computer with Node.js, a JDK (17 or later) and the Android SDK (platform `android-36`, build tools `36.0.0`), with `JAVA_HOME` and `ANDROID_HOME` set:
+
+```bash
+npm run build:apk
+```
+
+The app is `android/build/habit-tracker.apk`. An app you built cannot update one from the releases, because the signing key is different: uninstall the other first. The first time, your key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.

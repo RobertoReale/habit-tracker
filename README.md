@@ -1,20 +1,22 @@
 # Habit Tracker
 
-A simple habit tracker: pick what you want to follow, tick it off every day, and see how it goes. Free, no account, no ads. It runs from a single HTML file, or on your own Google Sheet to sync phone and PC.
+A simple habit tracker: pick what you want to follow, tick it off every day, and see how it goes. Free, no account, no ads, no tracking. In English and Italian.
 
-| Today | Month |
-| :---: | :---: |
-| <img src="docs/today.png" alt="Today view on a phone" width="260"> | <img src="docs/month.png" alt="Month grid on a PC" width="620"> |
+**[Get the Android app](https://github.com/RobertoReale/habit-tracker/releases/latest)**: install it, pick a starting list, done. Or open one HTML file on a computer.
 
-| Filled in by the phone | Stats |
+| Start | Today | Settings |
+| :---: | :---: | :---: |
+| <img src="docs/start.png" alt="First run: ready-made lists to choose from" width="260"> | <img src="docs/today.png" alt="Today view on a phone" width="260"> | <img src="docs/settings.png" alt="Settings with reminder, automatic values and language" width="260"> |
+
+| Month | Numbers over time |
 | :---: | :---: |
-| <img src="docs/auto.png" alt="Sleep, screen time and steps marked as automatic" width="260"> | <img src="docs/stats.png" alt="Stats page on a PC with averages and a chart" width="620"> |
+| <img src="docs/month.png" alt="Month grid on a PC" width="440"> | <img src="docs/numbers.png" alt="Monthly averages and charts of sleep and resting heart rate" width="440"> |
 
 *Every screenshot uses the built-in demo or sample values: no real data.*
 
 ## What you can track
 
-You choose the list on the first run and can change it any time. Some of the built-in suggestions:
+On the first run you pick one or more ready-made lists (the basics, sleep and calm, study and work, home and people, how your body feels) or single items, and you can change everything later. Some of the built-in suggestions:
 
 | Group | Suggestions |
 | :--- | :--- |
@@ -23,47 +25,51 @@ You choose the list on the first run and can change it any time. Some of the bui
 | Social & leisure | See friends, Family time, Movies & TV, Gaming, Play music |
 | Home | Clean, Cook, Laundry, Shopping |
 | Symptoms (optional) | Headache, Fatigue, Back pain, Stomach ache, Allergy |
-| Numbers (optional) | Screen time, Coffees, Steps |
+| Numbers (optional) | Screen time, Coffees, Steps, Resting heart rate |
 
 ## Features
 
-- **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Each item can be a plain tick or an intensity scale, 0–3 or 0–10.
+- **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Symptoms can be a plain tick or an intensity scale, 0–3 or 0–10, and can have details, such as what it was about.
 - **Month**: the whole month on one page, with sleep and mood lined up with the days.
 - **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports. Can be printed to PDF.
+- **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
 - **Notes**: all in one list, with search.
 - **Items**: add, rename, reorder or hide items. Hiding never deletes history.
-- Backup and restore, CSV export, Fitbit sleep import, screen time import from the Online Time Diary browser extension, dark and light theme.
+- **Settings**: language, colors, reminder, backup and restore, CSV export, older nights from Fitbit, hours from the Online Time Diary browser extension.
 
-## Try it
+## Choose how to use it
 
-Download [`dist/tracker.html`](dist/tracker.html), double-click it and press **View the demo first**. Nothing to install.
+| | Where your days are | Set up |
+| :--- | :--- | :--- |
+| **Android app** | On the phone | Install the `.apk` from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest) |
+| **One HTML file** | In that browser | Download [`dist/tracker.html`](dist/tracker.html) and double-click it |
+| **Your own Google Sheet** | In your Google Drive, the same on phone and PC | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) |
 
-In this mode the data lives only in that browser: clearing your browsing data deletes it, so download a backup from **Items** now and then: after two weeks of days without one, the page reminds you.
+You can start with one and move later: download a backup in the first and restore it in the other. To look around first, press **See an example first**.
 
-## Use it on phone and PC
-
-It takes about ten minutes and a Google account: follow the [setup guide](SETUP_GOOGLE_SHEETS.md). The data goes into a Google Sheet of yours, and only you can open the page.
+In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 
 ## Android app
 
-An optional small [app](SETUP_GOOGLE_SHEETS.md#the-android-app-optional) for Android 14 or later, to use with the Google version. It shows a daily reminder and fills in screen time, sleep and steps from the phone, without ever replacing what you typed. Download it from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest).
+For Android 14 or later, without internet access. It adds a daily reminder, silent on the days you have already filled in, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
 
-| Settings | Daily reminder |
+| Settings of the phone | Daily reminder |
 | :---: | :---: |
-| <img src="docs/android-settings.png" alt="The five steps of the app's settings" width="260"> | <img src="docs/android-reminder.png" alt="The reminder among the notifications" width="260"> |
+| <img src="docs/android-settings.png" alt="Reminder and permissions in the app" width="260"> | <img src="docs/android-reminder.png" alt="The reminder among the notifications" width="260"> |
 
 ## Privacy
 
 - The code contacts no project server, uses no external libraries and does no tracking.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
-- The Android app has no internet access: it hands its daily totals to your page in the browser.
+- The Android app has no internet access. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
 - Browser data and backup files are **not encrypted**: anyone using your device can read them.
 
 ## Limits
 
-- No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app and the Google version.
+- No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
+- Phone and computer show the same data only with the Google Sheet.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
 - If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.
@@ -73,7 +79,7 @@ An optional small [app](SETUP_GOOGLE_SHEETS.md#the-android-app-optional) for And
 Only Node.js 20 or later is needed; there are no dependencies to install.
 
 ```bash
-npm test         # stats, automatic values, storage and backend tests
+npm test         # stats, automatic values, translations, storage and backend tests
 npm run build    # rebuilds dist/
 npm run check    # checks that dist/ matches the sources
 npm run build:apk   # Android app; needs a JDK and the Android SDK
@@ -82,17 +88,20 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 | Folder | Content |
 | :--- | :--- |
 | `src/core/` | Calculations, file parsing and the rule for automatic values, no interface |
+| `src/i18n/` | Translations |
 | `src/data/` | Initial items and demo data |
 | `src/ui/` | Interface, SVG charts and browser storage |
 | `src/gas/` | Google Apps Script backend |
-| `android/` | Android app, in Java without libraries |
+| `android/` | Android app, in Java without libraries: it shows the page of `dist/` packed inside |
 | `dist/` | Ready-to-use files, generated by the build |
 
-**Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_IDS` the ones already on, `GROUPS` the headings.
+**Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings.
 
-**Automatic values.** Sleep, screen time and numbers can be filled in by the code, through `queueAutoValues` in [`src/ui/storage-adapter.js`](src/ui/storage-adapter.js). [`src/core/auto.js`](src/core/auto.js) decides, the same in the page and in `Code.gs`: a field follows the automatic value only while it is empty or still equal to the previous automatic value, so a typed value, or an automatic one you emptied, stays. Phone and PC screen time are added up; sleep is rounded to a quarter of an hour. The last automatic value of each source is kept, as JSON, in the `auto` column of `Daily_Core`, with the list of the fields changed by hand (`typed`). Such values show an `auto` pill in **Today**, and a day with only automatic values does not count as logged. The Online Time Diary import (`parseTimeDiaryBackup` in [`src/core/analytics.js`](src/core/analytics.js)) queues PC screen time this way, and so do the values of the Android app (`parsePhoneValues`).
+**Languages.** The texts are in English in the code, inside `tr()`. A translation is a file like [`src/i18n/it.js`](src/i18n/it.js), added to `LANGUAGES` in [`src/core/i18n.js`](src/core/i18n.js) and to the build, plus `android/res/values-xx/`. A test finds missing texts.
 
-**Your own initial list.** Create `personal/items.json` in the same format as `DEFAULT_CONFIG_ITEMS`. `npm run build` will also create `local_preview.html` and `gas/` with your items. All of them are ignored by git.
+**Automatic values.** Sleep, screen time and numbers can be filled in by the code, through `queueAutoValues` in [`src/ui/storage-adapter.js`](src/ui/storage-adapter.js). [`src/core/auto.js`](src/core/auto.js) decides, the same in the page and in `Code.gs`: a field follows the automatic value only while it is empty or still equal to the previous automatic value, so a typed value, or an automatic one you emptied, stays. Phone and PC screen time are added up; sleep is rounded to a quarter of an hour. The last automatic value of each source is kept, as JSON, in the `auto` column of `Daily_Core`, with the list of the fields changed by hand (`typed`). Such values are one line in **Today**, with a button to correct them, and a day with only automatic values does not count as logged. The Online Time Diary import (`parseTimeDiaryBackup` in [`src/core/analytics.js`](src/core/analytics.js)) queues PC screen time this way, and so do the values of the Android app (`parsePhoneValues`).
+
+**Your own initial list.** Create `personal/items.json` in the same format as `DEFAULT_CONFIG_ITEMS`. `npm run build` will also create `local_preview.html` and `gas/` with your items, and `npm run build:apk -- --custom` an app that starts from them. All of them are ignored by git.
 
 ## License
 
