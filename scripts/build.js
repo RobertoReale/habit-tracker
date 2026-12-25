@@ -12,7 +12,7 @@ var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 var seed = require('../src/data/seed.js');
-var version = require('../package.json').version;
+var pkg = require('../package.json');
 
 var ROOT = path.resolve(__dirname, '..');
 var PERSONAL_CONFIG = path.join(ROOT, 'personal', 'items.json');
@@ -34,18 +34,29 @@ function personalExtra(customConfig) {
   return customConfig && fs.existsSync(PERSONAL_EXTRA) ? '\n' + fs.readFileSync(PERSONAL_EXTRA, 'utf8').replace(/\r\n/g, '\n') : '';
 }
 
+/**
+ * The sync with Google Drive appears once "googleClientId" is in package.json. That code is public, it only
+ * says which app is asking.
+ */
+function googleJs() {
+  return "globalThis.TRACKER_GOOGLE_CLIENT = '" + pkg.googleClientId + "';\n" +
+    "globalThis.TRACKER_PAGE = '" + pkg.homepage + "';\n" +
+    'globalThis.TRACKER_SYNC = ' + Boolean(pkg.googleClientId) + ';\n';
+}
+
 function buildHtml(customConfig) {
   var configJs = customConfig
     ? 'globalThis.TRACKER_CUSTOM_CONFIG = ' + JSON.stringify(customConfig).replace(/</g, '\\u003c') + ';\n'
     : '';
   var html = read('src/ui/template.html');
   html = inject(html, '/* __INJECT_CSS__ */', read('src/ui/styles.css'));
-  html = inject(html, '/* __INJECT_I18N_JS__ */', "globalThis.TRACKER_VERSION = '" + version + "';\n" + read('src/i18n/it.js') + '\n' + read('src/core/i18n.js'));
+  html = inject(html, '/* __INJECT_I18N_JS__ */', "globalThis.TRACKER_VERSION = '" + pkg.version + "';\n" + googleJs() + read('src/i18n/it.js') + '\n' + read('src/core/i18n.js'));
   html = inject(html, '/* __INJECT_SEED_JS__ */', configJs + read('src/data/seed.js'));
   html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js'));
   html = inject(html, '/* __INJECT_ANALYTICS_JS__ */', read('src/core/analytics.js'));
   html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js'));
   html = inject(html, '/* __INJECT_STORAGE_JS__ */', read('src/ui/storage-adapter.js') + personalExtra(customConfig));
+  html = inject(html, '/* __INJECT_SYNC_JS__ */', read('src/core/sync.js') + '\n' + read('src/ui/cloud.js'));
   html = inject(html, '/* __INJECT_APP_JS__ */', read('src/ui/app.js'));
 
   html.replace(/<script>([\s\S]*?)<\/script>/g, function (_, code) {

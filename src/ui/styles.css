@@ -2348,6 +2348,23 @@ body.picking .app-main {
   font-size: 13px;
 }
 
+.cloud-state {
+  margin-bottom: 8px;
+}
+
+.cloud-state strong {
+  color: var(--positive);
+}
+
+.cloud-state.warn strong {
+  color: var(--warn);
+}
+
+.cloud-state small {
+  display: block;
+  color: var(--text-muted);
+}
+
 .source-list {
   list-style: none;
   margin: 0 0 12px;

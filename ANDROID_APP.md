@@ -1,6 +1,6 @@
 # The Android app
 
-For Android 14 or later. It works on its own: no account, no server, and no internet access at all.
+For Android 14 or later. It works on its own: no account and no server.
 
 ## Install it
 
@@ -52,9 +52,21 @@ To see them on a computer you can:
 - **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Backup**), or the other way round;
 - **have the same data everywhere**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
 
+A third way, **Sync with Google**, needs one button on each device. It is ready in the code and not switched on in the releases yet: see [Switch on the sync](#switch-on-the-sync).
+
+## Start again from zero
+
+**⚙ → Demo and reset → Start again from zero** deletes the days and the items, then asks what to keep track of, as on the first day. The dialog also offers a backup first.
+
 ### Use the app with a Google Sheet
 
-Set up the page first, then in the app open **⚙ → Use a Google Sheet**, paste the address that ends with `/exec` and press **Use this page**. From then on the icon and the reminder open that page in the browser, where you are already signed in. If you had days on the phone, download a backup first, restore it in the page and choose **Put them together**.
+The days on the phone and those in the Sheet are in two separate places. Set up the page first. Then, in the app:
+
+1. If you already have days on the phone, download a backup, restore it in the page and choose **Put them together**.
+2. Open **⚙ → Choose what to fill in**, go to the end and press **I have my own page on Google**.
+3. Paste the address that ends with `/exec` and press **Use this page**.
+
+From then on the icon and the reminder open that page in the browser, where you are already signed in.
 
 To come back: close the page with ✕ or the back gesture. The app then offers the page, its settings, or **Stop using the Google Sheet**, which goes back to the days on the phone.
 
@@ -74,3 +86,15 @@ npm run build:apk
 ```
 
 The app is `android/build/habit-tracker.apk`. An app you built cannot update one from the releases, because the signing key is different: uninstall the other first. The first time, your key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.
+
+## Switch on the sync
+
+**Sync with Google** works only when Google knows the app, so whoever publishes a copy of this project registers it once, for free:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/) create a project and enable the **Google Drive API**.
+2. In **Google Auth Platform**, fill in **Branding** (name, email, home page, privacy page), choose **External** under **Audience** and press **Publish app**: while it is in testing, the access expires every seven days. Under **Data access** add only the scope `https://www.googleapis.com/auth/drive.appdata`.
+3. Under **Clients** create one of type **Android**, with the package `io.github.habittracker` and the SHA-1 of your signing key, which the build prints at the end.
+4. Create another one of type **Web application**, with the address of your page as **Authorized JavaScript origin** (for example `https://name.github.io`).
+5. Put the ID of the web client in `googleClientId` and the address of the page in `homepage`, both in `package.json`, then build again. The ID is not a secret.
+
+The app asks for no other access to Drive, and the file is not visible among yours. Every value carries the time it changed: when two devices differ, the last change wins, and a typed value always wins over an automatic one.

@@ -41,6 +41,8 @@ public final class SettingsActivity extends Activity {
 
     private Store store;
     private EditText page;
+    private Button havePage;
+    private Button usePage;
     private Switch reminder;
     private Button time;
     private TextView blocked;
@@ -91,13 +93,22 @@ public final class SettingsActivity extends Activity {
 
         ui.heading(getString(R.string.page_heading));
         ui.text(getString(R.string.page_text));
+        // Few have one: the field appears only for those who ask for it.
+        havePage = ui.button(getString(R.string.page_have), () -> showPageField(true));
         page = ui.field("https://script.google.com/macros/s/…/exec", store.page());
         page.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        ui.button(getString(R.string.page_use), this::usePage);
+        usePage = ui.button(getString(R.string.page_use), this::usePage);
         forget = ui.button(getString(R.string.page_forget), this::forgetPage);
+        showPageField(!store.page().isEmpty());
 
         ui.endCard();
         ui.button(getString(R.string.open), this::openTracker);
+    }
+
+    private void showPageField(boolean on) {
+        havePage.setVisibility(on ? View.GONE : View.VISIBLE);
+        page.setVisibility(on ? View.VISIBLE : View.GONE);
+        usePage.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     @Override

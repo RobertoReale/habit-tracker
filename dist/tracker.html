@@ -2360,6 +2360,23 @@ body.picking .app-main {
   font-size: 13px;
 }
 
+.cloud-state {
+  margin-bottom: 8px;
+}
+
+.cloud-state strong {
+  color: var(--positive);
+}
+
+.cloud-state.warn strong {
+  color: var(--warn);
+}
+
+.cloud-state small {
+  display: block;
+  color: var(--text-muted);
+}
+
 .source-list {
   list-style: none;
   margin: 0 0 12px;
@@ -3155,7 +3172,10 @@ body.picking .app-main {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.2.1';
+    globalThis.TRACKER_VERSION = '1.3.0';
+globalThis.TRACKER_GOOGLE_CLIENT = '';
+globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
+globalThis.TRACKER_SYNC = false;
 /** Italian texts of the page: English → Italian. Texts missing here stay in English. */
 (function (root) {
   'use strict';
@@ -3621,8 +3641,25 @@ body.picking .app-main {
     'Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.': 'I tuoi giorni sono nel tuo foglio Google: apri lo stesso indirizzo sul telefono e sul computer per vedere gli stessi dati.',
     'Your days stay in this browser: no account and no server.': 'I tuoi giorni restano in questo browser: nessun account e nessun server.',
     'Your days stay on this phone, and in its encrypted backup if you turned it on: no account and no server.': 'I tuoi giorni restano su questo telefono, e nel suo backup cifrato se lo hai attivato: nessun account e nessun server.',
-    'To move them to another device, download a backup here and restore it there. To always have the same data on phone and computer there is a version that saves in your own Google Sheet: it takes about ten minutes to set up, once.': 'Per portarli su un altro dispositivo, scarica un backup qui e ripristinalo là. Per avere sempre gli stessi dati su telefono e computer c’è una versione che salva in un tuo foglio Google: si prepara una volta sola, in circa dieci minuti.',
-    'Use a Google Sheet': 'Usa un foglio Google',
+    'To move them to another device, download a backup here and restore it there.': 'Per portarli su un altro dispositivo, scarica un backup qui e ripristinalo là.',
+    'With the sync they are also in your Google Drive, in a space only this app can open, and are the same on phone and computer.': 'Con la sincronizzazione sono anche nel tuo Google Drive, in uno spazio che solo questa app può aprire, e sono gli stessi su telefono e computer.',
+    'Sync with Google': 'Sincronizza con Google',
+    'Syncing…': 'Sincronizzo…',
+    'Synced: {date}, {time}': 'Sincronizzato: {date}, {time}',
+    'On the computer open {page} and press “Sync with Google”, with the same account.': 'Sul computer apri {page} e premi “Sincronizza con Google”, con lo stesso account.',
+    'On the phone, press “Sync with Google” in the app, with the same account.': 'Sul telefono, premi “Sincronizza con Google” nell’app, con lo stesso account.',
+    'Sync now': 'Sincronizza ora',
+    'Stop syncing': 'Smetti di sincronizzare',
+    'Stop syncing on this device? The days stay here and in Google, but no longer follow each other.': 'Smettere di sincronizzare su questo dispositivo? I giorni restano qui e in Google, ma non si aggiornano più a vicenda.',
+    'I already use it on another device': 'Lo uso già su un altro dispositivo',
+    'There is nothing in Google yet: choose your items here, and they are saved there too.': 'In Google non c’è ancora niente: scegli qui le tue voci, e saranno salvate anche lì.',
+    'Google asks you to sign in again.': 'Google ti chiede di accedere di nuovo.',
+    'No connection: try again later.': 'Nessuna connessione: riprova più tardi.',
+    'No connection: it tries again by itself.': 'Nessuna connessione: riprova da solo.',
+    'Google does not know this app yet: whoever publishes it has to register it first.': 'Google non conosce ancora questa app: chi la pubblica deve prima registrarla.',
+    'The copy in Google cannot be read.': 'La copia in Google non si riesce a leggere.',
+    'The copy in Google comes from a newer version: update this one.': 'La copia in Google viene da una versione più recente: aggiorna questa.',
+    'This device cannot save.': 'Questo dispositivo non riesce a salvare.',
     'Backup': 'Backup',
     'Your Google Sheet also keeps its own version history.': 'Anche il tuo foglio Google conserva la cronologia delle versioni.',
     'Clearing your browsing data deletes your days too: download a copy now and then.': 'Se cancelli i dati di navigazione spariscono anche i tuoi giorni: scarica una copia ogni tanto.',
@@ -3650,7 +3687,24 @@ body.picking .app-main {
     'List of items': 'Lista delle voci',
     'Back to the initial one. Logged days are kept': 'Torna a quella iniziale. I giorni segnati restano',
     'All logged days': 'Tutti i giorni segnati',
+    'Privacy': 'Privacy',
     'Cannot be undone': 'Non si può annullare',
+    'Start again from zero': 'Ricomincia da zero',
+    'Deletes days and items, then asks what to keep track of': 'Cancella giorni e voci, poi chiede di cosa tenere traccia',
+    'Start again': 'Ricomincia',
+    'This deletes {days} days and {items} items. It cannot be undone.': 'Vengono cancellati {days} giorni e {items} voci. Non si può annullare.',
+    'The values of the watch and the phone come back for the last 14 days, if they are still allowed.': 'I valori dell’orologio e del telefono tornano per gli ultimi 14 giorni, se sono ancora consentiti.',
+    'To change your mind later: restoring it brings everything back.': 'Per poter cambiare idea: ripristinandolo torna tutto.',
+    'Delete only on this device': 'Cancella solo su questo dispositivo',
+    'The sync stops here. Google and the other devices keep their days.': 'Qui la sincronizzazione si ferma. Google e gli altri dispositivi tengono i loro giorni.',
+    'Delete everywhere': 'Cancella ovunque',
+    'Also in Google and on the other synced devices.': 'Anche in Google e sugli altri dispositivi sincronizzati.',
+    'Delete everything': 'Cancella tutto',
+    'Also in your Google Sheet.': 'Anche nel tuo foglio Google.',
+    'Really delete everything and start again?': 'Cancellare davvero tutto e ricominciare?',
+    'Nothing was deleted:': 'Non è stato cancellato niente:',
+    'What you have now is deleted, here and on the other synced devices.': 'Quello che hai adesso viene cancellato, qui e sugli altri dispositivi sincronizzati.',
+    'They are also deleted in Google and on the other synced devices.': 'Vengono cancellati anche in Google e sugli altri dispositivi sincronizzati.',
     'Habit Tracker {version}. Free, no ads, no tracking.': 'Habit Tracker {version}. Gratis, senza pubblicità né tracciamento.',
 
     /* Questions, imports and errors */
@@ -4307,7 +4361,8 @@ body.picking .app-main {
     merge: merge,
     typedFields: typedFields,
     isAutomatic: isAutomatic,
-    parseAuto: parseAuto
+    parseAuto: parseAuto,
+    autoValue: autoValue
   };
 
   root.TrackerAuto = TrackerAuto;
@@ -7648,6 +7703,7 @@ body.picking .app-main {
     var debounceTimer = null;
     var retryTimer = null;
     var statusListener = null;
+    var changeListener = null;
     var inFlight = null;
     var bootstrapping = false;
     var restoring = false;
@@ -7697,6 +7753,7 @@ body.picking .app-main {
       if (!gasMode) {
         if (ok) notify('saved');
         else notify('error', cannotSave());
+        if (changeListener && !isDemo()) changeListener();
       }
       return ok;
     }
@@ -7935,6 +7992,7 @@ body.picking .app-main {
         removeKey(DEMO_DB_KEY);
         if (writeJson(LOCAL_DB_KEY, data)) {
           notify('saved');
+          if (changeListener) changeListener();
           return Promise.resolve(snapshot(readDb()));
         }
         // What is on disk is still the data of before: go back to it.
@@ -8001,6 +8059,14 @@ body.picking .app-main {
       return snapshot(readDb());
     }
 
+    /** Back to the first time the page was opened: no days, and the list to choose again. */
+    function resetAll() {
+      if (gasMode) return importBackup({ configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] });
+      removeKey(DEMO_DB_KEY);
+      removeKey(LOCAL_DB_KEY);
+      return Promise.resolve(snapshot(readDb()));
+    }
+
     return {
       isGas: gasMode,
       onSyncStatus: function (cb) {
@@ -8035,6 +8101,24 @@ body.picking .app-main {
       startDemo: startDemo,
       stopDemo: stopDemo,
       resetLocalData: resetLocalData,
+      resetAll: resetAll,
+      /** For the sync with Google: the days of this device, also while the demo is shown. */
+      readDays: function () {
+        var db = readJson(LOCAL_DB_KEY, null);
+        return isValidDb(db) ? db : newDb();
+      },
+      writeDays: function (db) {
+        var unsaved = memoryStore[LOCAL_DB_KEY];
+        if (writeJson(LOCAL_DB_KEY, db)) return true;
+        if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
+        else memoryStore[LOCAL_DB_KEY] = unsaved;
+        return false;
+      },
+      onLocalChange: function (cb) {
+        changeListener = cb;
+      },
+      snapshot: function () { return snapshot(readDb()); },
+      store: { read: function (key) { return readJson(key, null); }, write: writeJson, remove: removeKey },
       loadPrefs: function () {
         return Object.assign({ theme: 'auto', hideSupportBox: false }, readJson(PREFS_KEY, {}));
       },
@@ -8048,6 +8132,608 @@ body.picking .app-main {
     createStorageAdapter: createStorageAdapter,
     applyPatch: applyPatch
   };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+  </script>
+  <script>
+    /**
+ * The same days on more devices, through one file that each of them reads, puts together with its own and
+ * writes back. Used by the page only.
+ *
+ * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted.
+ * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
+ * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
+ *
+ * The rest of the page knows nothing about this: the times come from comparing the days with the last ones seen.
+ */
+(function (root) {
+  'use strict';
+
+  var FORMAT = 'habit-tracker-sync';
+  var VERSION = 1;
+
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at'];
+  var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
+
+  /**
+   * The times of the values nobody typed: 1 for a list as it came, then 2, 3… for automatic values. They are
+   * lower than any date, so a typed value always wins, also over an automatic one that arrives later.
+   */
+  var FIRST = 1;
+  var AUTOMATIC = 2;
+
+  function Auto() {
+    return root.TrackerAuto || require('./auto.js');
+  }
+
+  function isEmpty(v) {
+    return v === '' || v === null || v === undefined || v === false;
+  }
+
+  /** The time of a row, in milliseconds. */
+  function timeOf(iso) {
+    var t = Date.parse(iso || '');
+    return isFinite(t) && t > AUTOMATIC ? t : FIRST;
+  }
+
+  /**
+   * @param {Object} db               { configItems, dailyCore, dailyLog }
+   * @param {function} [originalName] item → its name in the language of the program, if it still has the one it came
+   *                                  with: two devices in different languages must not take turns translating it
+   * @returns {Object} key → { value, time }
+   */
+  function flatten(db, originalName) {
+    var out = {};
+    var cores = {};
+    var logs = {};
+    function timeIn(date, field, row) {
+      return cores[date] && cores[date].auto && Auto().isAutomatic(cores[date], logs[date], field) ? AUTOMATIC : timeOf(row.updated_at);
+    }
+    db.dailyCore.forEach(function (c) { cores[c.date] = c; });
+    db.dailyLog.forEach(function (l) { (logs[l.date] = logs[l.date] || {})[l.item_id] = l.value; });
+
+    db.configItems.forEach(function (v) {
+      var item = {};
+      ITEM_FIELDS.forEach(function (f) { item[f] = v[f] === undefined || v[f] === null ? '' : v[f]; });
+      if (originalName) item.name = originalName(v);
+      out['item|' + v.item_id] = { value: item, time: FIRST };
+    });
+    db.dailyCore.forEach(function (c) {
+      var time = timeOf(c.updated_at);
+      CORE_FIELDS.forEach(function (f) {
+        if (!isEmpty(c[f])) out['day|' + c.date + '|' + f] = { value: c[f], time: f === 'screen_hours' ? timeIn(c.date, f, c) : time };
+      });
+      if (!isEmpty(c.sleep_hours)) {
+        out['day|' + c.date + '|sleep'] = { value: [c.sleep_hours, c.sleep_source || 'manual'], time: timeIn(c.date, 'sleep_hours', c) };
+      }
+      if (c.no_symptoms_confirmed) out['day|' + c.date + '|calm'] = { value: true, time: time };
+      // One by one: the phone may know the sleep and the computer the hours online of the same day.
+      var auto = Auto().parseAuto(c.auto);
+      Object.keys(auto).forEach(function (source) {
+        if (source !== 'typed') out['auto|' + c.date + '|' + source] = { value: auto[source], time: AUTOMATIC };
+      });
+      (auto.typed || []).forEach(function (field) {
+        out['typed|' + c.date + '|' + field] = { value: true, time: time };
+      });
+    });
+    db.dailyLog.forEach(function (l) {
+      if (Number(l.value)) out['log|' + l.date + '|' + l.item_id] = { value: Number(l.value), time: timeIn(l.date, 'item:' + l.item_id, l) };
+    });
+    return out;
+  }
+
+  function same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  /** The state with what changed in the days since then. The state given is not touched. */
+  function stamp(state, flat, now) {
+    var isFirst = Object.keys(state).length === 0;
+    var out = Object.assign({}, state);
+    Object.keys(flat).forEach(function (key) {
+      var old = state[key];
+      if (old && same(old[1], flat[key].value)) return;
+      var time = flat[key].time;
+      if (time === AUTOMATIC) time = old ? old[0] + 1 : AUTOMATIC;
+      // After the old one even if the clock of this device is behind.
+      else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
+      out[key] = [time, flat[key].value];
+    });
+    Object.keys(state).forEach(function (key) {
+      if (!flat[key] && state[key][1] !== null) out[key] = [Math.max(now, state[key][0] + 1), null];
+    });
+    return out;
+  }
+
+  /** The newest of each key; at the same time, the same choice on every device. */
+  function merge(a, b) {
+    var out = Object.assign({}, a);
+    Object.keys(b).forEach(function (key) {
+      var mine = a[key];
+      var other = b[key];
+      if (!mine || other[0] > mine[0] || (other[0] === mine[0] && JSON.stringify(other[1]) > JSON.stringify(mine[1]))) out[key] = other;
+    });
+    return out;
+  }
+
+  /** The state with only these days, for all the devices: they win over everything known so far. */
+  function replace(state, flat, now) {
+    var out = stamp(state, {}, now);
+    Object.keys(flat).forEach(function (key) {
+      out[key] = [out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value];
+    });
+    return out;
+  }
+
+  /** Back to { configItems, dailyCore, dailyLog }. */
+  function inflate(state) {
+    var items = [];
+    var core = {};
+    var log = [];
+    var autos = {};
+    var automatic = []; // the values to work out again, now that the sources of all the devices are there
+
+    function dayOf(date) {
+      return core[date] || (core[date] = {
+        date: date, mood: '', sleep_hours: '', sleep_source: 'manual', screen_hours: '', note: '',
+        no_symptoms_confirmed: false, symptom_time: '', symptom_context: '', updated_at: '', auto: ''
+      });
+    }
+
+    Object.keys(state).sort().forEach(function (key) {
+      var time = state[key][0];
+      var value = state[key][1];
+      if (value === null) return;
+      var parts = key.split('|');
+      var iso = time > 1e6 ? new Date(time).toISOString() : '';
+      if (parts[0] === 'item') {
+        items.push(Object.assign({ item_id: parts[1] }, value));
+      } else if (parts[0] === 'log') {
+        log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
+        if (!iso && time > FIRST) automatic.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2] });
+      } else if (parts[0] === 'auto' || parts[0] === 'typed') {
+        dayOf(parts[1]);
+        var auto = autos[parts[1]] || (autos[parts[1]] = {});
+        if (parts[0] === 'auto') auto[parts[2]] = value;
+        else (auto.typed = auto.typed || []).push(parts[2]);
+      } else if (parts[0] === 'day') {
+        var c = dayOf(parts[1]);
+        if (iso > c.updated_at) c.updated_at = iso;
+        if (!iso && time > FIRST && parts[2] === 'screen_hours') automatic.push({ row: c, key: parts[2], field: parts[2] });
+        if (!iso && time > FIRST && parts[2] === 'sleep') automatic.push({ row: c, key: 'sleep_hours', field: 'sleep_hours' });
+        if (parts[2] === 'sleep') {
+          c.sleep_hours = value[0];
+          c.sleep_source = value[1];
+        } else if (parts[2] === 'calm') {
+          c.no_symptoms_confirmed = true;
+        } else {
+          c[parts[2]] = value;
+        }
+      }
+    });
+    automatic.forEach(function (a) {
+      var value = Auto().autoValue(autos[a.row.date] || {}, a.field);
+      if (value !== undefined) a.row[a.key] = value;
+    });
+    Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
+    items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
+    return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log };
+  }
+
+  function encode(state) {
+    var sorted = {};
+    Object.keys(state).sort().forEach(function (key) { sorted[key] = state[key]; });
+    return JSON.stringify({ format: FORMAT, version: VERSION, data: sorted });
+  }
+
+  function isEntry(key, entry) {
+    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
+    var value = entry[1];
+    if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
+    var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
+    if (!m) return false;
+    if (value === null) return true;
+    if (m[1] === 'log' || m[1] === 'auto') return typeof value === 'number' && isFinite(value);
+    if (m[1] === 'typed') return value === true;
+    if (m[2] === 'sleep') return Array.isArray(value) && value.length === 2;
+    if (m[2] === 'calm') return value === true;
+    return CORE_FIELDS.indexOf(m[2]) !== -1 && (typeof value === 'string' || typeof value === 'number');
+  }
+
+  /** Reads a file. An empty one has nothing; one that is not understood throws, so it is never written over. */
+  function decode(text) {
+    if (!String(text || '').trim()) return {};
+    var file;
+    try {
+      file = JSON.parse(text);
+    } catch (e) {
+      file = null;
+    }
+    if (!file || file.format !== FORMAT || !file.data || typeof file.data !== 'object') throw new Error('The copy in Google cannot be read.');
+    if (file.version > VERSION) throw new Error('The copy in Google comes from a newer version: update this one.');
+    var out = {};
+    Object.keys(file.data).forEach(function (key) {
+      if (isEntry(key, file.data[key])) out[key] = file.data[key];
+    });
+    return out;
+  }
+
+  /** Something to show: at least one item or one day. */
+  function hasContent(state) {
+    return Object.keys(state).some(function (key) { return state[key][1] !== null; });
+  }
+
+  var TrackerSync = {
+    flatten: flatten,
+    stamp: stamp,
+    merge: merge,
+    replace: replace,
+    inflate: inflate,
+    encode: encode,
+    decode: decode,
+    hasContent: hasContent
+  };
+
+  root.TrackerSync = TrackerSync;
+  if (typeof module !== 'undefined' && module.exports) module.exports = TrackerSync;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/**
+ * Keeps the days of this device and those in the user's Google Drive the same. The file is in the folder
+ * that Drive reserves to the app: the user does not see it among the others, and no other app can open it.
+ *
+ * There are two ways to reach Google: the Android app asks the phone for the access (DriveCopy.java); in the
+ * browser it is the Google sign-in window, whose code is loaded only when the user asks to sync.
+ */
+(function (root) {
+  'use strict';
+
+  var SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+  var FILE_NAME = 'habit-tracker.json';
+  var FILES = 'https://www.googleapis.com/drive/v3/files';
+  var UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+  var STATE_KEY = 'tracker_cloud_state_v1';
+  var SEEN_KEY = 'tracker_cloud_seen_v1';
+  var WAIT_MS = 4000;
+
+  /** `code`: signin (the user has to do something), offline, setup, or '' for the rest. */
+  function failure(code, message) {
+    var err = new Error(message || code);
+    err.code = code;
+    return err;
+  }
+
+  /* ---------- The Android app ---------- */
+
+  function phoneLink(app) {
+    var waiting = {};
+    var next = 1;
+
+    function ask(what, text) {
+      return new Promise(function (resolve, reject) {
+        waiting[next] = { resolve: resolve, reject: reject };
+        app.cloud(String(next++), what, text || '');
+      });
+    }
+
+    var link = {
+      silent: true,
+      where: '', // which account or file this is: with another one, what was known so far no longer counts
+      connect: function () {
+        return ask('connect').then(function (account) {
+          link.where = account;
+          return account;
+        });
+      },
+      disconnect: function () { return ask('disconnect'); },
+      read: function () { return ask('read'); },
+      write: function (text) { return ask('write', text); },
+      /** The answer of the app: `code` is empty when it went well. */
+      answer: function (id, code, text) {
+        var asked = waiting[id];
+        delete waiting[id];
+        if (!asked) return;
+        if (code) asked.reject(failure(code === 'error' ? '' : code, text));
+        else asked.resolve(text);
+      }
+    };
+    return link;
+  }
+
+  /* ---------- The browser ---------- */
+
+  function browserLink(clientId) {
+    var token = '';
+    var fileId = ''; // looked for at every reading, so a duplicate does not last
+
+    function loadGoogle() {
+      if (root.google && root.google.accounts) return Promise.resolve();
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.onload = function () { resolve(); };
+        script.onerror = function () {
+          script.remove();
+          reject(failure('offline'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    /** Opens the window of Google, so it must follow a click. */
+    function signIn() {
+      return loadGoogle().then(function () {
+        return new Promise(function (resolve, reject) {
+          root.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: SCOPE,
+            callback: function (res) {
+              if (!res.access_token) return reject(failure('signin', res.error_description || res.error));
+              if (!root.google.accounts.oauth2.hasGrantedAllScopes(res, SCOPE)) return reject(failure('signin'));
+              token = res.access_token;
+              resolve('');
+            },
+            error_callback: function (err) { reject(failure('signin', err && err.message)); }
+          }).requestAccessToken({ prompt: '' });
+        });
+      });
+    }
+
+    function call(url, options) {
+      if (!token) return Promise.reject(failure('signin'));
+      var o = Object.assign({ headers: {} }, options);
+      o.headers = Object.assign({ Authorization: 'Bearer ' + token }, o.headers);
+      return fetch(url, o).catch(function () {
+        throw failure('offline');
+      }).then(function (res) {
+        if (res.status === 401) {
+          token = ''; // it lasts one hour
+          throw failure('signin');
+        }
+        if (res.status === 404) fileId = '';
+        return res.text().then(function (text) {
+          if (!res.ok) throw failure('', 'Google: ' + res.status);
+          return text;
+        });
+      });
+    }
+
+    /** The oldest one, if two devices created it at the same moment: so all of them choose the same. */
+    function findFile() {
+      return call(FILES + '?spaces=appDataFolder&orderBy=createdTime&pageSize=1&fields=files(id)&q=' + encodeURIComponent("name='" + FILE_NAME + "' and trashed=false"))
+        .then(function (text) {
+          var found = JSON.parse(text).files[0];
+          fileId = found ? found.id : '';
+          link.where = fileId;
+          return fileId;
+        });
+    }
+
+    var link = {
+      silent: false,
+      where: '',
+      connect: signIn,
+      disconnect: function () {
+        token = '';
+        fileId = '';
+        return Promise.resolve('');
+      },
+      read: function () {
+        return findFile().then(function (id) { return id ? call(FILES + '/' + id + '?alt=media') : ''; });
+      },
+      write: function (text) {
+        return Promise.resolve(fileId || findFile()).then(function (id) {
+          if (id) return id;
+          return call(FILES + '?fields=id', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] })
+          }).then(findFile);
+        }).then(function (id) {
+          return call(UPLOAD + '/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text });
+        });
+      }
+    };
+    return link;
+  }
+
+  /* ---------- Putting things together ---------- */
+
+  /**
+   * @param {Object} host
+   *   store          { read(key), write(key, value), remove(key) }
+   *   readDays()     the days of this device
+   *   writeDays(db)  → false if they cannot be saved
+   *   isEmpty()      nothing logged here yet
+   *   isBusy()       not now: the user is choosing the items or answering a question
+   *   originalName   see TrackerSync.flatten
+   *   onDays()       the days changed because of another device
+   *   onStatus()     something of status() changed
+   */
+  function createCloud(link, host) {
+    var Sync = root.TrackerSync;
+    var saved = host.store.read(STATE_KEY) || {};
+    var running = null;
+    var again = false;
+    var timer = null;
+    var problem = null;
+    var dirty = false;
+    var asked = 0; // when Google was last asked, since the page was opened
+    var round = 0; // changes when the user stops: what is still on its way is dropped
+
+    function save() {
+      if (saved.on) host.store.write(STATE_KEY, saved);
+      else host.store.remove(STATE_KEY);
+      host.onStatus();
+    }
+
+    /** What changed here since the last time, with its time. Also offline, so the times are true. */
+    function look() {
+      dirty = false;
+      var seen = host.store.read(SEEN_KEY) || {};
+      var now = Sync.stamp(seen, Sync.flatten(host.readDays(), host.originalName), Date.now());
+      host.store.write(SEEN_KEY, now);
+      return now;
+    }
+
+    /** The first time it also runs while the items are being chosen: what is in Google may make that useless. */
+    function sync() {
+      saved = host.store.read(STATE_KEY) || {}; // another tab may have stopped
+      if (!saved.on) return Promise.resolve();
+      if (host.isBusy() && !saved.first) {
+        schedule();
+        return Promise.resolve();
+      }
+      if (running) {
+        again = true;
+        return running;
+      }
+      clearTimeout(timer);
+      var mine = round;
+      asked = Date.now();
+      if (!saved.first) look();
+      running = link.read().then(function (text) {
+        if (mine !== round) return null;
+        var theirs = Sync.decode(text);
+        if (saved.where && link.where && saved.where !== link.where) {
+          host.store.remove(SEEN_KEY);
+          saved.first = true;
+        }
+        if (link.where) saved.where = link.where;
+        if (host.isBusy() && !(saved.first && Sync.hasContent(theirs))) {
+          again = !saved.first;
+          return null;
+        }
+        // A new device takes what it finds, instead of adding the list it started with.
+        var all = saved.first && host.isEmpty() && Sync.hasContent(theirs) ? theirs : Sync.merge(look(), theirs);
+        var db = Sync.inflate(all);
+        if (Sync.encode(Sync.stamp(all, Sync.flatten(host.readDays(), host.originalName), 1)) !== Sync.encode(all)) {
+          if (host.writeDays(db) === false) throw failure('', 'This device cannot save.');
+          host.store.write(SEEN_KEY, all);
+          host.onDays();
+        } else {
+          host.store.write(SEEN_KEY, all);
+        }
+        delete saved.first;
+        save();
+        return Sync.encode(all) === Sync.encode(theirs) ? null : link.write(Sync.encode(all));
+      }).then(function () {
+        if (mine !== round) return;
+        running = null;
+        problem = null;
+        saved.last = Date.now();
+        save();
+        if (!again) return;
+        again = false;
+        if (host.isBusy()) schedule();
+        else return sync();
+      }, function (err) {
+        if (mine !== round) return;
+        running = null;
+        again = false;
+        problem = { code: err.code || '', message: err.message || '' };
+        host.onStatus();
+      });
+      host.onStatus();
+      return running;
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(sync, WAIT_MS);
+    }
+
+    return {
+      status: function () {
+        return { on: Boolean(saved.on), running: Boolean(running), problem: problem, last: saved.last || 0, account: saved.account || '' };
+      },
+      /** After a click: chooses the account, then puts the two together. */
+      connect: function () {
+        return link.connect().then(function (account) {
+          if (!saved.on) {
+            host.store.remove(SEEN_KEY);
+            saved = { on: true, first: true };
+          }
+          saved.account = account || '';
+          problem = null;
+          save();
+          return sync();
+        });
+      },
+      /**
+       * Leaves only these days in Google, and so on the other devices, also when they have some this one has
+       * never seen. If it fails nothing changed. Those here are up to the caller.
+       */
+      replace: function (db) {
+        var mine = ++round;
+        clearTimeout(timer);
+        // A write on its way must not arrive after this one.
+        running = Promise.resolve(running).then(function () { return link.read(); }).then(function (text) {
+          var theirs = {};
+          try {
+            theirs = Sync.decode(text);
+          } catch (e) {
+            // not readable: starting again is the way out
+          }
+          var all = Sync.replace(Sync.merge(look(), theirs), Sync.flatten(db, host.originalName), Date.now());
+          return link.write(Sync.encode(all)).then(function () {
+            if (mine !== round) return;
+            host.store.write(SEEN_KEY, all);
+            if (link.where) saved.where = link.where;
+            delete saved.first;
+            problem = null;
+            saved.last = Date.now();
+            save();
+          });
+        }).then(function () {
+          if (mine === round) running = null;
+        }, function (err) {
+          if (mine === round) {
+            running = null;
+            problem = { code: err.code || '', message: err.message || '' };
+            host.onStatus();
+          }
+          throw err;
+        });
+        again = false;
+        host.onStatus();
+        return running;
+      },
+      /** The days stay on this device, and the copy stays in Google. */
+      disconnect: function () {
+        round++;
+        clearTimeout(timer);
+        saved = {};
+        running = null;
+        again = false;
+        dirty = false;
+        problem = null;
+        host.store.remove(SEEN_KEY);
+        save();
+        return link.disconnect().catch(function () {});
+      },
+      sync: sync,
+      /** The days changed here. */
+      changed: function () {
+        if (!saved.on) return;
+        dirty = true;
+        schedule();
+      },
+      /** The page is about to be left: no time to wait. */
+      leave: function () {
+        if (!saved.on || !dirty) return;
+        if (!saved.first) look();
+        sync();
+      },
+      /** On start and on the way back. In the browser it waits for a click when Google has to be asked again. */
+      wake: function () {
+        if (saved.on && !(problem && problem.code === 'signin' && !link.silent) && (problem || Date.now() - asked > 15000)) sync();
+      },
+      answer: link.answer
+    };
+  }
+
+  root.TrackerCloud = { createCloud: createCloud, phoneLink: phoneLink, browserLink: browserLink };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
   </script>
@@ -8071,6 +8757,7 @@ body.picking .app-main {
 
   var adapter = StorageApi.createStorageAdapter();
   var prefs = adapter.loadPrefs();
+  var cloud = null; // the sync with Google Drive, where it can work: see startCloud
 
   var state = {
     mode: adapter.isGas ? 'gas' : 'local',
@@ -8114,6 +8801,7 @@ body.picking .app-main {
     modalItem: null,
     scalePick: null,
     restoring: null,
+    resetting: false,
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -8183,8 +8871,9 @@ body.picking .app-main {
   function updateSyncBadge() {
     var btn = document.getElementById('sync-status-btn');
     if (!btn) return;
+    var asks = state.syncStatus === 'saved' && !state.demo && cloudAsks();
     // Saving on this device is immediate: the badge appears only when there is something to know.
-    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas';
+    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas' && !asks;
     btn.className = 'sync-badge ' + state.syncStatus;
     btn.title = tr('Save status');
     if (state.syncStatus === 'saving') {
@@ -8192,9 +8881,110 @@ body.picking .app-main {
     } else if (state.syncStatus === 'error') {
       btn.textContent = '⚠ ' + (state.mode === 'gas' ? tr('Not synced') : tr('Not saved'));
       btn.title = tr(state.syncError || 'Tap to retry');
+    } else if (asks) {
+      btn.className = 'sync-badge saving';
+      btn.textContent = '⚠ ' + tr('Not synced');
+      btn.title = tr('Tap to retry');
     } else {
       btn.textContent = state.demo ? tr('Demo') : '✓ ' + tr('Saved');
     }
+  }
+
+  /* ================= SYNC WITH GOOGLE DRIVE ================= */
+
+  /** Not everywhere: Google accepts the Android app and the page at its own address, not a file on the disk. */
+  function startCloud() {
+    if (!root.TRACKER_SYNC || adapter.isGas) return;
+    var link = phone
+      ? phone.cloud && root.TrackerCloud.phoneLink(phone)
+      : root.TRACKER_GOOGLE_CLIENT && /^http/.test(location.protocol) && root.TrackerCloud.browserLink(root.TRACKER_GOOGLE_CLIENT);
+    if (!link) return;
+    cloud = root.TrackerCloud.createCloud(link, {
+      store: adapter.store,
+      readDays: adapter.readDays,
+      writeDays: adapter.writeDays,
+      isEmpty: function () {
+        var days = adapter.readDays(); // not those of the demo
+        return !hasAnyDay(days.dailyCore, days.dailyLog);
+      },
+      isBusy: function () { return Boolean(state.picker || state.modalItem || state.scalePick || state.restoring || state.resetting); },
+      originalName: function (v) {
+        var original = Seed.nameOf(v.item_id);
+        return original && I18n.variants(original).indexOf(v.name) !== -1 ? original : v.name;
+      },
+      onDays: function () {
+        if (state.picker) {
+          state.phoneStep = Boolean(phone) && state.picker.first;
+          state.picker = null;
+        }
+        prefs.setupDone = true;
+        adapter.savePrefs(prefs);
+        keepDraft(function () { reloadFrom(adapter.snapshot()); });
+        tellLogged();
+      },
+      onStatus: function () {
+        updateSyncBadge();
+        var card = document.getElementById('cloud-card');
+        if (!card) return;
+        var selector = card.contains(document.activeElement) ? focusSelector(document.activeElement) : '';
+        card.innerHTML = renderCloud();
+        var again = selector && card.querySelector(selector);
+        if (again) again.focus({ preventScroll: true });
+      }
+    });
+    adapter.onLocalChange(cloud.changed);
+  }
+
+  function cloudIsOn() {
+    return Boolean(cloud) && cloud.status().on;
+  }
+
+  /** A problem that does not go away by itself. */
+  function cloudAsks() {
+    var problem = cloudIsOn() && cloud.status().problem;
+    return Boolean(problem) && problem.code !== 'offline';
+  }
+
+  function cloudProblem(err) {
+    if (err.code === 'signin') return tr('Google asks you to sign in again.');
+    if (err.code === 'offline') return tr('No connection: it tries again by itself.');
+    if (err.code === 'setup') return tr('Google does not know this app yet: whoever publishes it has to register it first.');
+    return tr(err.message);
+  }
+
+  function renderCloud() {
+    var s = cloud.status();
+    if (!s.on) {
+      return (
+        '<div class="card-subtitle">' + placeText(tr('Your days are only in this browser.'), tr('Your days are only on this phone.')) + ' ' +
+        tr('With the sync they are also in your Google Drive, in a space only this app can open, and are the same on phone and computer.') + '</div>' +
+        '<button type="button" class="btn btn-primary" data-action="cloud-connect">' + tr('Sync with Google') + '</button>'
+      );
+    }
+    var at = new Date(s.last);
+    var line = s.running ? tr('Syncing…')
+      : s.problem ? '⚠ ' + esc(cloudProblem(s.problem))
+      : s.last ? '✓ ' + tr('Synced: {date}, {time}', { date: at.getDate() + ' ' + Analytics.monthShort(at.getMonth() + 1), time: at.toTimeString().slice(0, 5) }) : '';
+    return (
+      '<div class="cloud-state' + (s.problem && !s.running ? ' warn' : '') + '" role="status"><strong>' + line + '</strong>' + (s.account ? '<small>' + esc(s.account) + '</small>' : '') + '</div>' +
+      '<div class="card-subtitle">' + (phone
+        ? tr('On the computer open {page} and press “Sync with Google”, with the same account.', { page: '<strong>' + esc(String(root.TRACKER_PAGE).replace(/^https:\/\/|\/$/g, '')) + '</strong>' })
+        : tr('On the phone, press “Sync with Google” in the app, with the same account.')) + '</div>' +
+      '<div class="toolbar-group"><button type="button" class="btn" data-action="cloud-sync">' + tr('Sync now') + '</button>' +
+      '<button type="button" class="btn" data-action="cloud-stop">' + tr('Stop syncing') + '</button></div>'
+    );
+  }
+
+  /** Follows a click: Google may open its window. */
+  function connectCloud() {
+    return cloud.connect().then(function () {
+      var problem = cloud.status().problem;
+      if (problem && state.picker) cloud.disconnect(); // the button is still there to try again
+      if (problem) window.alert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
+      else if (state.picker) window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+    }, function (err) {
+      if (err.code !== 'signin') window.alert(cloudProblem(err)); // otherwise the user closed the window
+    });
   }
 
   function getOrCreateCore(ymd) {
@@ -8355,6 +9145,7 @@ body.picking .app-main {
 
   /** Local version only: a browser clean-up deletes the data, so after two weeks of days it asks for a copy. */
   function renderBackupBanner() {
+    if (cloudIsOn()) return '';
     var last = prefs.lastBackup || '';
     var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
     if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
@@ -9996,11 +10787,12 @@ body.picking .app-main {
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
 
-    var sync = settingsCard(tr('Phone and computer'), state.mode === 'gas'
+    var sync = state.demo ? '' : settingsCard(tr('Phone and computer'), state.mode === 'gas'
       ? '<div class="card-subtitle">' + tr('Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.') + '</div>'
+      : cloud
+      ? '<div id="cloud-card">' + renderCloud() + '</div>'
       : '<div class="card-subtitle">' + placeText(tr('Your days stay in this browser: no account and no server.'), tr('Your days stay on this phone, and in its encrypted backup if you turned it on: no account and no server.')) + ' ' +
-        tr('To move them to another device, download a backup here and restore it there. To always have the same data on phone and computer there is a version that saves in your own Google Sheet: it takes about ten minutes to set up, once.') + '</div>' +
-        (phone ? '<button type="button" class="btn" data-action="phone-settings">' + tr('Use a Google Sheet') + '</button>' : ''));
+        tr('To move them to another device, download a backup here and restore it there.') + '</div>');
 
     var backup = settingsCard(tr('Backup'),
       '<div class="card-subtitle">' +
@@ -10039,13 +10831,16 @@ body.picking .app-main {
         rows.push(settingRow(tr('All logged days'), tr('Cannot be undone'),
           '<button type="button" class="btn btn-sm btn-danger" data-action="reset-local">' + tr('Delete') + '</button>'));
       }
+      rows.push(settingRow(tr('Start again from zero'), tr('Deletes days and items, then asks what to keep track of'),
+        '<button type="button" class="btn btn-sm btn-danger" data-action="reset-all">' + tr('Start again') + '</button>'));
     }
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + look + sync + backup + older +
+      '<div class="settings-list">' + reminder + sync + backup + look + older +
       (rows.length > 0 ? settingsCard(tr('Demo and reset'), rows.join('')) : '') +
-      '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) + '</p></div>'
+      '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
+      ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
     );
   }
 
@@ -10084,10 +10879,11 @@ body.picking .app-main {
   /* ================= ITEM PICKER (first run and from Items) ================= */
 
   /** Days with automatic values only do not count: the Android app may fill them in before the first run. */
-  function hasAnyDay() {
-    return state.dailyCore.concat(state.dailyLog).some(function (row) {
-      var core = state.coreMap[row.date];
-      return !core || !core.auto || Analytics.isCheckinDay(row.date, state.coreMap, state.logMap);
+  function hasAnyDay(dailyCore, dailyLog) {
+    var maps = Analytics.buildMaps(dailyCore || state.dailyCore, dailyLog || state.dailyLog);
+    return Object.keys(Object.assign({}, maps.coreMap, maps.logMap)).some(function (date) {
+      var core = maps.coreMap[date];
+      return !core || !core.auto || Analytics.isCheckinDay(date, maps.coreMap, maps.logMap);
     });
   }
 
@@ -10188,7 +10984,8 @@ body.picking .app-main {
       '</div>' +
       (p.first && state.mode === 'local'
         ? '<div class="pick-links"><button type="button" class="btn btn-sm" data-action="load-demo">' + tr('See an example first') + '</button>' +
-          '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label></div>'
+          '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
+          (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '') + '</div>'
         : '') +
       '</section>' +
       sets +
@@ -10359,7 +11156,68 @@ body.picking .app-main {
     state.modalItem = null;
     state.scalePick = null;
     state.restoring = null;
+    state.resetting = false;
     renderModal();
+  }
+
+  /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
+  function renderResetChoice(rootEl) {
+    var days = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
+    var synced = cloudIsOn();
+    function choice(where, danger, label, note) {
+      return '<div class="restore-choice"><button type="button" class="btn' + (danger ? ' btn-danger' : '') + '" data-action="' + where + '">' + label + '</button>' +
+        (note ? '<small>' + note + '</small>' : '') + '</div>';
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Start again from zero') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p>' + tr('This deletes {days} days and {items} items. It cannot be undone.', { days: days, items: state.configItems.length }) +
+      (phone ? ' ' + tr('The values of the watch and the phone come back for the last 14 days, if they are still allowed.') : '') + '</p>' +
+      (days > 0 ? choice('export-json', false, tr('Download backup'), tr('To change your mind later: restoring it brings everything back.')) : '') +
+      (synced
+        ? choice('reset-here', true, tr('Delete only on this device'), tr('The sync stops here. Google and the other devices keep their days.')) +
+          choice('reset-everywhere', true, tr('Delete everywhere'), tr('Also in Google and on the other synced devices.'))
+        : choice('reset-here', true, tr('Delete everything'), state.mode === 'gas' ? tr('Also in your Google Sheet.') : '')) +
+      '</div></div>';
+    rootEl.querySelector('[data-action="close-modal"]').focus();
+  }
+
+  /** Google first: without it, days that this device has never seen would come back. */
+  function replaceCloud(db) {
+    return cloudIsOn() ? cloud.replace(db) : Promise.resolve();
+  }
+
+  function resetAll(everywhere) {
+    if (!window.confirm(tr('Really delete everything and start again?'))) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-card button'), function (b) { b.disabled = true; });
+    var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
+    first.then(adapter.resetAll).then(function (data) {
+      ['setupDone', 'lastBackup', 'backupLater'].forEach(function (key) { delete prefs[key]; });
+      adapter.savePrefs(prefs);
+      if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
+      closeModal();
+      state.phoneStep = false;
+      state.autoEdit = {};
+      state.expanded = {};
+      state.focusSymptomId = '';
+      state.activeTab = 'today';
+      state.selectedDate = state.today;
+      state.weekAnchorDate = state.today;
+      reloadFrom(data);
+      tellLogged();
+      openPicker(true);
+      render();
+      window.scrollTo(0, 0);
+    }).catch(function (err) {
+      renderModal();
+      notDeleted(err);
+    });
+  }
+
+  function notDeleted(err) {
+    window.alert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
   }
 
   /** The file has days and so does this place: the user says what happens to them. */
@@ -10374,7 +11232,7 @@ body.picking .app-main {
       '<div class="restore-choice"><button type="button" class="btn btn-primary" data-action="restore-merge">' + tr('Put them together') + '</button>' +
       '<small>' + tr('Nothing is lost. Where both have a value for the same day, the one here stays.') + '</small></div>' +
       '<div class="restore-choice"><button type="button" class="btn btn-danger" data-action="restore-replace">' + tr('Keep only the backup') + '</button>' +
-      '<small>' + tr('What you have here now is deleted.') + '</small></div>' +
+      '<small>' + (cloudIsOn() ? tr('What you have now is deleted, here and on the other synced devices.') : tr('What you have here now is deleted.')) + '</small></div>' +
       '</div></div>';
     rootEl.querySelector('[data-action="restore-merge"]').focus();
   }
@@ -10444,6 +11302,10 @@ body.picking .app-main {
     if (!rootEl) return;
     if (state.restoring) {
       renderRestoreChoice(rootEl);
+      return;
+    }
+    if (state.resetting) {
+      renderResetChoice(rootEl);
       return;
     }
     if (state.scalePick) {
@@ -10714,7 +11576,7 @@ body.picking .app-main {
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.restoring) closeModal();
+    if (state.modalItem || state.scalePick || state.restoring || state.resetting) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -11083,10 +11945,26 @@ body.picking .app-main {
       }
     } else if (action === 'stop-demo') {
       leaveDemo();
+    } else if (action === 'cloud-connect') {
+      connectCloud();
+    } else if (action === 'cloud-sync') {
+      // Only a click can open the window of Google.
+      if ((cloud.status().problem || {}).code === 'signin') connectCloud();
+      else cloud.sync();
+    } else if (action === 'cloud-stop') {
+      if (window.confirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.'))) cloud.disconnect();
+    } else if (action === 'reset-all') {
+      state.resetting = true;
+      renderModal();
+    } else if (action === 'reset-here' || action === 'reset-everywhere') {
+      resetAll(action === 'reset-everywhere');
     } else if (action === 'reset-local') {
-      if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.'))) {
-        reloadFrom(adapter.resetLocalData());
-        tellLogged();
+      if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
+          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''))) {
+        replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
+          reloadFrom(adapter.resetLocalData());
+          tellLogged();
+        }).catch(notDeleted);
       }
     }
   }
@@ -11108,6 +11986,11 @@ body.picking .app-main {
         adapter.flush();
         return;
       }
+      if (e.target.id === 'sync-status-btn' && cloudAsks()) {
+        if (cloud.status().problem.code === 'signin') connectCloud();
+        else showTab('settings');
+        return;
+      }
 
       if (e.target.id === 'modal-backdrop') {
         closeModal();
@@ -11124,7 +12007,7 @@ body.picking .app-main {
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick && !state.restoring) return;
+      if (!state.modalItem && !state.scalePick && !state.restoring && !state.resetting) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -11385,7 +12268,12 @@ body.picking .app-main {
     var backup = state.restoring.data;
     closeModal();
     var here = Analytics.normalizeBackup({ configItems: state.configItems, dailyCore: state.dailyCore, dailyLog: state.dailyLog });
-    putBackup(together && here.ok ? Analytics.mergeBackups(here.data, backup) : backup, !together).catch(restoreFailed);
+    (together ? Promise.resolve() : replaceCloud(backup)).then(function () {
+      return putBackup(together && here.ok ? Analytics.mergeBackups(here.data, backup) : backup, !together);
+    }).catch(function (err) {
+      if (err.code === undefined) restoreFailed(err);
+      else notDeleted(err);
+    });
   }
 
   function importSleep(files) {
@@ -11543,19 +12431,28 @@ body.picking .app-main {
       updateSyncBadge();
     });
 
+    startCloud();
     adapter.onExternalChange(reloadFrom);
     setupListeners();
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         adapter.flush();
+        if (cloud) cloud.leave();
         return;
       }
       refreshToday(true);
+      if (cloud) cloud.wake();
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
-    window.addEventListener('pagehide', function () { adapter.flush(); });
-    window.addEventListener('online', function () { adapter.flush(); });
+    window.addEventListener('pagehide', function () {
+      adapter.flush();
+      if (cloud) cloud.leave();
+    });
+    window.addEventListener('online', function () {
+      adapter.flush();
+      if (cloud) cloud.wake();
+    });
     window.addEventListener('resize', function () {
       // The keyboard of a phone also resizes the page: whoever is typing there must not lose the field.
       if (state.loading || state.picker || state.phoneStep) return;
@@ -11582,6 +12479,7 @@ body.picking .app-main {
       maybeStartPicker();
       if (state.picker) render();
       if (phone) takeFromPhone();
+      if (cloud) cloud.wake();
     }
   }
 
@@ -11603,6 +12501,9 @@ body.picking .app-main {
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
         takeFromPhone();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
+      },
+      cloud: function (id, code, text) {
+        if (cloud) cloud.answer(id, code, text);
       },
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();

@@ -35,7 +35,8 @@
     <string name="language_choose">Scegli la lingua dell\'app</string>
 
     <string name="page_heading">Foglio Google (facoltativo)</string>
-    <string name="page_text">Per avere gli stessi dati sul computer, il tracker può salvare in un tuo foglio Google invece che su questo telefono. Segui la guida del progetto, poi incolla qui l\'indirizzo della tua pagina: finisce con /exec. I giorni già su questo telefono non si spostano da soli: prima scarica un backup, poi ripristinalo là e scegli «Unisci».</string>
+    <string name="page_text">Solo se hai preparato un tuo foglio Google con la guida del progetto: il tracker allora si apre nel browser e mostra i giorni del foglio, non quelli di questo telefono.</string>
+    <string name="page_have">Ho una mia pagina su Google</string>
     <string name="page_use">Usa questa pagina</string>
     <string name="reminder_blocked">Le notifiche di questa app sono disattivate, quindi il promemoria non può comparire.</string>
     <string name="reminder_unblock">Consenti le notifiche</string>
@@ -51,5 +52,5 @@
     <string name="open_settings">Consentilo dalle impostazioni dell\'app.</string>
 
     <string name="privacy_title">Come vengono usati i tuoi dati</string>
-    <string name="privacy_text">Habit Tracker legge le ore di sonno, i passi e il battito a riposo per compilarli al posto tuo.\n\nL\'app non ha accesso a internet: i tuoi giorni restano su questo telefono. Se hai attivato il backup di Android, sono anche nel tuo backup cifrato.\n\nSolo se imposti l\'indirizzo di una tua pagina su Google, l\'app passa i totali degli ultimi 14 giorni a quella pagina nel browser, che li salva nel tuo foglio Google. Non vanno da nessun\'altra parte, ma il browser può tenere quell\'indirizzo nella cronologia.\n\nPuoi togliere il permesso quando vuoi da Health Connect.</string>
+    <string name="privacy_text">Habit Tracker legge le ore di sonno, i passi e il battito a riposo per compilarli al posto tuo.\n\nI tuoi giorni restano su questo telefono. Se hai attivato il backup di Android, sono anche nel tuo backup cifrato.\n\nSolo se attivi la sincronizzazione con Google, l\'app ne tiene una copia anche nel tuo Google Drive, in uno spazio che solo questa app può aprire. Non usa internet per nient\'altro.\n\nSolo se imposti l\'indirizzo di una tua pagina su Google, l\'app passa i totali degli ultimi 14 giorni a quella pagina nel browser, che li salva nel tuo foglio Google. Non vanno da nessun\'altra parte, ma il browser può tenere quell\'indirizzo nella cronologia.\n\nPuoi togliere il permesso quando vuoi da Health Connect.</string>
 </resources>

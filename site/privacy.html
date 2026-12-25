@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habit Tracker: privacy</title>
+<style>
+body { max-width: 680px; margin: 0 auto; padding: 24px 20px 60px; font: 16px/1.6 system-ui, sans-serif; color: #0f172a; background: #f3f5f9; }
+a { color: #0c5f59; }
+@media (prefers-color-scheme: dark) { body { color: #e2e8f0; background: #0f1117; } a { color: #2dd4bf; } }
+</style>
+</head>
+<body>
+<h1>Privacy</h1>
+<p>Habit Tracker is a free, open source habit tracker: a web page and an Android app. It has no server of its own, no ads and no tracking. <strong>Nobody but you receives your data, including the people who write it.</strong></p>
+
+<h2>Where your days are</h2>
+<ul>
+<li><strong>In the browser:</strong> in the storage of that browser. Clearing the browsing data deletes them.</li>
+<li><strong>In the Android app:</strong> in the private storage of the app. If you turned on the Android backup, they are also in your encrypted backup. Uninstalling the app deletes them.</li>
+</ul>
+
+<h2>Sync with Google</h2>
+<p>It is off until you turn it on. Then the app or the page keeps a copy of your days and items in your own Google Drive, in a folder reserved to this app, so that your devices show the same data.</p>
+<ul>
+<li>The access asked is only <code>drive.appdata</code>: the app can read and write its own file, and cannot see anything else in your Drive.</li>
+<li>The copy goes straight from your device to Google. It is not sent to, or shared with, anyone else, and is used only to show you your days.</li>
+<li>Pages opened in the browser load the Google sign-in code from Google only when you press the sync button.</li>
+<li><strong>Stop syncing</strong> in the settings leaves the copy in Google. To delete it, choose <strong>Start again from zero → Delete everywhere</strong>, or in Google Drive open <strong>Settings → Manage apps → Habit Tracker → Options → Delete hidden app data</strong>. You can take the access back at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+</ul>
+
+<h2>What the Android app can read</h2>
+<p>Only with your permission, and only to fill in your days for you:</p>
+<ul>
+<li>sleep, steps and resting heart rate, from Health Connect;</li>
+<li>the time spent in the apps you choose, from the usage data of Android.</li>
+</ul>
+<p>They become values of your days like those you type: they are saved on the phone, and are in the copy in your Google Drive only if you turned on the sync. You can take these permissions back at any time in the settings of the phone.</p>
+
+<h2>Your own Google Sheet</h2>
+<p>Whoever sets up the separate version for Google Sheets keeps the days in their own Sheet. The Android app then hands the daily totals of the last 14 days to that page through its address, which the browser may keep in its history.</p>
+
+<h2>Questions</h2>
+<p>Open an issue on <a href="https://github.com/RobertoReale/habit-tracker">the page of the project</a>. Please do not write personal data there: it is public.</p>
+<p><small>Last change: 25 December 2026.</small></p>
+<p><a href="./">Open the tracker</a></p>
+</body>
+</html>

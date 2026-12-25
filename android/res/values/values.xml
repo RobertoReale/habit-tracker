@@ -37,7 +37,8 @@
     <string name="language_choose">Choose the language of the app</string>
 
     <string name="page_heading">Google Sheet (optional)</string>
-    <string name="page_text">To have the same data on your computer, the tracker can save in your own Google Sheet instead of this phone. Follow the guide of the project, then paste here the address of your page: it ends with /exec. The days already on this phone do not move by themselves: download a backup first, then restore it there and choose “Put them together”.</string>
+    <string name="page_text">Only if you set up your own Google Sheet with the guide of the project: the tracker then opens in the browser and shows the days of the Sheet, not those of this phone.</string>
+    <string name="page_have">I have my own page on Google</string>
     <string name="page_use">Use this page</string>
     <string name="reminder_blocked">The notifications of this app are turned off, so the reminder cannot show.</string>
     <string name="reminder_unblock">Allow notifications</string>
@@ -53,7 +54,7 @@
     <string name="open_settings">Allow it from the app\'s settings.</string>
 
     <string name="privacy_title">How your data is used</string>
-    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nThe app has no internet access: your days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. It uses the internet for nothing else.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
 
     <color name="background">#f3f5f9</color>
     <color name="text">#0f172a</color>

@@ -146,6 +146,7 @@
     var debounceTimer = null;
     var retryTimer = null;
     var statusListener = null;
+    var changeListener = null;
     var inFlight = null;
     var bootstrapping = false;
     var restoring = false;
@@ -195,6 +196,7 @@
       if (!gasMode) {
         if (ok) notify('saved');
         else notify('error', cannotSave());
+        if (changeListener && !isDemo()) changeListener();
       }
       return ok;
     }
@@ -433,6 +435,7 @@
         removeKey(DEMO_DB_KEY);
         if (writeJson(LOCAL_DB_KEY, data)) {
           notify('saved');
+          if (changeListener) changeListener();
           return Promise.resolve(snapshot(readDb()));
         }
         // What is on disk is still the data of before: go back to it.
@@ -499,6 +502,14 @@
       return snapshot(readDb());
     }
 
+    /** Back to the first time the page was opened: no days, and the list to choose again. */
+    function resetAll() {
+      if (gasMode) return importBackup({ configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] });
+      removeKey(DEMO_DB_KEY);
+      removeKey(LOCAL_DB_KEY);
+      return Promise.resolve(snapshot(readDb()));
+    }
+
     return {
       isGas: gasMode,
       onSyncStatus: function (cb) {
@@ -533,6 +544,24 @@
       startDemo: startDemo,
       stopDemo: stopDemo,
       resetLocalData: resetLocalData,
+      resetAll: resetAll,
+      /** For the sync with Google: the days of this device, also while the demo is shown. */
+      readDays: function () {
+        var db = readJson(LOCAL_DB_KEY, null);
+        return isValidDb(db) ? db : newDb();
+      },
+      writeDays: function (db) {
+        var unsaved = memoryStore[LOCAL_DB_KEY];
+        if (writeJson(LOCAL_DB_KEY, db)) return true;
+        if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
+        else memoryStore[LOCAL_DB_KEY] = unsaved;
+        return false;
+      },
+      onLocalChange: function (cb) {
+        changeListener = cb;
+      },
+      snapshot: function () { return snapshot(readDb()); },
+      store: { read: function (key) { return readJson(key, null); }, write: writeJson, remove: removeKey },
       loadPrefs: function () {
         return Object.assign({ theme: 'auto', hideSupportBox: false }, readJson(PREFS_KEY, {}));
       },

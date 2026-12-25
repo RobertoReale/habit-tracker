@@ -37,6 +37,10 @@ final class Store {
     String page() { return prefs.getString("page", ""); }
     void setPage(String url) { prefs.edit().putString("page", url).apply(); }
 
+    /** The Google account whose Drive has the copy of the days, or "". */
+    String account() { return prefs.getString("account", ""); }
+    void setAccount(String name) { prefs.edit().putString("account", name).apply(); }
+
     boolean reminderOn() { return prefs.getBoolean("reminder", false); }
     int hour() { return prefs.getInt("hour", 21); }
     int minute() { return prefs.getInt("minute", 30); }

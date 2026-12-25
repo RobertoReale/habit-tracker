@@ -1,6 +1,8 @@
 {
   "name": "habit-tracker",
-  "version": "1.2.1",
+  "version": "1.3.0",
+  "homepage": "https://robertoreale.github.io/habit-tracker/",
+  "googleClientId": "",
   "private": true,
   "description": "A simple habit tracker that runs in the browser or on your own Google Sheet.",
   "license": "MIT",

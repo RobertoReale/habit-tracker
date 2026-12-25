@@ -175,7 +175,8 @@
     merge: merge,
     typedFields: typedFields,
     isAutomatic: isAutomatic,
-    parseAuto: parseAuto
+    parseAuto: parseAuto,
+    autoValue: autoValue
   };
 
   root.TrackerAuto = TrackerAuto;

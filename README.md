@@ -2,7 +2,7 @@
 
 A simple habit tracker: pick what you want to follow, tick it off every day, and see how it goes. Free, no account, no ads, no tracking. In English and Italian.
 
-**[Get the Android app](https://github.com/RobertoReale/habit-tracker/releases/latest)**: install it, pick a starting list, done. Or open one HTML file on a computer.
+**[Get the Android app](https://github.com/RobertoReale/habit-tracker/releases/latest)**: install it, pick a starting list, done. Or **[open it in the browser](https://robertoreale.github.io/habit-tracker/)**.
 
 | Start | Today | Settings |
 | :---: | :---: | :---: |
@@ -43,16 +43,20 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 | | Where your days are | Set up |
 | :--- | :--- | :--- |
 | **Android app** | On the phone | Install the `.apk` from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest) |
-| **One HTML file** | In that browser | Download [`dist/tracker.html`](dist/tracker.html) and double-click it |
-| **Your own Google Sheet** | In your Google Drive, the same on phone and PC | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) |
+| **Browser** | In that browser | Open [the page](https://robertoreale.github.io/habit-tracker/), or download [`dist/tracker.html`](dist/tracker.html) and double-click it |
+| **Your own Google Sheet** | In a Google Sheet, to read and edit them there too | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) |
 
-You can start with one and move later: download a backup in the first and restore it in the other. If both have days, they can be put together. To look around first, press **See an example first**.
+You can start with one and move later: download a backup in the first and restore it in the other. If both have days, they can be put together. To look around first, press **See an example first**. To begin again: **⚙ → Demo and reset → Start again from zero**.
+
+### Phone and computer together
+
+**Sync with Google** keeps the app and the page in the browser the same through a private file in your own Google Drive: one button on each device, no Sheet to prepare. It is in the code but **not switched on in the releases yet**, because the app must first be registered with Google. Until then, use a backup or the Google Sheet.
 
 In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 
 ## Android app
 
-For Android 14 or later, without internet access. It adds a daily reminder, silent on the days you have already filled in, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
+For Android 14 or later. It adds a daily reminder, silent on the days you have already filled in, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
 
 | Settings of the phone | Daily reminder |
 | :---: | :---: |
@@ -60,16 +64,17 @@ For Android 14 or later, without internet access. It adds a daily reminder, sile
 
 ## Privacy
 
-- The code contacts no project server, uses no external libraries and does no tracking.
+- The project has no server, uses no external libraries and does no tracking. The details are in the [privacy page](https://robertoreale.github.io/habit-tracker/privacy.html).
+- With the sync, the copy goes straight from your device to your Google Drive, in a folder that only this app can open.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
-- The Android app has no internet access. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
+- The Android app uses the internet only for the sync, if you turn it on. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
 - Browser data and backup files are **not encrypted**: anyone using your device can read them.
 
 ## Limits
 
 - No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
-- Phone and computer show the same data only with the Google Sheet.
+- Until the sync is switched on, phone and computer show the same data only with the Google Sheet.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
 - If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.

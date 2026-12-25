@@ -1,6 +1,7 @@
 package io.github.habittracker;
 
 import android.Manifest;
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.LocaleManager;
@@ -49,16 +50,19 @@ import java.time.LocalTime;
 import java.util.Locale;
 
 /**
- * The tracker itself, without Google and without a network: the page packed in the app, whose days are
- * saved in the app's private files. The page and the app talk through {@link Bridge}.
+ * The tracker itself: the page packed in the app, whose days are saved in the app's private files. The page
+ * has no network, and talks with the app through {@link Bridge}; only {@link DriveCopy} reaches Google.
  */
 public final class TrackerActivity extends Activity {
     private static final String PAGE = "file:///android_asset/tracker.html";
     private static final int ASK_NOTIFICATIONS = 1;
     private static final int PICK_FILE = 2;
     private static final int SAVE_FILE = 3;
+    private static final int CHOOSE_ACCOUNT = 4;
 
     private Store store;
+    private DriveCopy drive;
+    private String accountFor;
     private FrameLayout frame;
     private WebView web;
     private ValueCallback<Uri[]> picked;
@@ -71,6 +75,7 @@ public final class TrackerActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = new Store(this);
+        drive = new DriveCopy(this, store);
         frame = new FrameLayout(this);
         frame.setOnApplyWindowInsetsListener((v, all) -> {
             Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -80,6 +85,7 @@ public final class TrackerActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.background));
         web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setBlockNetworkLoads(true);
         web.setWebViewClient(new OnlyThisPage());
         web.setWebChromeClient(new Dialogs());
         web.addJavascriptInterface(new Bridge(), "TrackerApp");
@@ -102,6 +108,7 @@ public final class TrackerActivity extends Activity {
     protected void onDestroy() {
         if (web != null) web.destroy();
         web = null;
+        drive.close();
         super.onDestroy();
     }
 
@@ -157,7 +164,18 @@ public final class TrackerActivity extends Activity {
             picked = null;
         } else if (request == SAVE_FILE && result == RESULT_OK && data != null) {
             saveTo(data.getData());
+        } else if (request == CHOOSE_ACCOUNT && accountFor != null) {
+            DriveCopy.Answer answer = answerTo(accountFor);
+            accountFor = null;
+            String account = result == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
+            if (account == null) answer.give("signin", "");
+            else drive.connect(account, answer);
         }
+    }
+
+    private DriveCopy.Answer answerTo(String id) {
+        return (code, text) -> runOnUiThread(() ->
+            tell("cloud(" + JSONObject.quote(id) + "," + JSONObject.quote(code) + "," + JSONObject.quote(text) + ")"));
     }
 
     private static Uri[] chosen(Intent data) {
@@ -342,6 +360,27 @@ public final class TrackerActivity extends Activity {
         @JavascriptInterface
         public String values() {
             return values;
+        }
+
+        /** The copy in Google Drive. The answer comes later, with the same id, to TrackerPage.cloud(). */
+        @JavascriptInterface
+        public void cloud(String id, String what, String text) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (what.equals("read")) drive.read(answerTo(id));
+                else if (what.equals("write")) drive.write(text, answerTo(id));
+                else if (what.equals("disconnect")) drive.disconnect(answerTo(id));
+                else if (what.equals("connect")) {
+                    if (accountFor != null) answerTo(accountFor).give("signin", ""); // tapped twice
+                    accountFor = id;
+                    try {
+                        startActivityForResult(DriveCopy.chooseAccount(), CHOOSE_ACCOUNT);
+                    } catch (ActivityNotFoundException e) {
+                        accountFor = null;
+                        answerTo(id).give("error", String.valueOf(e.getMessage()));
+                    }
+                }
+            });
         }
 
         @JavascriptInterface

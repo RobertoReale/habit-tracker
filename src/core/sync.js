@@ -1,0 +1,241 @@
+/**
+ * The same days on more devices, through one file that each of them reads, puts together with its own and
+ * writes back. Used by the page only.
+ *
+ * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted.
+ * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
+ * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
+ *
+ * The rest of the page knows nothing about this: the times come from comparing the days with the last ones seen.
+ */
+(function (root) {
+  'use strict';
+
+  var FORMAT = 'habit-tracker-sync';
+  var VERSION = 1;
+
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at'];
+  var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
+
+  /**
+   * The times of the values nobody typed: 1 for a list as it came, then 2, 3… for automatic values. They are
+   * lower than any date, so a typed value always wins, also over an automatic one that arrives later.
+   */
+  var FIRST = 1;
+  var AUTOMATIC = 2;
+
+  function Auto() {
+    return root.TrackerAuto || require('./auto.js');
+  }
+
+  function isEmpty(v) {
+    return v === '' || v === null || v === undefined || v === false;
+  }
+
+  /** The time of a row, in milliseconds. */
+  function timeOf(iso) {
+    var t = Date.parse(iso || '');
+    return isFinite(t) && t > AUTOMATIC ? t : FIRST;
+  }
+
+  /**
+   * @param {Object} db               { configItems, dailyCore, dailyLog }
+   * @param {function} [originalName] item → its name in the language of the program, if it still has the one it came
+   *                                  with: two devices in different languages must not take turns translating it
+   * @returns {Object} key → { value, time }
+   */
+  function flatten(db, originalName) {
+    var out = {};
+    var cores = {};
+    var logs = {};
+    function timeIn(date, field, row) {
+      return cores[date] && cores[date].auto && Auto().isAutomatic(cores[date], logs[date], field) ? AUTOMATIC : timeOf(row.updated_at);
+    }
+    db.dailyCore.forEach(function (c) { cores[c.date] = c; });
+    db.dailyLog.forEach(function (l) { (logs[l.date] = logs[l.date] || {})[l.item_id] = l.value; });
+
+    db.configItems.forEach(function (v) {
+      var item = {};
+      ITEM_FIELDS.forEach(function (f) { item[f] = v[f] === undefined || v[f] === null ? '' : v[f]; });
+      if (originalName) item.name = originalName(v);
+      out['item|' + v.item_id] = { value: item, time: FIRST };
+    });
+    db.dailyCore.forEach(function (c) {
+      var time = timeOf(c.updated_at);
+      CORE_FIELDS.forEach(function (f) {
+        if (!isEmpty(c[f])) out['day|' + c.date + '|' + f] = { value: c[f], time: f === 'screen_hours' ? timeIn(c.date, f, c) : time };
+      });
+      if (!isEmpty(c.sleep_hours)) {
+        out['day|' + c.date + '|sleep'] = { value: [c.sleep_hours, c.sleep_source || 'manual'], time: timeIn(c.date, 'sleep_hours', c) };
+      }
+      if (c.no_symptoms_confirmed) out['day|' + c.date + '|calm'] = { value: true, time: time };
+      // One by one: the phone may know the sleep and the computer the hours online of the same day.
+      var auto = Auto().parseAuto(c.auto);
+      Object.keys(auto).forEach(function (source) {
+        if (source !== 'typed') out['auto|' + c.date + '|' + source] = { value: auto[source], time: AUTOMATIC };
+      });
+      (auto.typed || []).forEach(function (field) {
+        out['typed|' + c.date + '|' + field] = { value: true, time: time };
+      });
+    });
+    db.dailyLog.forEach(function (l) {
+      if (Number(l.value)) out['log|' + l.date + '|' + l.item_id] = { value: Number(l.value), time: timeIn(l.date, 'item:' + l.item_id, l) };
+    });
+    return out;
+  }
+
+  function same(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  /** The state with what changed in the days since then. The state given is not touched. */
+  function stamp(state, flat, now) {
+    var isFirst = Object.keys(state).length === 0;
+    var out = Object.assign({}, state);
+    Object.keys(flat).forEach(function (key) {
+      var old = state[key];
+      if (old && same(old[1], flat[key].value)) return;
+      var time = flat[key].time;
+      if (time === AUTOMATIC) time = old ? old[0] + 1 : AUTOMATIC;
+      // After the old one even if the clock of this device is behind.
+      else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
+      out[key] = [time, flat[key].value];
+    });
+    Object.keys(state).forEach(function (key) {
+      if (!flat[key] && state[key][1] !== null) out[key] = [Math.max(now, state[key][0] + 1), null];
+    });
+    return out;
+  }
+
+  /** The newest of each key; at the same time, the same choice on every device. */
+  function merge(a, b) {
+    var out = Object.assign({}, a);
+    Object.keys(b).forEach(function (key) {
+      var mine = a[key];
+      var other = b[key];
+      if (!mine || other[0] > mine[0] || (other[0] === mine[0] && JSON.stringify(other[1]) > JSON.stringify(mine[1]))) out[key] = other;
+    });
+    return out;
+  }
+
+  /** The state with only these days, for all the devices: they win over everything known so far. */
+  function replace(state, flat, now) {
+    var out = stamp(state, {}, now);
+    Object.keys(flat).forEach(function (key) {
+      out[key] = [out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value];
+    });
+    return out;
+  }
+
+  /** Back to { configItems, dailyCore, dailyLog }. */
+  function inflate(state) {
+    var items = [];
+    var core = {};
+    var log = [];
+    var autos = {};
+    var automatic = []; // the values to work out again, now that the sources of all the devices are there
+
+    function dayOf(date) {
+      return core[date] || (core[date] = {
+        date: date, mood: '', sleep_hours: '', sleep_source: 'manual', screen_hours: '', note: '',
+        no_symptoms_confirmed: false, symptom_time: '', symptom_context: '', updated_at: '', auto: ''
+      });
+    }
+
+    Object.keys(state).sort().forEach(function (key) {
+      var time = state[key][0];
+      var value = state[key][1];
+      if (value === null) return;
+      var parts = key.split('|');
+      var iso = time > 1e6 ? new Date(time).toISOString() : '';
+      if (parts[0] === 'item') {
+        items.push(Object.assign({ item_id: parts[1] }, value));
+      } else if (parts[0] === 'log') {
+        log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
+        if (!iso && time > FIRST) automatic.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2] });
+      } else if (parts[0] === 'auto' || parts[0] === 'typed') {
+        dayOf(parts[1]);
+        var auto = autos[parts[1]] || (autos[parts[1]] = {});
+        if (parts[0] === 'auto') auto[parts[2]] = value;
+        else (auto.typed = auto.typed || []).push(parts[2]);
+      } else if (parts[0] === 'day') {
+        var c = dayOf(parts[1]);
+        if (iso > c.updated_at) c.updated_at = iso;
+        if (!iso && time > FIRST && parts[2] === 'screen_hours') automatic.push({ row: c, key: parts[2], field: parts[2] });
+        if (!iso && time > FIRST && parts[2] === 'sleep') automatic.push({ row: c, key: 'sleep_hours', field: 'sleep_hours' });
+        if (parts[2] === 'sleep') {
+          c.sleep_hours = value[0];
+          c.sleep_source = value[1];
+        } else if (parts[2] === 'calm') {
+          c.no_symptoms_confirmed = true;
+        } else {
+          c[parts[2]] = value;
+        }
+      }
+    });
+    automatic.forEach(function (a) {
+      var value = Auto().autoValue(autos[a.row.date] || {}, a.field);
+      if (value !== undefined) a.row[a.key] = value;
+    });
+    Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
+    items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
+    return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log };
+  }
+
+  function encode(state) {
+    var sorted = {};
+    Object.keys(state).sort().forEach(function (key) { sorted[key] = state[key]; });
+    return JSON.stringify({ format: FORMAT, version: VERSION, data: sorted });
+  }
+
+  function isEntry(key, entry) {
+    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
+    var value = entry[1];
+    if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
+    var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
+    if (!m) return false;
+    if (value === null) return true;
+    if (m[1] === 'log' || m[1] === 'auto') return typeof value === 'number' && isFinite(value);
+    if (m[1] === 'typed') return value === true;
+    if (m[2] === 'sleep') return Array.isArray(value) && value.length === 2;
+    if (m[2] === 'calm') return value === true;
+    return CORE_FIELDS.indexOf(m[2]) !== -1 && (typeof value === 'string' || typeof value === 'number');
+  }
+
+  /** Reads a file. An empty one has nothing; one that is not understood throws, so it is never written over. */
+  function decode(text) {
+    if (!String(text || '').trim()) return {};
+    var file;
+    try {
+      file = JSON.parse(text);
+    } catch (e) {
+      file = null;
+    }
+    if (!file || file.format !== FORMAT || !file.data || typeof file.data !== 'object') throw new Error('The copy in Google cannot be read.');
+    if (file.version > VERSION) throw new Error('The copy in Google comes from a newer version: update this one.');
+    var out = {};
+    Object.keys(file.data).forEach(function (key) {
+      if (isEntry(key, file.data[key])) out[key] = file.data[key];
+    });
+    return out;
+  }
+
+  /** Something to show: at least one item or one day. */
+  function hasContent(state) {
+    return Object.keys(state).some(function (key) { return state[key][1] !== null; });
+  }
+
+  var TrackerSync = {
+    flatten: flatten,
+    stamp: stamp,
+    merge: merge,
+    replace: replace,
+    inflate: inflate,
+    encode: encode,
+    decode: decode,
+    hasContent: hasContent
+  };
+
+  root.TrackerSync = TrackerSync;
+  if (typeof module !== 'undefined' && module.exports) module.exports = TrackerSync;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
