@@ -99,7 +99,7 @@ final class Ui {
         view.setText(text);
         view.setTextSize(15);
         view.setMinHeight(dp(48));
-        view.setOnClickListener(v -> action.accept(view.isChecked()));
+        view.setOnCheckedChangeListener((v, on) -> action.accept(on));
         return add(view, 0);
     }
 

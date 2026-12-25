@@ -757,3 +757,24 @@ test('The details in the list of episodes are only those of that symptom', funct
   assert.match(text, /A1/);
   assert.doesNotMatch(text, /B1/);
 });
+
+test('A streak waits for the end of the day, and an ✗ ends it', function () {
+  var items = [{ item_id: 'h', name: 'H', block: 'habits', input_type: 'boolean', active: true, order: 1, weekly_goal: '' }];
+  function streak(today) {
+    var log = { '2026-01-01': { h: 1 }, '2026-01-02': { h: 1 }, '2026-01-03': today };
+    var core = { '2026-01-03': { mood: 4 } };
+    return analytics.computeActivitiesGoalsAndStreaks(['2026-01-03'], '2026-01-03', items, core, log, false).activities[0].currentStreak;
+  }
+  assert.equal(streak({}), 2);
+  assert.equal(streak({ h: 1 }), 3);
+  assert.equal(streak({ h: -1 }), 0);
+});
+
+test('Days before a symptom was added are not days without it', function () {
+  var items = [{ item_id: 's', name: 'S', block: 'symptoms', input_type: 'boolean', active: true, order: 1, parent_id: '', created_at: '2026-01-09T10:00:00.000Z' }];
+  var dates = analytics.listDatesBetween('2026-01-01', '2026-01-10');
+  var core = {};
+  dates.forEach(function (d) { core[d] = { mood: 3 }; });
+  var rep = analytics.computeFocusReport('s', dates, items, core, { '2026-01-10': { s: 1 } }, false);
+  assert.deepEqual([rep.compiledCount, rep.episodeCount, rep.episodePct], [2, 1, 50]);
+});

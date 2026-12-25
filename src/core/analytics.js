@@ -646,7 +646,7 @@
     var delta = prevScore !== null ? curr.score - prevScore : null;
 
     var explanation = tr('From one day to the next your mood changes by {step} points out of 5 on average ({n} days). The closer the number is to 100, the steadier it is.', {
-      step: curr.madStep.toFixed(1),
+      step: decimal(curr.madStep.toFixed(1)),
       n: curr.ratedCount
     });
 
@@ -730,7 +730,7 @@
 
       var startAnchor = ref;
       var refVal = Number((logMap[ref] && logMap[ref][item.item_id]) || 0);
-      if (refVal <= 0 && !isCheckinDay(ref, coreMap, logMap)) {
+      if (refVal === 0) { // not answered yet: the day is not over
         startAnchor = addDays(ref, -1);
       }
       var currentStreak = 0;
@@ -1582,7 +1582,7 @@
     var wasTracked = buildTrackedTest(configItems, logMap);
 
     var compiledDates = dates.filter(function (d) {
-      return isCheckinDay(d, coreMap, logMap);
+      return isCheckinDay(d, coreMap, logMap) && wasTracked(symptomId, d);
     });
 
     var episodeDates = [];

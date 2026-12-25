@@ -302,3 +302,29 @@ test('Google: changes still queued never reach the sheet after a restore', async
   await wait(500);
   assert.deepEqual(calls, ['apiImportBackup']);
 });
+
+test('Local: a failed save is tried again, and then it is on disk', function () {
+  var opts = { full: true };
+  var store = {};
+  var tab = openTab(store, opts);
+  tab.adapter.queueDayPatch('2026-01-10', { mood: 4 }, null);
+  tab.adapter.flush();
+  assert.equal(tab.statuses.pop(), 'error');
+  opts.full = false;
+  tab.adapter.flush();
+  assert.equal(tab.statuses.pop(), 'saved');
+  assert.equal(openTab(store).adapter.getCachedBootstrap().dailyCore[0].mood, 4);
+});
+
+test('Google: a load that started before a restore does not bring the old days back', async function () {
+  var restored = false;
+  var db = function (mood) { return { configItems: [], dailyCore: [{ date: '2026-01-10', mood: mood }], dailyLog: [] }; };
+  var a = openTab({}, { server: function (name) {
+    if (name === 'apiImportBackup') restored = true;
+    return name === 'apiImportBackup' ? db(5) : db(restored ? 5 : 1);
+  } }).adapter;
+  var loading = a.loadBootstrap();
+  var restoring = a.importBackup(db(5));
+  await Promise.all([loading, restoring]);
+  assert.equal(a.getCachedBootstrap().dailyCore[0].mood, 5);
+});

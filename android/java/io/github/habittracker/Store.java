@@ -46,7 +46,9 @@ final class Store {
     void setReminder(boolean on, int hour, int minute) {
         prefs.edit().putBoolean("reminder", on).putInt("hour", hour).putInt("minute", minute).apply();
         // A time that is already past today starts tomorrow: today's was not missed.
-        if (on && !LocalTime.now().isBefore(LocalTime.of(hour, minute))) setReminded(LocalDate.now());
+        if (!on) return;
+        if (!LocalTime.now().isBefore(LocalTime.of(hour, minute))) setReminded(LocalDate.now());
+        else prefs.edit().remove("reminded").apply(); // later today: it still has to come
     }
 
     /** The last day the reminder was shown, to make up for one missed while the phone was off. */

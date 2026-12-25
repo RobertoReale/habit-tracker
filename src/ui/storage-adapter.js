@@ -149,6 +149,7 @@
     var inFlight = null;
     var bootstrapping = false;
     var restoring = false;
+    var restores = 0;
 
     function notify(status, detail) {
       if (typeof statusListener === 'function') statusListener(status, detail || '');
@@ -268,11 +269,22 @@
       debounceTimer = setTimeout(flush, DEBOUNCE_MS);
     }
 
+    /** What could not be saved is only in memory: try again, now that there may be space. */
+    function retrySaving() {
+      var keys = Object.keys(memoryStore);
+      if (keys.length === 0) return;
+      var ok = keys.map(function (key) { return writeJson(key, JSON.parse(memoryStore[key])); }).every(Boolean);
+      notify(ok ? 'saved' : 'error', ok ? '' : cannotSave());
+    }
+
     function flush() {
       clearTimeout(debounceTimer);
       clearTimeout(retryTimer);
       debounceTimer = null;
-      if (!gasMode) return Promise.resolve();
+      if (!gasMode) {
+        retrySaving();
+        return Promise.resolve();
+      }
       if (inFlight) return inFlight;
       // Wait during the initial load: otherwise the response might miss a change already
       // removed from the queue, and it would look lost on screen.
@@ -380,12 +392,18 @@
     function loadBootstrap() {
       if (!gasMode) return Promise.resolve(snapshot(readDb()));
       bootstrapping = true;
+      var before = restores;
       return (inFlight || Promise.resolve())
         .then(function () {
           return runGas('apiGetBootstrap');
         })
         .then(function (res) {
           if (!res || !Array.isArray(res.configItems)) throw new Error('Unexpected response from Google Sheets. Check that Code.gs and index.html are the same version.');
+          if (restores !== before) {
+            // A backup was restored in the meantime: this answer may be the data of before.
+            bootstrapping = false;
+            return snapshot(readDb());
+          }
           var db = overlayOutbox({
             configItems: res.configItems,
             dailyCore: res.dailyCore || [],
@@ -409,13 +427,17 @@
     function importBackup(data) {
       if (!gasMode) {
         removeKey(DEMO_DB_KEY);
-        if (writeDb(data)) return Promise.resolve(snapshot(readDb()));
+        if (writeJson(LOCAL_DB_KEY, data)) {
+          notify('saved');
+          return Promise.resolve(snapshot(readDb()));
+        }
         // What is on disk is still the data of before: go back to it.
         delete memoryStore[LOCAL_DB_KEY];
         return Promise.reject(new Error(cannotSave()));
       }
       // Changes still in the queue must not reach the sheet after the restored data.
       restoring = true;
+      restores++;
       notify('saving');
       return (inFlight || Promise.resolve())
         .then(function () {
@@ -425,6 +447,7 @@
           // A restore replaces everything, including changes still in the queue.
           removeKey(OUTBOX_KEY);
           restoring = false;
+          restores++;
           writeDb(res);
           notify('saved');
           return snapshot(res);

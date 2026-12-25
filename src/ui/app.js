@@ -550,7 +550,7 @@
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
       (open > 0 && open < habits.length
-        ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Mark ✗ the last one', 'Mark ✗ the other {n}') + '</button>'
+        ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Mark the last one ✗', 'Mark the other {n} ✗') + '</button>'
         : '') +
       '</div>' +
       '</section>'
@@ -853,7 +853,8 @@
           var val = isScreen
             ? Number((state.coreMap[d] && state.coreMap[d].screen_hours) || 0)
             : Number((state.logMap[d] && state.logMap[d][item.item_id]) || 0);
-          if (val > 0) {
+          var isZero = isScreen && item.input_type === 'number' && val === 0 && state.coreMap[d] && Analytics.hasValue(state.coreMap[d].screen_hours);
+          if (val > 0 || isZero) {
             activeDaysCount++;
             total += val;
           }
@@ -862,7 +863,7 @@
 
           var mark = '';
           var btnCls = 'grid-cell-btn';
-          if (val > 0) {
+          if (val > 0 || isZero) {
             if (item.block === 'metrics') {
               mark = item.input_type === 'number' ? formatNumber(val) : '✓';
               btnCls += ' grid-mark-num';
@@ -2094,7 +2095,7 @@
     var sets = p.sets
       ? '<div class="set-grid">' + Seed.STARTER_SETS.map(function (s) {
           return '<button type="button" class="set-card" data-action="pick-set" data-key="' + s.key + '" aria-pressed="' + Boolean(p.sets[s.key]) + '"><strong>' + esc(tr(s.label)) + '</strong>' +
-            '<small>' + esc(s.ids.map(function (id) { return byId[id].name; }).join(' · ')) + '</small></button>';
+            '<small>' + esc(s.ids.map(function (id) { return byId[id] ? byId[id].name : tr(Seed.nameOf(id)); }).join(' · ')) + '</small></button>';
         }).join('') + '</div>' +
         '<button type="button" class="more-toggle" data-action="toggle-more" data-key="pickOne" aria-expanded="' + one + '"><span><strong>' + tr('Choose one by one') + '</strong><small>' + tr('Or add something of your own') + '</small></span>' +
         '<i aria-hidden="true">' + (one ? '▴' : '▾') + '</i></button>'
@@ -2127,7 +2128,7 @@
     var info = phoneInfo();
     return (
       '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Make it easier to remember') + '</h1>' +
-      '<div class="card-subtitle">' + tr('Both are optional and stay in Settings, the gear at the top.') + '</div></section>' +
+      '<div class="card-subtitle">' + tr('Both are optional, and you find them later in Settings (⚙).') + '</div></section>' +
       settingsCard(tr('Evening reminder'), renderReminder(info)) +
       settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) +
       '<div class="pick-bar"><button type="button" class="btn btn-solid" data-action="finish-setup">' + tr('Start') + '</button></div>'
@@ -2357,8 +2358,8 @@
     var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
       return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
     });
-    // Screen time and items with details cannot change block.
-    var lockBlock = m.item_id === 'met_screen' || hasChildren;
+    // Screen time, items with details and those already logged cannot change block: their values would not fit.
+    var lockBlock = m.item_id === 'met_screen' || hasChildren || (!m.isNew && itemHasData(m.item_id));
 
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
@@ -2446,6 +2447,7 @@
       var row = [d, c.mood, c.sleep_hours, c.sleep_source, c.screen_hours, c.symptom_time, c.symptom_context, c.note]
         .concat(activeItems.map(function (v) {
           if (l[v.item_id]) return Math.max(0, l[v.item_id]);
+          if (v.input_type === 'number') return ''; // no reading is not a zero
           // Empty = day not logged or item not tracked yet; 0 = no.
           return Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(v.item_id, d) ? 0 : '';
         }));
@@ -3317,7 +3319,7 @@
   }
 
   /** Updates "today": the app can stay open past midnight. */
-  function refreshToday() {
+  function refreshToday(isBack) {
     var now = Analytics.todayYMD();
     if (now === state.today) return;
     if (state.selectedDate === state.today) {
@@ -3329,6 +3331,7 @@
       state.reportWeekMonday = Analytics.getWeekMonday(now);
     }
     state.today = now;
+    if ((isBack || document.visibilityState === 'hidden') && !state.modalItem) state.activeTab = 'today'; // the next look is for the new day
     if (!state.loading) render();
   }
 
@@ -3420,7 +3423,7 @@
         adapter.flush();
         return;
       }
-      refreshToday();
+      refreshToday(true);
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
     window.addEventListener('pagehide', function () { adapter.flush(); });
@@ -3428,7 +3431,7 @@
     window.addEventListener('resize', function () {
       if (state.activeTab === 'month' && !state.loading) render();
     });
-    setInterval(refreshToday, 60000);
+    setInterval(function () { refreshToday(); }, 60000);
 
     // First the copy saved on this device, then fresh data.
     var cached = adapter.getCachedBootstrap();
@@ -3461,14 +3464,12 @@
     root.TrackerPage = {
       back: goBack,
       resume: function () {
-        var day = state.today;
-        refreshToday();
-        if (state.today !== day && !state.picker && !state.phoneStep) showTab('today');
+        refreshToday(true);
         var before = I18n.language();
         readPhoneLanguage();
         applyLanguage();
         applyTheme(prefs.theme);
-        if (I18n.language() !== before) localizeItems(state.configItems);
+        if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
         takeFromPhone();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },

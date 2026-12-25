@@ -50,7 +50,8 @@ public final class Reminder extends BroadcastReceiver {
         ZonedDateTime now = ZonedDateTime.now();
         ZonedDateTime next = now.withHour(store.hour()).withMinute(store.minute()).withSecond(0).withNano(0);
         if (missed) next = now.plusMinutes(2);
-        else if (!next.isAfter(now)) next = next.plusDays(1);
+        // Android may deliver it a moment early: what was shown today comes back tomorrow.
+        else if (!next.isAfter(now) || store.reminded().equals(now.toLocalDate().toString())) next = next.plusDays(1);
         long time = next.toInstant().toEpochMilli();
         if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);

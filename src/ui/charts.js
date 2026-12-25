@@ -420,7 +420,7 @@
       return (
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + col + '">' +
         '<title>' + esc(tr('{day}: average {avg} ({n} days)', { day: tr(w.label), avg: decimal(w.avg.toFixed(2)), n: w.count })) + '</title></rect>' +
-        '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">' + w.avg.toFixed(1) + (isBest ? ' ★' : '') + '</text>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">' + decimal(w.avg.toFixed(1)) + (isBest ? ' ★' : '') + '</text>' +
         label
       );
     });

@@ -59,7 +59,9 @@ public final class SettingsActivity extends Activity {
         ui.title(getString(R.string.settings));
 
         ui.heading(getString(R.string.reminder_heading));
-        reminder = ui.toggle(getString(R.string.reminder_switch), on -> setReminder(on, store.hour(), store.minute()));
+        reminder = ui.toggle(getString(R.string.reminder_switch), on -> {
+            if (on != store.reminderOn()) setReminder(on, store.hour(), store.minute()); // not when refresh() sets it
+        });
         time = ui.button("", this::chooseTime);
 
         ui.heading(getString(R.string.health_heading));

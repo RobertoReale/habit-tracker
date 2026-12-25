@@ -1641,7 +1641,8 @@ button:disabled {
 
 /* Item picker */
 body.picking .desktop-nav,
-body.picking .mobile-nav {
+body.picking .mobile-nav,
+body.picking [data-nav="settings"] {
   display: none;
 }
 
