@@ -61,6 +61,11 @@ final class Ui {
         return view;
     }
 
+    /** What follows is below the cards. */
+    void endCard() {
+        card = column;
+    }
+
     /** An explanation. */
     TextView text(String text) {
         TextView view = state(text);

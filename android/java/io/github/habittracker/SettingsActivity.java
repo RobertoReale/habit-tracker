@@ -91,6 +91,7 @@ public final class SettingsActivity extends Activity {
         ui.button(getString(R.string.page_use), this::usePage);
         forget = ui.button(getString(R.string.page_forget), this::forgetPage);
 
+        ui.endCard();
         ui.button(getString(R.string.open), this::openTracker);
     }
 
