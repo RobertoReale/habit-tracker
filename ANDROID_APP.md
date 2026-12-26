@@ -8,7 +8,7 @@ For Android 14 or later. It works on its own: no server, and no account unless y
 2. Open the file. Android asks once to allow installing apps from your browser: allow it, then press **Install**.
 3. Open **Habit Tracker**, choose a starting list and you are done.
 
-To update, install the new file over the old app: your days stay. Uninstalling deletes them, so download a backup first (**⚙ → Backup**).
+To update, press **Update** when the app says there is a new version, or **⚙ → Updates → Check now**. The first time Android asks to allow installing from Habit Tracker. Then the app closes: open it again, your days are all there. Uninstalling deletes them, so download a backup first (**⚙ → Backup**).
 
 ## What the phone can fill in
 
@@ -49,7 +49,7 @@ The days are saved in the app's private storage, which other apps cannot read. I
 
 To see them on a computer you can:
 
-- **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://robertoreale.github.io/habit-tracker/) on the computer. The copy is in a private space of your Google Drive;
+- **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://robertoreale.github.io/habit-tracker/) on the computer. The copy is in a private space of your Google Drive. While both are open, a change on one appears on the other within a few seconds; to look at once, pull the page down in the app;
 - **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Backup**), or the other way round;
 - **keep them in a spreadsheet**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
 
@@ -93,7 +93,11 @@ The app is `android/build/habit-tracker.apk`. An app you built cannot update one
 1. In the [Google Cloud console](https://console.cloud.google.com/) create a project and enable the **Google Drive API**.
 2. In **Google Auth Platform**, fill in **Branding** (name, email, home page, privacy page), choose **External** under **Audience** and press **Publish app**: while it is in testing, the access expires every seven days. Under **Data access** add only the scope `https://www.googleapis.com/auth/drive.appdata`.
 3. Under **Clients** create one of type **Android**, with the package `io.github.habittracker` and the SHA-1 of your signing key, which the build prints at the end.
-4. Create another one of type **Web application**, with the address of your page as **Authorized JavaScript origin** (for example `https://name.github.io`).
+4. Create another one of type **Web application**, with the address of your page as **Authorized JavaScript origin** (for example `https://name.github.io`), and that of `google.html` as **Authorized redirect URI** (for example `https://name.github.io/habit-tracker/google.html`). Without the second one the sync works, but the browser asks for a click every hour.
 5. Put the ID of the web client in `googleClientId` and the address of the page in `homepage`, both in `package.json`, then build again. The ID is not a secret.
+
+If you sign the app with your own key, also change `releases` in `android/res/values/values.xml` to the page of your releases: Android refuses an update signed with another key.
+
+Google has a newer way to keep a browser signed in, but it needs a server with a secret key. This project has none, so the page renews an access that lasts one hour by asking Google again, without showing anything.
 
 The app asks for no other access to Drive, and the file is not visible among yours. Every value carries the time it changed: when two devices differ, the last change wins, and a typed value always wins over an automatic one.

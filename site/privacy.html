@@ -21,12 +21,12 @@ a { color: #0c5f59; }
 </ul>
 
 <h2>Sync with Google</h2>
-<p>It is off until you turn it on. Then the app or the page keeps a copy of your days and items in your own Google Drive, in a folder reserved to this app, so that your devices show the same data.</p>
+<p>It is off until you turn it on. Then the app or the page keeps a copy of your days, items and settings in your own Google Drive, in a folder reserved to this app, so that your devices show the same data.</p>
 <ul>
 <li>The access asked is only <code>drive.appdata</code>: the app can read and write its own file, and cannot see anything else in your Drive.</li>
 <li>The copy goes straight from your device to Google. It is not sent to, or shared with, anyone else, and is used only to show you your days.</li>
-<li>Pages opened in the browser load the Google sign-in code from Google only when you press the sync button.</li>
-<li><strong>Stop syncing</strong> in the settings leaves the copy in Google. To delete it, choose <strong>Start again from zero → Delete everywhere</strong>: moods, notes, items and values are erased, and what remains is only a list of what was deleted (dates and codes of the items, without their content), so that your other devices delete it too. The sync stays on. To remove the file itself, press <strong>Stop syncing</strong> on every device, then in Google Drive open <strong>Settings → Manage apps → Habit Tracker → Options → Delete hidden app data</strong>. You can take the access back at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+<li>In the browser, nothing is asked of Google until you press the sync button. From then on that browser remembers the access, which lasts one hour, and your email address, only to show it and to renew the access without asking you every time. While the page is open it asks Google Drive every few seconds whether the copy has changed. <strong>Stop syncing</strong> deletes the access and the address from that browser.</li>
+<li><strong>Stop syncing</strong> in the settings leaves the copy in Google. To delete it, choose <strong>Start again from zero → Delete everywhere</strong>: moods, notes, items and values are erased, and what remains is only your settings and a list of what was deleted (dates and codes of the items, without their content), so that your other devices delete it too. The sync stays on. To remove the file itself, press <strong>Stop syncing</strong> on every device, then in Google Drive open <strong>Settings → Manage apps → Habit Tracker → Options → Delete hidden app data</strong>. You can take the access back at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
 </ul>
 
 <h2>What the Android app can read</h2>
@@ -37,12 +37,15 @@ a { color: #0c5f59; }
 </ul>
 <p>They become values of your days like those you type: they are saved on the phone, and are in the copy in your Google Drive only if you turned on the sync. You can take these permissions back at any time in the settings of the phone.</p>
 
+<h2>New versions of the Android app</h2>
+<p>Once a day, when you open it, the app asks GitHub, where it is published, for the number of the latest version. It sends nothing about you or your days; like any website, GitHub sees the address of your connection. The new version is downloaded only if you press <strong>Update</strong>.</p>
+
 <h2>Your own Google Sheet</h2>
 <p>Whoever sets up the separate version for Google Sheets keeps the days in their own Sheet. The Android app then hands the daily totals of the last 14 days to that page through its address, which the browser may keep in its history.</p>
 
 <h2>Questions</h2>
 <p>Open an issue on <a href="https://github.com/RobertoReale/habit-tracker">the page of the project</a>. Please do not write personal data there: it is public.</p>
-<p><small>Last change: 25 December 2026.</small></p>
+<p><small>Last change: 26 December 2026.</small></p>
 <p><a href="./">Open the tracker</a></p>
 </body>
 </html>

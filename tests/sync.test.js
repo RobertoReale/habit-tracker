@@ -36,16 +36,21 @@ function emptyDb(items) {
 
 /** The file in Google Drive, shared by the devices of one user. */
 function createDrive() {
-  return { text: '', online: true, signedIn: true, writes: 0, reads: 0 };
+  return { text: '', online: true, signedIn: true, writes: 0, reads: 0, looks: 0 };
 }
 
 /** A device with its own days. `edit` changes them as the page does. */
 function createDevice(drive, db) {
-  var ctx = { setTimeout: function () { return 0; }, clearTimeout: function () {} };
+  var timers = [];
+  var ctx = {
+    setTimeout: function (run, ms) { return timers.push({ run: run, ms: ms }); },
+    clearTimeout: function (id) { if (id) timers[id - 1] = null; }
+  };
   vm.createContext(ctx);
   CLOUD.forEach(function (src) { vm.runInContext(src, ctx); });
   var files = {};
-  var device = { db: db || emptyDb(), busy: false, shown: 0, files: files };
+  var device = { db: db || emptyDb(), busy: false, shown: 0, files: files, settings: {}, visible: true };
+  var known = '';
   function reach(answer) {
     return function (arg) {
       return new Promise(function (resolve, reject) {
@@ -57,12 +62,20 @@ function createDevice(drive, db) {
       });
     };
   }
+  /** Runs the timer that asks Google every few seconds. */
+  device.tick = async function () {
+    var i = timers.findIndex(function (t) { return t && t.ms >= 3000; });
+    var timer = timers[i];
+    timers[i] = null;
+    timer.run();
+    for (var n = 0; n < 30; n++) await new Promise(setImmediate);
+  };
   device.link = {
-    silent: true,
     connect: reach(function () { return 'me@example.com'; }),
     disconnect: function () { return Promise.resolve(''); },
-    read: reach(function () { drive.reads++; return drive.text; }),
-    write: reach(function (text) { drive.writes++; drive.text = text; return ''; })
+    read: reach(function () { drive.reads++; known = drive.text; return drive.text; }),
+    write: reach(function (text) { drive.writes++; known = drive.text = text; return ''; }),
+    changed: reach(function () { drive.looks++; return drive.text !== known; })
   };
   device.cloud = ctx.TrackerCloud.createCloud(device.link, {
     store: {
@@ -70,7 +83,9 @@ function createDevice(drive, db) {
       write: function (k, v) { files[k] = JSON.stringify(v); return true; },
       remove: function (k) { delete files[k]; }
     },
-    readDays: function () { return plain(device.db); },
+    readDays: function () { return Object.assign(plain(device.db), { settings: plain(device.settings) }); },
+    takeSettings: function (settings) { Object.assign(device.settings, plain(settings)); },
+    isVisible: function () { return device.visible; },
     writeDays: function (next) {
       if (device.full) return false;
       device.db = plain(next);
@@ -113,7 +128,8 @@ test('Days, items and log come back the same after a trip through the file', fun
       day('2026-12-01', { mood: 4, sleep_hours: 7.5, screen_hours: 2, note: 'Hi | "there"', no_symptoms_confirmed: true }),
       day('2026-12-02', { mood: 2, sleep_hours: 0, sleep_source: 'fitbit_import', symptom_time: 'morning', symptom_context: 'x' })
     ],
-    dailyLog: [{ date: '2026-12-01', item_id: 'a', value: 1, updated_at: '2026-12-01T10:00:00.000Z' }]
+    dailyLog: [{ date: '2026-12-01', item_id: 'a', value: 1, updated_at: '2026-12-01T10:00:00.000Z' }],
+    settings: { language: 'it', tipDone: true, extras: { list: [item('a')] } }
   };
   var state = Sync.stamp({}, Sync.flatten(db), 5e12);
   assert.deepEqual(plain(Sync.inflate(Sync.decode(Sync.encode(state)))), db);
@@ -471,6 +487,190 @@ test('After stopping, a device keeps its days and no longer follows; starting ag
   await a.cloud.sync();
   assert.equal(a.db.dailyCore.length, 3);
   assert.deepEqual(content(a), content(b));
+});
+
+test('The settings follow the user: the last choice wins, and nobody deletes the one it does not know', async function () {
+  var drive = createDrive();
+  var a = createDevice(drive);
+  var b = createDevice(drive);
+  a.settings = { diary: 'all', language: 'it' };
+  await a.cloud.connect();
+  await b.cloud.connect();
+  assert.deepEqual(b.settings, { diary: 'all', language: 'it' });
+
+  b.settings.language = 'en';
+  await b.cloud.sync();
+  delete a.settings.diary; // as in a version that has never heard of it
+  await a.cloud.sync();
+  assert.deepEqual(a.settings, { diary: 'all', language: 'en' });
+  await b.cloud.sync();
+  assert.deepEqual(b.settings, { diary: 'all', language: 'en' });
+  assert.equal(drive.writes, 2);
+
+  // Starting again deletes the days, not the settings
+  await a.cloud.replace(emptyDb([]));
+  await b.cloud.sync();
+  assert.equal(b.db.configItems.length, 0);
+  assert.deepEqual(b.settings, { diary: 'all', language: 'en' });
+});
+
+test('With only settings in Google, a new device keeps its own list', async function () {
+  var drive = createDrive();
+  drive.text = Sync.encode({ 'pref|language': [5e11, 'it'] });
+  var a = createDevice(drive, emptyDb([item('mine')]));
+  await a.cloud.connect();
+  assert.equal(a.db.configItems[0].item_id, 'mine');
+  assert.deepEqual(a.settings, { language: 'it' });
+});
+
+test('While the page is in front, a change made elsewhere arrives by itself, and the file is read only then', async function () {
+  var drive = createDrive();
+  var phone = createDevice(drive);
+  var pc = createDevice(drive);
+  await phone.cloud.connect();
+  await pc.cloud.connect();
+  pc.cloud.follow();
+  await pc.tick(); // the phone may have written after the last reading
+  var reads = drive.reads;
+  await pc.tick();
+  await pc.tick();
+  assert.equal(drive.reads, reads);
+
+  phone.set('2026-12-20', { mood: 5 });
+  await phone.cloud.sync();
+  await pc.tick();
+  assert.equal(pc.get('2026-12-20').mood, 5);
+
+  pc.visible = false;
+  var looks = drive.looks;
+  await pc.tick();
+  assert.equal(drive.looks, looks, 'nobody is looking');
+
+  // Without a network it says so, and does not insist at every look
+  pc.visible = true;
+  drive.online = false;
+  await pc.tick();
+  assert.equal(pc.cloud.status().problem.code, 'offline');
+  drive.online = true;
+  await pc.tick();
+  assert.equal(drive.looks, looks);
+  pc.cloud.wake();
+  await pc.cloud.sync();
+  assert.equal(pc.cloud.status().problem, null);
+});
+
+/** A browser in which Google answers `answers[n]` to the n-th hidden frame: the fields of google.html, or null for a page of its own. */
+function createBrowser(answers, options) {
+  var files = Object.assign({}, options && options.files);
+  var listeners = [];
+  var out = { files: files, frames: [], trips: [], calls: [], refuse: 0, now: Date.now() };
+  var ctx = {
+    URL: URL, URLSearchParams: URLSearchParams, navigator: { onLine: true },
+    Date: Object.assign(function () {}, { now: function () { return out.now; } }),
+    setTimeout: function (run, ms) { return ms < 5000 ? setTimeout(run, 1) : 0; }, clearTimeout: function () {},
+    crypto: require('node:crypto').webcrypto,
+    location: { href: 'https://example.com/tracker/?x=1', origin: 'https://example.com', assign: function (url) { out.trips.push(new URL(url)); } },
+    addEventListener: function (type, cb) { listeners.push(cb); },
+    removeEventListener: function (type, cb) { listeners = listeners.filter(function (l) { return l !== cb; }); },
+    fetch: function (url, o) {
+      out.calls.push(o.headers.Authorization);
+      var status = out.refuse > 0 ? (out.refuse--, 401) : 200;
+      return Promise.resolve({ status: status, ok: status === 200, text: function () { return Promise.resolve('{"files":[]}'); } });
+    },
+    document: {
+      createElement: function () { return { remove: function () {}, contentWindow: {} }; },
+      body: {
+        appendChild: function (frame) {
+          var url = new URL(frame.src);
+          var answer = answers[out.frames.length];
+          out.frames.push(url);
+          setImmediate(function () {
+            if (answer) {
+              listeners.slice().forEach(function (l) {
+                l({ origin: 'https://evil.example', source: frame.contentWindow, data: { trackerGoogle: { access_token: 'evil', state: url.searchParams.get('state') } } });
+                l({ origin: 'https://example.com', source: frame.contentWindow, data: { trackerGoogle: Object.assign({ state: url.searchParams.get('state') }, answer) } });
+              });
+            }
+            frame.onload();
+          });
+        }
+      }
+    }
+  };
+  vm.createContext(ctx);
+  CLOUD.forEach(function (src) { vm.runInContext(src, ctx); });
+  out.open = function () {
+    out.link = ctx.TrackerCloud.browserLink('client', {
+      store: {
+        read: function (k) { return files[k] ? JSON.parse(files[k]) : null; },
+        write: function (k, v) { files[k] = JSON.stringify(v); return true; },
+        remove: function (k) { delete files[k]; }
+      },
+      mayLeave: function () { return !(options && options.busy); },
+      beforeLeaving: function () {}
+    });
+    return out;
+  };
+  out.access = function () { return JSON.parse(files.tracker_google_access_v1 || '{}'); };
+  return out.open();
+}
+
+test('In the browser the access is remembered when the page opens again, and renewed without a click', async function () {
+  var b = createBrowser([{ access_token: 'one', expires_in: '3599' }, { access_token: 'two', expires_in: '3599' }, { access_token: 'three' }]);
+  await b.link.read();
+  assert.equal(b.frames[0].searchParams.get('prompt'), 'none');
+  assert.equal(b.frames[0].searchParams.get('redirect_uri'), 'https://example.com/tracker/google.html');
+  await b.open().link.read();
+  assert.deepEqual(b.calls, ['Bearer one', 'Bearer one']);
+  assert.equal(b.frames.length, 1);
+
+  b.now += 3600000;
+  await Promise.all([b.link.read(), b.link.read()]);
+  assert.equal(b.frames.length, 2, 'asked once for both');
+  assert.equal(b.calls[3], 'Bearer two');
+
+  b.refuse = 1; // ended before its time
+  await b.link.read();
+  assert.equal(b.calls[5], 'Bearer three');
+  await b.link.disconnect();
+  assert.equal(b.files.tracker_google_access_v1, undefined);
+});
+
+test('Where Google cannot answer in a frame, the page goes there and back once, then it is up to a click', async function () {
+  var refused = { error: 'interaction_required' };
+  var b = createBrowser([refused, refused, refused]);
+  b.link.read(); // the page is about to go: no answer
+  for (var i = 0; i < 20; i++) await new Promise(setImmediate);
+  assert.equal(b.trips.length, 1);
+  var code = b.trips[0].searchParams.get('state');
+
+  // An answer nobody asked for is not taken
+  b.files.tracker_google_answer_v1 = JSON.stringify({ access_token: 'evil', state: 'x' });
+  b.open();
+  assert.equal(b.access().token, undefined);
+  b.files.tracker_google_answer_v1 = JSON.stringify({ access_token: 'good', expires_in: '3599', state: code });
+  b.open();
+  await b.link.read();
+  assert.deepEqual(b.calls, ['Bearer good']);
+
+  // Signed out of Google: the second trip comes back with nothing, and there is no third one
+  b.now += 3600000;
+  b.link.read();
+  for (i = 0; i < 20; i++) await new Promise(setImmediate);
+  assert.equal(b.trips.length, 2);
+  b.files.tracker_google_answer_v1 = JSON.stringify(Object.assign({ state: b.trips[1].searchParams.get('state') }, refused));
+  b.open();
+  await assert.rejects(b.link.read(), function (err) { return err.code === 'signin'; });
+  assert.equal(b.trips.length, 2);
+});
+
+test('The page never goes to Google when its address there is not registered, or while the user is busy', async function () {
+  var unknown = createBrowser([null]);
+  await assert.rejects(unknown.link.read(), function (err) { return err.code === 'signin'; });
+  assert.equal(unknown.trips.length, 0);
+  var busy = createBrowser([{ error: 'interaction_required' }], { busy: true });
+  await assert.rejects(busy.link.read(), function (err) { return err.code === 'signin'; });
+  assert.equal(busy.trips.length, 0);
 });
 
 test('Many random changes on three devices, often offline or at the same moment, end up the same everywhere', async function () {

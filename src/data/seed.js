@@ -300,6 +300,13 @@
     generateDemoDataset: generateDemoDataset
   };
 
+  /** From now on this is the initial list: one prepared before, which came with the settings of the user. */
+  TrackerSeed.useList = function (list) {
+    INITIAL_CONFIG_ITEMS = list;
+    TrackerSeed.INITIAL_CONFIG_ITEMS = list;
+    TrackerSeed.STARTER_SETS = null;
+  };
+
   root.TrackerSeed = TrackerSeed;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = TrackerSeed;

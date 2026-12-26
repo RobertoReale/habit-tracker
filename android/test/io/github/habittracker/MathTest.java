@@ -18,7 +18,18 @@ final class MathTest {
     public static void main(String[] args) {
         usage();
         nights();
+        versions();
         System.out.println(count + " checks passed");
+    }
+
+    private static void versions() {
+        check("release", "1.5.0", Version.inAddress("https://example.com/releases/tag/v1.5.0"));
+        check("no release", "", Version.inAddress("https://example.com/releases"));
+        check("no address", "", Version.inAddress(null));
+        check("newer", true, Version.isNewer("1.10.0", "1.9.3"));
+        check("same", false, Version.isNewer("1.5.0", "1.5.0"));
+        check("older", false, Version.isNewer("1.4.9", "1.5"));
+        check("nothing found", false, Version.isNewer("", "1.5.0"));
     }
 
     private static void check(String what, Object expected, Object actual) {

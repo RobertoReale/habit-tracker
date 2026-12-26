@@ -3,7 +3,7 @@
  * writes back. Used by the page only.
  *
  * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted. One that
- * nobody typed is [time, value, 1].
+ * nobody typed is [time, value, 1]. The settings (`pref|…`) are never deleted: a device without one leaves it alone.
  * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
  * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
  *
@@ -40,7 +40,7 @@
   }
 
   /**
-   * @param {Object} db               { configItems, dailyCore, dailyLog }
+   * @param {Object} db               { configItems, dailyCore, dailyLog, settings }; without `settings` none is known
    * @param {function} [originalName] item → its name in the language of the program, if it still has the one it came
    *                                  with: two devices in different languages must not take turns translating it
    * @returns {Object} key → { value, time }
@@ -79,6 +79,7 @@
         out['typed|' + c.date + '|' + field] = { value: true, time: time };
       });
     });
+    Object.keys(db.settings || {}).forEach(function (name) { out['pref|' + name] = { value: db.settings[name], time: FIRST }; });
     db.dailyLog.forEach(function (l) {
       if (Number(l.value)) out['log|' + l.date + '|' + l.item_id] = { value: Number(l.value), time: timeIn(l.date, 'item:' + l.item_id, l) };
     });
@@ -100,6 +101,10 @@
     return JSON.stringify(a[1]) > JSON.stringify(b[1]);
   }
 
+  function isSetting(key) {
+    return key.indexOf('pref|') === 0;
+  }
+
   /** The state with what changed in the days since then. The state given is not touched. */
   function stamp(state, flat, now) {
     var isFirst = Object.keys(state).length === 0;
@@ -115,7 +120,7 @@
       out[key] = entry(time, flat[key].value, isAuto);
     });
     Object.keys(state).forEach(function (key) {
-      if (!flat[key] && state[key][1] !== null) out[key] = [Math.max(now, state[key][0] + 1), null];
+      if (!flat[key] && state[key][1] !== null && !isSetting(key)) out[key] = [Math.max(now, state[key][0] + 1), null];
     });
     return out;
   }
@@ -150,7 +155,7 @@
     return out;
   }
 
-  /** The state with only these days, for all the devices: they win over everything known so far. */
+  /** The state with only these days, for all the devices: they win over everything known so far. The settings stay. */
   function replace(state, flat, now) {
     var out = stamp(state, {}, now);
     Object.keys(flat).forEach(function (key) {
@@ -159,11 +164,12 @@
     return out;
   }
 
-  /** Back to { configItems, dailyCore, dailyLog }. */
+  /** Back to { configItems, dailyCore, dailyLog, settings }. */
   function inflate(state) {
     var items = [];
     var core = {};
     var log = [];
+    var settings = {};
     var autos = {};
     var filled = []; // the values that can come from a source: known only when those of all the devices are there
 
@@ -183,6 +189,8 @@
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
       if (parts[0] === 'item') {
         items.push(Object.assign({ item_id: parts[1] }, value));
+      } else if (parts[0] === 'pref') {
+        settings[parts[1]] = value;
       } else if (parts[0] === 'log') {
         log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
         filled.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2], isAuto: isAuto });
@@ -222,7 +230,7 @@
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
     items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
-    return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log };
+    return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log, settings: settings };
   }
 
   function encode(state) {
@@ -234,6 +242,7 @@
   function isEntry(key, entry) {
     if (!Array.isArray(entry) || (entry.length !== 2 && !(entry.length === 3 && entry[2] === 1)) || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
     var value = entry[1];
+    if (/^pref\|\w+$/.test(key)) return value !== undefined;
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
     var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
@@ -265,7 +274,7 @@
 
   /** Something to show: at least one item or one day. */
   function hasContent(state) {
-    return Object.keys(state).some(function (key) { return state[key][1] !== null; });
+    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key); });
   }
 
   var TrackerSync = {

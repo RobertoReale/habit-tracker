@@ -59,7 +59,7 @@ function test() {
   var classes = freshDir(path.join(OUT, 'test'));
   var pkg = path.join('io', 'github', 'habittracker');
   jdk('javac', ['--release', '17', '-Xlint:all', '-Werror', '-d', classes,
-    path.join(APP, 'java', pkg, 'UsageMath.java'), path.join(APP, 'java', pkg, 'NightMath.java'),
+    path.join(APP, 'java', pkg, 'UsageMath.java'), path.join(APP, 'java', pkg, 'NightMath.java'), path.join(APP, 'java', pkg, 'Version.java'),
     path.join(APP, 'test', pkg, 'MathTest.java')]);
   jdk('java', ['-cp', classes, 'io.github.habittracker.MathTest']);
 }

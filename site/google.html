@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<meta name="robots" content="noindex" />
+<meta name="color-scheme" content="dark light" />
+<title>Habit Tracker</title>
+</head>
+<body>
+<script>
+// Google sends the access here when the tracker renews it without a click (see browserLink in src/ui/cloud.js).
+// It is after the "#", so it does not reach any server, and it is taken out of the address at once.
+(function () {
+  var answer = {};
+  new URLSearchParams(location.hash.slice(1)).forEach(function (value, key) { answer[key] = value; });
+  history.replaceState(null, '', location.pathname);
+  if (window.parent !== window) {
+    window.parent.postMessage({ trackerGoogle: answer }, location.origin);
+    return;
+  }
+  if (answer.state) {
+    try {
+      localStorage.setItem('tracker_google_answer_v1', JSON.stringify(answer));
+    } catch (e) {
+      // full or not allowed: the tracker asks for a click
+    }
+  }
+  location.replace('./');
+})();
+</script>
+</body>
+</html>

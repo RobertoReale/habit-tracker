@@ -1,21 +1,21 @@
 :root,
 [data-theme="dark"] {
-  --bg: #0f1117;
-  --bg-soft: #141720;
-  --surface: #181c26;
-  --surface-2: #212736;
-  --surface-hover: #272e40;
-  --border: #2b3245;
-  --border-strong: #3b455e;
+  --bg: #1b202b;
+  --bg-soft: #212734;
+  --surface: #272e3d;
+  --surface-2: #313a4c;
+  --surface-hover: #394358;
+  --border: #3d475c;
+  --border-strong: #56627c;
   --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-dim: #8a99af;
+  --text-muted: #b4c0d2;
+  --text-dim: #a7b4c8;
   --on-accent: #06201c;
   --mood-5: #2dd4bf;
   --mood-4: #4ade80;
-  --mood-3: #60a5fa;
-  --mood-2: #fb923c;
-  --mood-1: #f87171;
+  --mood-3: #7ab4fb;
+  --mood-2: #fb9d50;
+  --mood-1: #fb8a8a;
   --accent: #2dd4bf;
   --accent-soft: rgba(45, 212, 191, 0.14);
   --accent-border: rgba(45, 212, 191, 0.42);
@@ -24,9 +24,9 @@
   --positive-border: rgba(74, 222, 128, 0.45);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.15);
-  --orange: #fb923c;
+  --orange: #fb9d50;
   --orange-soft: rgba(251, 146, 60, 0.16);
-  --danger: #f87171;
+  --danger: #fb8a8a;
   --danger-soft: rgba(248, 113, 113, 0.15);
   --danger-border: rgba(248, 113, 113, 0.45);
   --weekend-bg: rgba(148, 163, 184, 0.05);
@@ -220,6 +220,56 @@ body {
   color: var(--danger);
   border-color: var(--danger-border);
   background: var(--danger-soft);
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The buttons stay where they are while the name of the day changes. */
+.day-nav span {
+  min-width: 62px;
+  text-align: center;
+}
+
+/* Pulled down from the top of the page, in the Android app. */
+.pull-mark {
+  position: fixed;
+  top: -44px;
+  left: 50%;
+  z-index: 60;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0);
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.pull-mark.moving {
+  transition: none;
+}
+
+.pull-mark svg {
+  display: block;
+}
+
+.pull-mark.working svg {
+  animation: pull-turn 0.8s linear infinite;
+}
+
+@keyframes pull-turn {
+  to { transform: rotate(360deg); }
 }
 
 .icon-btn {

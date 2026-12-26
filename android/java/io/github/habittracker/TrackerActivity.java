@@ -51,7 +51,8 @@ import java.util.Locale;
 
 /**
  * The tracker itself: the page packed in the app, whose days are saved in the app's private files. The page
- * has no network, and talks with the app through {@link Bridge}; only {@link DriveCopy} reaches Google.
+ * has no network, and talks with the app through {@link Bridge}; only {@link DriveCopy} reaches Google, and only
+ * {@link Update} the page of the releases.
  */
 public final class TrackerActivity extends Activity {
     private static final String PAGE = "file:///android_asset/tracker.html";
@@ -62,6 +63,7 @@ public final class TrackerActivity extends Activity {
 
     private Store store;
     private DriveCopy drive;
+    private Update update;
     private String accountFor;
     private FrameLayout frame;
     private WebView web;
@@ -76,6 +78,8 @@ public final class TrackerActivity extends Activity {
         super.onCreate(state);
         store = new Store(this);
         drive = new DriveCopy(this, store);
+        update = new Update(this, (what, text) -> runOnUiThread(() ->
+            tell("update(" + JSONObject.quote(what) + "," + JSONObject.quote(text) + ")")));
         frame = new FrameLayout(this);
         frame.setOnApplyWindowInsetsListener((v, all) -> {
             Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -109,6 +113,7 @@ public final class TrackerActivity extends Activity {
         if (web != null) web.destroy();
         web = null;
         drive.close();
+        update.close();
         super.onDestroy();
     }
 
@@ -362,6 +367,22 @@ public final class TrackerActivity extends Activity {
             return values;
         }
 
+        /** Looks for a new version, or installs it. The answer comes later, to TrackerPage.update(). */
+        @JavascriptInterface
+        public void update(boolean install) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (install) update.install();
+                else update.look();
+            });
+        }
+
+        /** Reads sleep, steps and the rest again; when there is something the page is told with resume(). */
+        @JavascriptInterface
+        public void refresh() {
+            runOnUiThread(TrackerActivity.this::readValues);
+        }
+
         /** The copy in Google Drive. The answer comes later, with the same id, to TrackerPage.cloud(). */
         @JavascriptInterface
         public void cloud(String id, String what, String text) {
@@ -369,6 +390,7 @@ public final class TrackerActivity extends Activity {
                 if (isDestroyed()) return;
                 if (what.equals("read")) drive.read(answerTo(id));
                 else if (what.equals("write")) drive.write(text, answerTo(id));
+                else if (what.equals("changed")) drive.changed(answerTo(id));
                 else if (what.equals("disconnect")) drive.disconnect(answerTo(id));
                 else if (what.equals("connect")) {
                     if (accountFor != null) answerTo(accountFor).give("signin", ""); // tapped twice
@@ -400,7 +422,7 @@ public final class TrackerActivity extends Activity {
         public void look(String theme) {
             boolean light = theme.equals("light");
             runOnUiThread(() -> {
-                frame.setBackgroundColor(light ? 0xfff3f5f9 : 0xff0f1117);
+                frame.setBackgroundColor(light ? 0xfff3f5f9 : 0xff1b202b);
                 int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 getWindow().getInsetsController().setSystemBarsAppearance(light ? bars : 0, bars);
             });

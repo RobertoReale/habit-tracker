@@ -100,6 +100,114 @@
     if (!info.languages) return;
     deviceLanguages = info.languages;
     prefs.language = info.language ? I18n.pick('', [info.language]) : '';
+    // Changed in the settings of the phone, or in those of the app: the other devices follow.
+    if (prefs.language || shared().language) share('language', prefs.language || 'auto');
+    if (info.reminder) share('reminder', (info.reminder.on ? 'on ' : 'off ') + info.reminder.time);
+  }
+
+  /* ================= SETTINGS THAT FOLLOW THE USER ================= */
+
+  var SHARED_KEY = 'tracker_shared_settings_v1';
+  var inUse = {}; // as this page shows them: another tab may have changed the saved ones
+
+  /**
+   * The settings that are the same on all the synced devices: language, reminder, what to import from Online Time
+   * Diary, info box, first tip, and the texts of a list prepared before (`extras`). The colors are not here, because
+   * a phone and a computer are often wanted different.
+   */
+  function shared() {
+    return adapter.store.read(SHARED_KEY) || {};
+  }
+
+  function share(name, value) {
+    var all = shared();
+    inUse[name] = value;
+    if (JSON.stringify(all[name]) === JSON.stringify(value)) return;
+    all[name] = value;
+    adapter.store.write(SHARED_KEY, all);
+    if (cloud) cloud.changed();
+  }
+
+  function startShared() {
+    if (!adapter.store.read(SHARED_KEY)) {
+      // The first time: what was chosen before these settings were shared.
+      if (prefs.language && !phone) share('language', prefs.language);
+      if (prefs.hideSupportBox) share('infoBox', false);
+      if (prefs.tipDone) share('tipDone', true);
+    }
+    if (root.TRACKER_EXTRAS) share('extras', root.TRACKER_EXTRAS);
+    inUse = shared();
+    if (inUse.extras) useSetting('extras', inUse.extras);
+    if (inUse.diary) useSetting('diary', inUse.diary);
+  }
+
+  function useSetting(name, value) {
+    if (name === 'language') {
+      prefs.language = value === 'auto' ? '' : I18n.pick(value, []);
+      if (phone) phone.language(prefs.language);
+      applyLanguage();
+      localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
+    } else if (name === 'diary') {
+      state.diaryWhat = ['social', 'youtube', 'all'].indexOf(value) === -1 ? 'social' : value;
+    } else if (name === 'infoBox') {
+      prefs.hideSupportBox = value === false;
+    } else if (name === 'tipDone') {
+      prefs.tipDone = value === true;
+    } else if (name === 'reminder') {
+      var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
+      if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);
+    } else if (name === 'extras') {
+      useExtras(value || {});
+    }
+  }
+
+  /** What the other devices have now. */
+  function takeSettings(settings) {
+    var all = shared();
+    var differs = function (a, b) { return JSON.stringify(a) !== JSON.stringify(b); };
+    var saved = Object.assign({}, all, settings);
+    if (differs(all, saved)) adapter.store.write(SHARED_KEY, saved);
+    var changed = Object.keys(settings).filter(function (name) { return differs(inUse[name], settings[name]); });
+    if (changed.length === 0) return;
+    changed.forEach(function (name) {
+      inUse[name] = settings[name];
+      useSetting(name, settings[name]);
+    });
+    adapter.savePrefs(prefs);
+    if (!state.loading) keepDraft(render);
+  }
+
+  /**
+   * The texts of a list prepared before (personal/ in the build): initial items, headings of the symptoms, info box and
+   * language. They come from the private build or, on the other devices, from the sync, so the public version of the
+   * app and of the page shows them too.
+   */
+  function useExtras(x) {
+    var plain = function (text) { return String(text || '').replace(/[<>&"]/g, ''); };
+    if (Array.isArray(x.list) && x.list.length > 0) Seed.useList(x.list);
+    if (Array.isArray(x.symptomGroups)) {
+      Seed.GROUPS.symptoms = x.symptomGroups.map(function (g) { return { key: String(g.key), label: plain(g.label) }; });
+      x.symptomGroups.forEach(function (g) {
+        var words = {};
+        words[plain(g.label)] = plain(g.it || g.label);
+        I18n.add('it', words);
+      });
+    }
+    if (x.infoBox && Array.isArray(x.infoBox.itemIds)) root.TRACKER_INFO_BOX = { itemIds: x.infoBox.itemIds, html: cleanHtml(x.infoBox.html) };
+    if (x.language) root.TRACKER_DEFAULT_LANG = String(x.language);
+  }
+
+  /** Only text, bold, new lines and links: the box may have come from another device. */
+  function cleanHtml(html) {
+    var body = new DOMParser().parseFromString(String(html || ''), 'text/html').body;
+    return Array.prototype.map.call(body.childNodes, function (n) {
+      var text = esc(n.textContent);
+      if (n.nodeName === 'BR') return '<br/>';
+      if (n.nodeName === 'STRONG') return '<strong>' + text + '</strong>';
+      var href = n.nodeName === 'A' ? n.getAttribute('href') || '' : '';
+      var kind = /^(https|tel):/.exec(href);
+      return kind ? '<a href="' + esc(href) + '" target="' + (kind[1] === 'https' ? '_blank' : '_top') + '" rel="noopener">' + text + '</a>' : text;
+    }).join('');
   }
 
   /** The words of the page outside the views: tabs and header. */
@@ -131,9 +239,10 @@
   function updateSyncBadge() {
     var btn = document.getElementById('sync-status-btn');
     if (!btn) return;
-    var asks = state.syncStatus === 'saved' && !state.demo && cloudAsks();
+    var follows = state.syncStatus === 'saved' && !state.demo && cloudIsOn();
+    var asks = follows && cloudAsks();
     // Saving on this device is immediate: the badge appears only when there is something to know.
-    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas' && !asks;
+    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas' && !follows;
     btn.className = 'sync-badge ' + state.syncStatus;
     btn.title = tr('Save status');
     if (state.syncStatus === 'saving') {
@@ -145,6 +254,11 @@
       btn.className = 'sync-badge saving';
       btn.textContent = '⚠ ' + tr('Not synced');
       btn.title = tr('Tap to retry');
+    } else if (follows) {
+      var offline = Boolean(cloud.status().problem);
+      if (offline) btn.className = 'sync-badge';
+      btn.textContent = offline ? tr('Offline') : '✓ ' + tr('Synced');
+      btn.title = offline ? tr('No connection: it tries again by itself.') : tr('Sync now');
     } else {
       btn.textContent = state.demo ? tr('Exit demo') : '✓ ' + tr('Saved');
       if (state.demo) btn.title = tr('Exit demo');
@@ -153,22 +267,57 @@
 
   /* ================= SYNC WITH GOOGLE DRIVE ================= */
 
+  var PLACE_KEY = 'tracker_place_v1';
+
+  /** Back from the short trip to Google (see browserLink in cloud.js): the user finds the page as it was. */
+  function returnToPlace() {
+    var place = adapter.store.read(PLACE_KEY);
+    if (!place) return;
+    adapter.store.remove(PLACE_KEY);
+    if (Date.now() - place.at > 30000 || state.picker) return;
+    state.activeTab = place.tab;
+    state.selectedDate = place.date;
+    state.weekAnchorDate = place.anchor;
+    render();
+    window.scrollTo(0, place.y);
+  }
+
   /** Not everywhere: Google accepts the Android app and the page at its own address, not a file on the disk. */
   function startCloud() {
     if (!root.TRACKER_SYNC || adapter.isGas) return;
     var link = phone
       ? phone.cloud && root.TrackerCloud.phoneLink(phone)
-      : root.TRACKER_GOOGLE_CLIENT && /^http/.test(location.protocol) && root.TrackerCloud.browserLink(root.TRACKER_GOOGLE_CLIENT);
+      : root.TRACKER_GOOGLE_CLIENT && /^http/.test(location.protocol) && root.TrackerCloud.browserLink(root.TRACKER_GOOGLE_CLIENT, {
+        store: adapter.store,
+        mayLeave: function () {
+          var el = document.activeElement;
+          return isVisible() && !isBusy() && !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+        },
+        beforeLeaving: function () {
+          adapter.store.write(PLACE_KEY, { at: Date.now(), tab: state.activeTab, date: state.selectedDate, anchor: state.weekAnchorDate, y: window.scrollY });
+        }
+      });
     if (!link) return;
+
+    function isVisible() { return document.visibilityState === 'visible'; }
+
+    // What arrives redraws the page, and with it the field where someone is typing.
+    function isBusy() {
+      return Boolean(state.picker || state.modalItem || state.scalePick || state.restoring || state.resetting) ||
+        (isVisible() && Date.now() - lastTyped < 2500);
+    }
+
     cloud = root.TrackerCloud.createCloud(link, {
       store: adapter.store,
-      readDays: adapter.readDays,
+      readDays: function () { return Object.assign({}, adapter.readDays(), { settings: shared() }); },
+      takeSettings: takeSettings,
       writeDays: adapter.writeDays,
       isEmpty: function () {
         var days = adapter.readDays(); // not those of the demo
         return !hasAnyDay(days.dailyCore, days.dailyLog);
       },
-      isBusy: function () { return Boolean(state.picker || state.modalItem || state.scalePick || state.restoring || state.resetting); },
+      isBusy: isBusy,
+      isVisible: isVisible,
       originalName: function (v) {
         var original = Seed.nameOf(v.item_id);
         return original && I18n.variants(original).indexOf(v.name) !== -1 ? original : v.name;
@@ -194,6 +343,7 @@
       }
     });
     adapter.onLocalChange(cloud.changed);
+    cloud.follow();
   }
 
   function cloudIsOn() {
@@ -401,12 +551,72 @@
     );
   }
 
+  /* ================= NEW VERSIONS ================= */
+
+  /** In the Android app, once a day: a page in the browser is always the latest. */
+  function lookForUpdate(now) {
+    if (!phone || !phone.update) return;
+    if (!now && prefs.updateLooked === state.today) {
+      // Found earlier today, and the app was closed in the meantime.
+      if (!state.update && prefs.updateFound) onUpdate('new', prefs.updateFound);
+      return;
+    }
+    prefs.updateLooked = state.today;
+    adapter.savePrefs(prefs);
+    state.update = { what: 'looking', byHand: Boolean(now) };
+    phone.update(false);
+  }
+
+  function onUpdate(what, text) {
+    var before = state.update || {};
+    if (what === 'new' && text === root.TRACKER_VERSION) what = 'none'; // just installed
+    if (what === 'new' || what === 'none') {
+      prefs.updateFound = what === 'new' ? text : '';
+      adapter.savePrefs(prefs);
+    }
+    // Only who asked is told that there is nothing new, or no network.
+    if (!before.byHand && before.what === 'looking' && what !== 'new') what = '';
+    state.update = { what: what, text: text, version: what === 'new' ? text : before.version, byHand: before.byHand };
+    if (!state.loading) keepDraft(render);
+  }
+
+  function renderUpdateButton() {
+    var what = (state.update || {}).what;
+    var busy = what === 'looking' || what === 'working';
+    return state.update && state.update.version
+      ? '<button type="button" class="btn btn-sm btn-primary" data-action="update-install"' + (busy ? ' disabled' : '') + '>' + tr('Update') + '</button>'
+      : '<button type="button" class="btn btn-sm" data-action="update-look"' + (busy ? ' disabled' : '') + '>' + tr('Check now') + '</button>';
+  }
+
+  function updateText() {
+    var u = state.update || {};
+    if (u.what === 'looking' && u.byHand) return tr('Looking for a new version…');
+    if (u.what === 'working') return tr('Downloading. Then the app closes: open it again, your days are all there.');
+    if (u.what === 'offline') return tr('No connection: try again later.');
+    if (u.what === 'failed') return tr('Not installed.') + ' ' + esc(u.text || '');
+    if (u.version) return tr('Version {version} is ready. Your days stay where they are.', { version: esc(u.version) });
+    if (u.what === 'none') return tr('You have the latest version.');
+    return tr('The app looks for a new version once a day.');
+  }
+
+  function renderUpdateBanner() {
+    var u = state.update;
+    if (!u || !u.version || (prefs.updateLater === u.version && u.what === 'new')) return '';
+    return (
+      '<div class="local-banner"><div><strong>' + tr('New version') + '</strong> ' + updateText() + '</div>' +
+      '<div class="local-banner-actions">' + renderUpdateButton() +
+      (u.what === 'working' ? '' : '<button type="button" class="btn btn-sm" data-action="update-later">' + tr('Later') + '</button>') +
+      '</div></div>'
+    );
+  }
+
   var BACKUP_EVERY = 14;
   var DAYS_FOR_STATS = 3;
 
   /** Local version only: a browser clean-up deletes the data, so after two weeks of days it asks for a copy. */
   function renderBackupBanner() {
-    if (cloudIsOn()) return '';
+    var update = renderUpdateBanner();
+    if (update || cloudIsOn()) return update; // one at a time
     var last = prefs.lastBackup || '';
     var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
     if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
@@ -621,6 +831,18 @@
       cursor = Analytics.addDays(cursor, -1);
     }
     return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
+  }
+
+  /** Moves the day below, where someone who wants to correct yesterday is looking. */
+  function renderDayNav(ymd) {
+    var label = ymd === state.today ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
+    return (
+      '<div class="day-nav">' +
+      '<button type="button" class="btn btn-sm" data-action="step-day" data-delta="-1" aria-label="' + tr('Day before') + '">‹</button>' +
+      '<span aria-live="polite">' + label + '</span>' +
+      '<button type="button" class="btn btn-sm" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (ymd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '</div>'
+    );
   }
 
   function renderHabitCard(ymd, isToday) {
@@ -897,7 +1119,7 @@
       renderHabitCard(ymd, isToday) +
 
       '<section class="card">' +
-      '<div class="card-header"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?') + ' · ' + esc(formatShortDate(ymd))) + '</h2></div>' +
+      '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       sleepHtml +
       '</section>' +
@@ -910,8 +1132,8 @@
           (allActiveSymptoms.length > 0
             ? '<section class="card' + (isCalmCollapsed ? ' calm' : '') + '">' +
               '<div class="card-header keep-row">' +
-              '<div><h2 class="card-title">' + tr('Symptoms') + '</h2>' + (isCalmCollapsed ? '' : '<div class="card-subtitle">' + tr('Tap the ones you had, then pick how strong') + '</div>') + '</div>' +
-              '<button type="button" class="btn btn-sm ' + (core.no_symptoms_confirmed && !anySymptomPositive ? 'btn-positive' : '') + '" data-action="all-calm-today" aria-pressed="' + Boolean(core.no_symptoms_confirmed && !anySymptomPositive) + '">' + tr('None today') + '</button>' +
+              '<div><h2 class="card-title">' + tr('Symptoms') + (isToday ? '' : ' · ' + esc(formatShortDate(ymd))) + '</h2>' + (isCalmCollapsed ? '' : '<div class="card-subtitle">' + tr('Tap the ones you had, then pick how strong') + '</div>') + '</div>' +
+              '<button type="button" class="btn btn-sm ' + (core.no_symptoms_confirmed && !anySymptomPositive ? 'btn-positive' : '') + '" data-action="all-calm-today" aria-pressed="' + Boolean(core.no_symptoms_confirmed && !anySymptomPositive) + '">' + (isToday ? tr('None today') : tr('None that day')) + '</button>' +
               '</div>' +
               symptomsBodyHtml +
               contextHtml +
@@ -2040,13 +2262,17 @@
     var look = settingsCard(tr('Language and look'),
       settingRow('<label for="pref-language">' + tr('Language') + '</label>', '',
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
-      settingRow('<label for="pref-theme">' + tr('Colors') + '</label>', '',
+      settingRow('<label for="pref-theme">' + tr('Colors') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
       (root.TRACKER_INFO_BOX
         ? '<label class="setting-row"><strong>' + tr('Show the info box') + '</strong><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
         : ''));
 
-    var reminder = phone
+    var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
+    var reminder = !phone && cloudIsOn() && !state.demo && reminderThere
+      ? settingsCard(tr('Evening reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
+        renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
+      : phone
       ? settingsCard(tr('Evening reminder'), renderReminder(info)) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
       : state.mode === 'gas'
       ? settingsCard(tr('Reminder, watch and phone'),
@@ -2107,6 +2333,7 @@
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
       '<div class="settings-list">' + reminder + sync + backup + look + older +
+      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton())) : '') +
       (rows.length > 0 ? settingsCard(tr('Demo and reset'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
@@ -2879,6 +3106,13 @@
     } else if (action === 'select-day') {
       state.selectedDate = el.getAttribute('data-date');
       render();
+    } else if (action === 'step-day') {
+      var other = Analytics.addDays(ymd, Number(el.getAttribute('data-delta')));
+      if (other > state.today) return;
+      state.selectedDate = other;
+      // The days above follow only when this one is no longer among them.
+      if (other > state.weekAnchorDate || other <= Analytics.addDays(state.weekAnchorDate, -homeColumns())) state.weekAnchorDate = other;
+      render();
     } else if (action === 'shift-week') {
       var delta = parseInt(el.getAttribute('data-delta'), 10);
       state.weekAnchorDate = Analytics.addDays(state.weekAnchorDate || ymd, delta);
@@ -2964,6 +3198,7 @@
         state.taps = (state.taps || 0) + 1;
         if (state.taps >= 3) {
           prefs.tipDone = true;
+          share('tipDone', true);
           adapter.savePrefs(prefs);
         }
       }
@@ -3027,6 +3262,7 @@
       setCoreFields(ymd, { symptom_time: core.symptom_time === mom ? '' : mom });
     } else if (action === 'hide-support-box') {
       prefs.hideSupportBox = true;
+      share('infoBox', false);
       adapter.savePrefs(prefs);
       render();
     } else if (action === 'grid-shift-month') {
@@ -3188,6 +3424,17 @@
       if (!phone) markBackup();
       downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', JSON.stringify(payload, null, 2), 'application/json');
       render();
+    } else if (action === 'update-look') {
+      lookForUpdate(true);
+      render();
+    } else if (action === 'update-install') {
+      commitTyping();
+      phone.update(true);
+    } else if (action === 'update-later') {
+      prefs.updateLater = state.update.version;
+      adapter.savePrefs(prefs);
+      state.update = null;
+      render();
     } else if (action === 'backup-later') {
       prefs.backupLater = state.today;
       adapter.savePrefs(prefs);
@@ -3245,6 +3492,72 @@
   }
 
   var commitTyping = null; // see setupListeners
+  var lastTyped = 0;
+
+  /** In the Android app, pulling the page down from the top asks at once for what is new. In a browser it reloads the page. */
+  function setupPull() {
+    var ENOUGH = 70;
+    var mark = document.createElement('div');
+    var from = null;
+    var pulled = 0;
+    var working = false;
+    mark.className = 'pull-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5"/></svg>';
+    document.body.appendChild(mark);
+
+    function place(y) {
+      mark.style.transform = 'translate(-50%, ' + y + 'px) rotate(' + y * 3 + 'deg)';
+      mark.style.opacity = Math.min(1, y / ENOUGH);
+    }
+
+    function canPull(e) {
+      if (working || e.touches.length !== 1 || window.scrollY > 0 || state.picker || document.querySelector('.modal-card')) return false;
+      for (var el = e.target; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollTop > 0) return false; // a list that scrolls by itself
+      }
+      return true;
+    }
+
+    document.addEventListener('touchstart', function (e) {
+      from = canPull(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+      pulled = 0;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function (e) {
+      if (!from) return;
+      var dx = Math.abs(e.touches[0].clientX - from.x);
+      var dy = e.touches[0].clientY - from.y;
+      if (!pulled && (dy < -4 || dx > Math.max(dy, 8))) from = null; // scrolling down, or sideways
+      if (!from || dy < 8) return;
+      if (e.cancelable) e.preventDefault();
+      pulled = Math.min(110, dy / 2);
+      mark.classList.add('moving');
+      place(pulled);
+    }, { passive: false });
+
+    function release() {
+      if (!from) return;
+      from = null;
+      mark.classList.remove('moving');
+      if (pulled < ENOUGH) return place(0);
+      working = true;
+      place(ENOUGH);
+      mark.classList.add('working');
+      if (phone.refresh) phone.refresh(); // sleep, steps and the rest: they arrive with TrackerPage.resume()
+      Promise.all([cloudIsOn() ? cloud.sync() : null, new Promise(function (r) { setTimeout(r, 700); })]).then(function () {
+        working = false;
+        mark.classList.remove('working');
+        place(0);
+      });
+    }
+
+    document.addEventListener('touchend', release);
+    document.addEventListener('touchcancel', function () {
+      pulled = 0;
+      release();
+    });
+  }
 
   function setupListeners() {
     // Phone rotated or window resized: charts must be redrawn at the other size.
@@ -3267,8 +3580,9 @@
         leaveDemo();
         return;
       }
-      if (e.target.id === 'sync-status-btn' && cloudAsks()) {
-        if (cloud.status().problem.code === 'signin') connectCloud();
+      if (e.target.id === 'sync-status-btn' && cloudIsOn()) {
+        if (!cloudAsks()) cloud.sync();
+        else if (cloud.status().problem.code === 'signin') connectCloud();
         else showTab('settings');
         return;
       }
@@ -3307,6 +3621,7 @@
 
     // While typing, save without redrawing
     document.addEventListener('input', function (e) {
+      lastTyped = Date.now();
       var ymd = state.selectedDate;
       if (e.target.id === 'note-search') {
         state.noteQuery = e.target.value;
@@ -3417,6 +3732,7 @@
         render();
       } else if (id === 'pref-support') {
         prefs.hideSupportBox = !e.target.checked;
+        share('infoBox', e.target.checked);
         adapter.savePrefs(prefs);
       } else if (id === 'pref-theme') {
         applyTheme(e.target.value);
@@ -3424,6 +3740,7 @@
       } else if (id === 'pref-language') {
         prefs.language = e.target.value;
         adapter.savePrefs(prefs);
+        share('language', prefs.language || 'auto');
         if (phone) phone.language(prefs.language);
         applyLanguage();
         localizeItems(state.configItems);
@@ -3431,7 +3748,10 @@
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
-        phone.setReminder(document.getElementById('pref-reminder').checked, document.getElementById('pref-reminder-time').value || '21:30');
+        var rings = document.getElementById('pref-reminder').checked;
+        var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
+        if (phone) phone.setReminder(rings, ringsAt);
+        share('reminder', (rings ? 'on ' : 'off ') + ringsAt);
         render();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
@@ -3447,6 +3767,7 @@
         e.target.value = '';
       } else if (id === 'import-diary-what') {
         state.diaryWhat = e.target.value;
+        share('diary', e.target.value);
       } else if (id === 'import-diary-input' && e.target.files && e.target.files[0]) {
         importTimeDiary(e.target.files[0], state.diaryWhat);
         e.target.value = '';
@@ -3714,6 +4035,7 @@
   }
 
   function init() {
+    startShared();
     readPhoneLanguage();
     applyLanguage();
     applyTheme(prefs.theme);
@@ -3726,6 +4048,7 @@
     startCloud();
     adapter.onExternalChange(reloadFrom);
     setupListeners();
+    if (phone) setupPull();
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
@@ -3773,6 +4096,8 @@
       maybeStartPicker();
       if (state.picker) render();
       if (phone) takeFromPhone();
+      else returnToPlace();
+      lookForUpdate();
       if (cloud) cloud.wake();
     }
   }
@@ -3794,11 +4119,13 @@
         applyTheme(prefs.theme);
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
         takeFromPhone();
+        lookForUpdate();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       cloud: function (id, code, text) {
         if (cloud) cloud.answer(id, code, text);
       },
+      update: onUpdate,
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();
         render();

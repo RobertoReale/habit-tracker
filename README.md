@@ -50,7 +50,7 @@ You can start with one and move later: download a backup in the first and restor
 
 ### Phone and computer together
 
-**Sync with Google** keeps the app and [the page](https://robertoreale.github.io/habit-tracker/) in the browser the same through a private file in your own Google Drive: press **⚙ → Sync with Google** on each device, with the same account. No Sheet to prepare. It is new in version 1.4.0: keep a backup during the first days. The page downloaded and opened from a file does not have it.
+**Sync with Google** keeps the app and [the page](https://robertoreale.github.io/habit-tracker/) in the browser the same through a private file in your own Google Drive: press **⚙ → Sync with Google** on each device, with the same account. No Sheet to prepare. While both are open, a change on one appears on the other within a few seconds, and the settings that make sense on both (language, reminder time…) follow too. It is new: keep a backup during the first days. The page downloaded and opened from a file does not have it.
 
 In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 
@@ -68,13 +68,13 @@ For Android 14 or later. It adds a daily reminder, silent on the days you have a
 - With the sync, the copy goes straight from your device to your Google Drive, in a folder that only this app can open.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
-- The Android app uses the internet only for the sync, if you turn it on. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
+- The Android app uses the internet for the sync, if you turn it on, and once a day to ask GitHub whether there is a new version, without sending anything about you. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
 - Browser data and backup files are **not encrypted**: anyone using your device can read them.
 
 ## Limits
 
 - No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
-- In the browser Google may ask for a click to go on syncing, after about an hour or when you open the page again.
+- In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
 - If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.

@@ -36,12 +36,14 @@ final class DriveCopy {
     private static final String FILES = "https://www.googleapis.com/drive/v3/files";
     private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
     private static final String FILE_NAME = "habit-tracker.json";
+    private static final String MARK = "md5Checksum,modifiedTime";
     private static final int TIMEOUT = 20_000;
 
     private final Activity activity;
     private final Store store;
     private final ExecutorService one = Executors.newSingleThreadExecutor();
     private String fileId = "";
+    private String mark = ""; // of the content last read or written here
 
     DriveCopy(Activity activity, Store store) {
         this.activity = activity;
@@ -76,6 +78,12 @@ final class DriveCopy {
         start(answer, () -> findFile().isEmpty() ? "" : call("GET", FILES + "/" + fileId + "?alt=media", null));
     }
 
+    /** Answers "yes" when the file is no longer the one last read or written here, otherwise nothing. */
+    void changed(Answer answer) {
+        start(answer, () -> fileId.isEmpty()
+            || !markOf(new JSONObject(call("GET", FILES + "/" + fileId + "?fields=" + MARK, null))).equals(mark) ? "yes" : "");
+    }
+
     void write(String text, Answer answer) {
         start(answer, () -> {
             if (fileId.isEmpty() && findFile().isEmpty()) {
@@ -83,7 +91,7 @@ final class DriveCopy {
                 call("POST", FILES + "?fields=id", file.toString());
                 if (findFile().isEmpty()) throw new Refused(404);
             }
-            call("PATCH", UPLOAD + "/" + fileId + "?uploadType=media", text);
+            mark = markOf(new JSONObject(call("PATCH", UPLOAD + "/" + fileId + "?uploadType=media&fields=" + MARK, text)));
             return "";
         });
     }
@@ -132,9 +140,15 @@ final class DriveCopy {
     private String findFile() throws IOException, JSONException, AuthenticatorException, OperationCanceledException {
         String query = Uri.encode("name='" + FILE_NAME + "' and trashed=false");
         JSONArray found = new JSONObject(call("GET",
-            FILES + "?spaces=appDataFolder&orderBy=createdTime&pageSize=1&fields=files(id)&q=" + query, null)).getJSONArray("files");
+            FILES + "?spaces=appDataFolder&orderBy=createdTime&pageSize=1&fields=files(id," + MARK + ")&q=" + query, null)).getJSONArray("files");
         fileId = found.length() > 0 ? found.getJSONObject(0).getString("id") : "";
+        // Taken before the content: a change in between is seen at the next look.
+        mark = found.length() > 0 ? markOf(found.getJSONObject(0)) : "";
         return fileId;
+    }
+
+    private static String markOf(JSONObject file) {
+        return file.optString("md5Checksum", file.optString("modifiedTime"));
     }
 
     /** @param ask whether Android may show its window; otherwise a missing access is an error */
