@@ -18,11 +18,16 @@ import java.time.ZonedDateTime;
 public final class Reminder extends BroadcastReceiver {
     private static final String CHANNEL = "daily";
     private static final String SHOW = "io.github.habittracker.SHOW_REMINDER";
+    private static final String SHOW_LATER = "io.github.habittracker.SHOW_LATER";
+    private static final long HOUR = 3_600_000;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (SHOW.equals(intent.getAction())) show(context);
+        if (SHOW_LATER.equals(intent.getAction())) showLater(context);
         schedule(context, missedToday(new Store(context)));
+        scheduleLater(context);
+        Widget.update(context);
         UsageJob.schedule(context);
         UpdateJob.schedule(context);
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) UpdateJob.clear(context); // it is the new version
@@ -55,9 +60,39 @@ public final class Reminder extends BroadcastReceiver {
         if (missed) next = now.plusMinutes(2);
         // Android may deliver it a moment early: what was shown today comes back tomorrow.
         else if (!next.isAfter(now) || store.reminded().equals(now.toLocalDate().toString())) next = at(store, now.toLocalDate().plusDays(1));
-        long time = next.toInstant().toEpochMilli();
+        wake(alarms, next.toInstant().toEpochMilli(), alarm);
+    }
+
+    private static void wake(AlarmManager alarms, long time, PendingIntent alarm) {
         if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
+    }
+
+    /** Puts the reminder of that day off by an hour. */
+    static void later(Context context, String day) {
+        new Store(context).setLater(day, System.currentTimeMillis() + HOUR);
+        clear(context);
+        scheduleLater(context);
+    }
+
+    private static void scheduleLater(Context context) {
+        Store store = new Store(context);
+        if (store.laterDay().isEmpty()) return;
+        // Never more than an hour from now, even if the clock was moved back; if the phone was off, in a moment.
+        long now = System.currentTimeMillis();
+        long time = Math.max(now + 120_000, Math.min(store.laterTime(), now + HOUR));
+        wake(context.getSystemService(AlarmManager.class), time, PendingIntent.getBroadcast(context, 0,
+            new Intent(context, Reminder.class).setAction(SHOW_LATER),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+    }
+
+    private static void showLater(Context context) {
+        Store store = new Store(context);
+        String day = store.laterDay();
+        store.setLater("", 0);
+        // After a night with the phone off it would ask of a day that is gone.
+        if (day.isEmpty() || !store.reminderOn() || LocalDate.parse(day).isBefore(LocalDate.now().minusDays(1))) return;
+        show(context, store, day);
     }
 
     private static ZonedDateTime at(Store store, LocalDate day) {
@@ -70,9 +105,14 @@ public final class Reminder extends BroadcastReceiver {
         LocalDate day = LocalDate.now();
         if (ZonedDateTime.now().isBefore(at(store, day).minusMinutes(5))) day = day.minusDays(1);
         store.setReminded(day);
-        if (store.page().isEmpty() && store.logged().equals(day.toString())) return;
+        store.setLater("", 0);
+        show(context, store, day.toString());
+    }
+
+    private static void show(Context context, Store store, String day) {
+        if (store.page().isEmpty() && (store.logged().equals(day) || Questions.allAnswered(store, day))) return;
         clear(context); // one left there from the day before would only be changed, without ringing
-        if (store.page().isEmpty() && Questions.ask(context, store, day.toString(), "")) return;
+        if (store.page().isEmpty() && Questions.ask(context, store, day, "")) return;
         notify(context, builder(context)
             .setContentTitle(context.getString(R.string.reminder_title))
             .setContentText(context.getString(R.string.reminder_text)));

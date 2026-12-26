@@ -9,11 +9,16 @@
 (function (root) {
   'use strict';
 
-  var LOCAL_DB_KEY = 'tracker_local_db_v2';
+  var LOCAL_DB_KEY = 'tracker_local_db_v3';
   var DEMO_DB_KEY = 'tracker_demo_db_v2';
   var GAS_CACHE_KEY = 'tracker_gas_cache_v2';
   var OUTBOX_KEY = 'tracker_gas_outbox_v2';
   var PREFS_KEY = 'tracker_prefs_v1';
+  var SEEN_KEY = 'tracker_cloud_seen_v2'; // of cloud.js
+  // Up to version 1.8 the days were written plainly, under other names: see moveOldDays.
+  var OLD_DB_KEY = 'tracker_local_db_v2';
+  var OLD_SEEN_KEY = 'tracker_cloud_seen_v1';
+  var MOVED_KEY = 'tracker_moved_v1';
 
   var PARTS = ['core', 'log', 'auto'];
 
@@ -49,19 +54,26 @@
 
   function readJson(key, fallback) {
     if (Object.prototype.hasOwnProperty.call(memoryStore, key)) {
-      return JSON.parse(memoryStore[key]);
+      return root.TrackerPack.unpack(JSON.parse(memoryStore[key]));
     }
     try {
       var raw = phoneStore() ? phoneStore().read(key) : localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      return raw ? root.TrackerPack.unpack(JSON.parse(raw)) : fallback;
     } catch (e) {
       return fallback;
     }
   }
 
+  /** The days take most of the space: see pack.js. */
+  function toText(key, val) {
+    var Pack = root.TrackerPack;
+    if (key === SEEN_KEY) return JSON.stringify(Pack.packState(val));
+    return JSON.stringify([LOCAL_DB_KEY, DEMO_DB_KEY, GAS_CACHE_KEY].indexOf(key) === -1 ? val : Pack.packDays(val));
+  }
+
   /** Returns false if the value is only kept in memory (storage full or blocked). */
   function writeJson(key, val) {
-    var raw = JSON.stringify(val);
+    var raw = toText(key, val);
     try {
       if (!phoneStore()) localStorage.setItem(key, raw);
       else if (!phoneStore().write(key, raw)) throw new Error('not saved');
@@ -162,9 +174,69 @@
       var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
       if (db.dailyLog.some(isLater)) return;
       db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
-      db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso });
+      if (a.value) db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso }); // 0: cleared in the widget
     });
     return db;
+  }
+
+  function isValidDb(db) {
+    return Boolean(
+      // An empty list is fine: mood and sleep are always there.
+      db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
+    );
+  }
+
+  /**
+   * Up to version 1.8 the days were written plainly. The old copy is not deleted at once: a tab opened before the
+   * update still uses it, and what is logged there in the meantime is taken the next time, when the old copy goes.
+   */
+  function moveOldDays() {
+    var old = readJson(OLD_DB_KEY, null);
+    if (!isValidDb(old)) return;
+    var days = readJson(LOCAL_DB_KEY, null);
+    if (isValidDb(days)) {
+      if (!addLater(days, old, readJson(MOVED_KEY, null)) || writeJson(LOCAL_DB_KEY, days)) forgetOldDays();
+      return;
+    }
+    var seen = readJson(OLD_SEEN_KEY, null);
+    var isMoved = writeJson(LOCAL_DB_KEY, old);
+    if (!isMoved && phoneStore()) return; // not for the space, which is that of the phone: next time
+    if (!isMoved) {
+      // No room for both. The new one is much smaller, so it fits in the place of the old one.
+      removeKey(OLD_DB_KEY);
+      isMoved = writeJson(LOCAL_DB_KEY, old);
+      if (!isMoved) {
+        writeJson(OLD_DB_KEY, old);
+        return;
+      }
+    }
+    if (seen) writeJson(SEEN_KEY, seen);
+    writeJson(MOVED_KEY, new Date().toISOString());
+  }
+
+  function forgetOldDays() {
+    [OLD_DB_KEY, OLD_SEEN_KEY, MOVED_KEY].forEach(removeKey);
+  }
+
+  /** Puts in `days` what was logged in `old` after that moment, unless it is older than what is there. False when nothing was. */
+  function addLater(days, old, since) {
+    var isAny = false;
+    function add(list, row, isSame) {
+      if (!since || !(row.updated_at > since)) return;
+      var place = list.findIndex(isSame);
+      if (place !== -1 && list[place].updated_at >= row.updated_at) return;
+      if (place === -1) list.push(row);
+      else list[place] = row;
+      isAny = true;
+    }
+    old.dailyCore.forEach(function (c) { add(days.dailyCore, c, function (x) { return x.date === c.date; }); });
+    old.dailyLog.forEach(function (l) { add(days.dailyLog, l, function (x) { return x.date === l.date && x.item_id === l.item_id; }); });
+    old.configItems.forEach(function (v) {
+      if (!since || !(v.created_at > since) || days.configItems.some(function (x) { return x.item_id === v.item_id; })) return;
+      days.configItems.push(v);
+      isAny = true;
+    });
+    return isAny;
   }
 
   function createStorageAdapter() {
@@ -183,15 +255,10 @@
       if (typeof statusListener === 'function') statusListener(status, detail || '');
     }
 
+    if (!gasMode) moveOldDays();
+
     function newDb() {
       return { configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] };
-    }
-
-    function isValidDb(db) {
-      return Boolean(
-        // An empty list is fine: mood and sleep are always there.
-        db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
-      );
     }
 
     function isDemo() {
@@ -311,7 +378,7 @@
     function retrySaving() {
       var keys = Object.keys(memoryStore);
       if (keys.length === 0) return;
-      var ok = keys.map(function (key) { return writeJson(key, JSON.parse(memoryStore[key])); }).every(Boolean);
+      var ok = keys.map(function (key) { return writeJson(key, readJson(key, null)); }).every(Boolean);
       notify(ok ? 'saved' : 'error', ok ? '' : cannotSave());
     }
 
@@ -468,6 +535,7 @@
     function importBackup(data) {
       if (!gasMode) {
         removeKey(DEMO_DB_KEY);
+        forgetOldDays();
         if (writeJson(LOCAL_DB_KEY, data)) {
           notify('saved');
           if (changeListener) changeListener();
@@ -533,6 +601,7 @@
 
     function resetLocalData() {
       var db = readDb();
+      forgetOldDays();
       writeDb({ configItems: db.configItems, dailyCore: [], dailyLog: [] });
       return snapshot(readDb());
     }
@@ -542,6 +611,7 @@
       if (gasMode) return importBackup({ configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] });
       removeKey(DEMO_DB_KEY);
       removeKey(LOCAL_DB_KEY);
+      forgetOldDays();
       return Promise.resolve(snapshot(readDb()));
     }
 

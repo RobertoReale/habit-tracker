@@ -66,11 +66,16 @@ final class Store {
     String reminded() { return prefs.getString("reminded", ""); }
     void setReminded(LocalDate day) { prefs.edit().putString("reminded", day.toString()).apply(); }
 
+    /** The day of a reminder put off, and when it comes back. No day: there is none. */
+    String laterDay() { return prefs.getString("laterDay", ""); }
+    long laterTime() { return prefs.getLong("laterTime", 0); }
+    void setLater(String day, long time) { prefs.edit().putString("laterDay", day).putLong("laterTime", time).commit(); }
+
     /** The last day filled in by hand in the page of the app. */
     String logged() { return prefs.getString("logged", ""); }
     void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
 
-    /** What the reminder can ask, as the page said the last time: { day, done: [id], habits: [{ id, name }] }. */
+    /** What the reminder can ask, as the page said the last time: { day, done: [id], values: { id: number }, habits: [{ id, name }] }. */
     String ask() { return prefs.getString("ask", ""); }
     void setAsk(String questions) { prefs.edit().putString("ask", questions).apply(); }
 

@@ -13,10 +13,10 @@ var path = require('node:path');
 var vm = require('node:vm');
 var crypto = require('node:crypto');
 
-var SOURCES = ['core/auto.js', 'core/sync.js', 'ui/cloud.js'].map(function (f) {
+var SOURCES = ['core/auto.js', 'core/pack.js', 'core/sync.js', 'ui/cloud.js'].map(function (f) {
   return new vm.Script(fs.readFileSync(path.join(process.env.OTHER_SRC || path.join(__dirname, '../src'), f), 'utf8'), { filename: f });
 });
-var SOURCES_NOW = process.env.OTHER_SRC ? ['core/auto.js', 'core/sync.js', 'ui/cloud.js'].map(function (f) {
+var SOURCES_NOW = process.env.OTHER_SRC ? ['core/auto.js', 'core/pack.js', 'core/sync.js', 'ui/cloud.js'].map(function (f) {
   return new vm.Script(fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'), { filename: f });
 }) : SOURCES;
 var START = Date.UTC(2026, 11, 20, 8);

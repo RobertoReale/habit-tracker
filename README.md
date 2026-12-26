@@ -4,7 +4,7 @@
 
 **Tick off your day in a minute. See, over time, what your better days have in common.**
 
-Free and open source. No account, no ads, no tracking. In English and Italian.
+Free, with its source code public. No account, no ads, no tracking. In English and Italian.
 
 **[Get the Android app](#get-it)** · **[Open it in the browser](https://robertoreale.github.io/habit-tracker/)** · **[Privacy](#privacy)**
 
@@ -14,7 +14,7 @@ Free and open source. No account, no ads, no tracking. In English and Italian.
 
 *Every picture uses sample data.*
 
-- ✅ **Quick**: one tap for done, two for not done. The reminder can be answered without opening the app.
+- ✅ **Quick**: one tap for each habit, or **All done** for the whole day. On Android, also from the home screen or the notification, without opening the app.
 - 📈 **Clear**: streaks, a year in color, monthly averages and what your better days have in common.
 - 📤 **Yours to take away**: a PDF report, pictures of the charts, an Excel spreadsheet or a CSV.
 - 🔄 **On phone and computer**: the same days on both, through your own Google Drive, if you want.
@@ -28,6 +28,7 @@ Free and open source. No account, no ads, no tracking. In English and Italian.
 Start from a ready-made list or pick single items, then change them whenever you like. **Today** shows your habits next to the last few days, with mood and sleep right below. Symptoms, numbers and a note are optional, and stay closed until you open them.
 
 - **Your own items**: add, rename, reorder, hide or delete them. Hiding keeps the days already logged, deleting removes them too.
+- **No backlog**: after some days away you start again from today, with nothing to catch up on.
 - **Weekly goals**: "three times a week" counts as well as "every day".
 - **Light or dark**, like your device or as you choose.
 - **Symptoms**: a plain tick or an intensity, each with its time of day and, if you like, what it was about.
@@ -61,15 +62,16 @@ Press **Export** in Stats, choose the period and what to include.
 | **Spreadsheet** (Excel) | Days, items and months on separate sheets, with a guide to the numbers | Your own calculations, also in Google Sheets |
 | **Raw data** (CSV) | One row for each day | Other programs |
 
-On the phone, **Send** hands the file straight to another app. The small arrow under a chart exports only that one. To move or keep safe everything, there is a separate **backup** you can restore on any device.
+On the phone, **Send** hands the file straight to another app. The small arrow under a chart exports only that one. To move or keep safe everything, there is a separate **backup** you can restore on any device, with a password if you like.
 
 Data can come in too: older nights from Fitbit, and the hours of the Online Time Diary browser extension (**⚙**).
 
 ## On Android
 
-<img src="docs/android.png" alt="Two notifications to answer, and the settings with reminder and automatic values" width="100%">
+<img src="docs/android.png" alt="The notification to answer, the widget with the habits, and the settings" width="100%">
 
-- **A reminder you can answer on the spot**: how you are, then one habit at a time. It stays silent on days you have already filled in.
+- **A widget on the home screen**: today's habits and how you are, one tap each.
+- **A reminder you can answer on the spot**: how you are, then one habit at a time or all of them at once, or put it off by an hour. It stays silent on days you have already filled in.
 - **Automatic values**: sleep, steps and resting heart rate from Health Connect, and the time in the apps you choose. They never replace what you typed.
 - **New versions** announce themselves, and install from inside the app.
 
@@ -80,7 +82,7 @@ Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
 | | How | Where your days are |
 | :--- | :--- | :--- |
 | **Android 14 or later** | [Download the app](https://github.com/RobertoReale/habit-tracker/releases/latest/download/habit-tracker.apk) and open the file. Android asks once to allow installing from your browser | On the phone |
-| **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, but no reminder and no automatic values | In that browser |
+| **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, but no reminder, no widget and no automatic values | In that browser |
 | **Your own Google Sheet** | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) | In a Google Sheet, to read and edit them there too |
 
 Not sure? Press **See an example first** and look around with sample data. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
@@ -111,11 +113,11 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
 - The Android app uses the internet for the sync, if you turn it on, and a few times a day to ask GitHub whether there is a new version, without sending anything about you. A new version is told in the app and with a notification, which you can turn off. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
-- Browser data and backup files are **not encrypted**: anyone using your device can read them.
+- A backup can be **encrypted with a password** you choose. If you forget it, nobody can open the file. The normal backup and the data in the browser are not encrypted: anyone using your device can read them.
 
 ## Limits
 
-- No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
+- No PIN lock, photos or several moods per day. The reminder, the widget and automatic values need the Android app.
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
@@ -156,10 +158,12 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 
 **Sync.** [`src/core/sync.js`](src/core/sync.js) keeps the time of each value and puts two copies together by taking the newest of each; [`src/ui/cloud.js`](src/ui/cloud.js) decides when. [`tests/sync-chaos.test.js`](tests/sync-chaos.test.js) runs up to three devices through failing networks, lost and late answers, damaged files and wrong clocks, and checks that they end up with the same days and that nothing the user chose is lost.
 
+**Storage.** Browsers give a page about 5 MB. [`src/core/pack.js`](src/core/pack.js) writes the days in about a fifth of the space, enough for many years, and compresses the copy in Google when it gets large. [`src/core/lock.js`](src/core/lock.js) encrypts a backup with AES-256-GCM and a key made from the password (PBKDF2, 600,000 rounds).
+
 **Your own initial list.** Create `personal/items.json` in the same format as `DEFAULT_CONFIG_ITEMS`. `npm run build` will also create `local_preview.html` and `gas/` with your items, and `npm run build:apk -- --custom` an app that starts from them. All of them are ignored by git.
 
 </details>
 
 ## License
 
-[MIT](LICENSE)
+[PolyForm Noncommercial 1.0.0](LICENSE): you can use, copy and change it for free for any purpose that is not commercial, and share it if you keep the license and the copyright notice. Selling it, or using it in something sold, needs permission: ask in an issue. The versions up to 1.8.0 were released under the MIT license, and stay so.

@@ -8,7 +8,7 @@ var vm = require('node:vm');
 var Sync = require('../src/core/sync.js');
 var Auto = require('../src/core/auto.js');
 
-var CLOUD = ['../src/core/auto.js', '../src/core/sync.js', '../src/ui/cloud.js'].map(function (f) {
+var CLOUD = ['../src/core/auto.js', '../src/core/pack.js', '../src/core/sync.js', '../src/ui/cloud.js'].map(function (f) {
   return fs.readFileSync(path.join(__dirname, f), 'utf8');
 });
 

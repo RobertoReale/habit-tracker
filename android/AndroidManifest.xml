@@ -88,6 +88,14 @@
 
         <receiver android:name=".Questions" android:exported="false" />
 
+        <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
+
         <!-- The file being sent to another app: it can be read only by the one the user picks. -->
         <provider
             android:name=".SharedFiles"

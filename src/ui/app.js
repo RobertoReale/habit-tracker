@@ -67,6 +67,9 @@
     resetting: false,
     exporting: null,
     exportChoices: null,
+    locking: null,
+    undo: null,
+    remindAt: '21:00',
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -308,7 +311,7 @@
 
     // What arrives redraws the page, and with it the field where someone is typing.
     function isBusy() {
-      return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting) ||
+      return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.locking) ||
         (isVisible() && Date.now() - lastTyped < 2500);
     }
 
@@ -428,6 +431,7 @@
 
   var isStarted = false; // before, it is not known yet whether the items have been chosen
   var lastLogged = null;
+  var answeredDay = ''; // when it is today: only answered outside of the page
   var lastAsk = '';
 
   /**
@@ -436,14 +440,17 @@
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
-    var logged = Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    // Habits ticked in the widget during the day do not take away the reminder of the evening: it asks what is left.
+    var logged = answeredDay !== state.today && Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
-    var ask = JSON.stringify({ day: state.today, done: done, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
+    var values = {}; // for the widget
+    done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
+    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
     if (ask === lastAsk) return;
     lastAsk = ask;
     phone.ask(ask);
@@ -455,6 +462,7 @@
     var answers = JSON.parse(phone.answers());
     if (!answers.length || !adapter.takeAnswers(answers)) return;
     phone.tookAnswers(answers.length);
+    if (lastLogged !== state.today) answeredDay = state.today;
     keepDraft(function () { reloadFrom(adapter.snapshot()); });
     if (cloud) cloud.changed();
   }
@@ -463,6 +471,7 @@
     var rec = getOrCreateCore(ymd);
     Object.assign(rec, patch, { updated_at: new Date().toISOString() });
     adapter.queueDayPatch(ymd, patch, null);
+    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -512,6 +521,7 @@
     }
 
     adapter.queueDayPatch(ymd, extraCorePatch || null, logPatch);
+    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -911,6 +921,16 @@
     );
   }
 
+  /** How many days since the last one with something in it, if today is still empty. */
+  function daysAway() {
+    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return 0;
+    var last = '';
+    Object.keys(state.coreMap).concat(Object.keys(state.logMap)).forEach(function (d) {
+      if (d > last && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap)) last = d;
+    });
+    return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
+  }
+
   function renderHabitCard(ymd, isToday) {
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
     var cols = homeColumns();
@@ -919,6 +939,10 @@
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
     var done = habits.filter(function (h) { return habitValue(h.item_id, ymd) > 0; }).length;
     var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var canUndo = state.undo && state.undo.date === ymd;
+    var tip = habits.length === 0 || state.demo ? ''
+      : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
+      : !prefs.tipDone ? tr('Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.') : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -958,14 +982,17 @@
       '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
       '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
       '</div></div>' +
-      (habits.length > 0 && !state.demo && !prefs.tipDone ? '<div class="tap-tip">' + tr('Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.') + '</div>' : '') +
+      (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
       (habits.length > 0
         ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / habits.length) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: habits.length }) + '</span></div>' +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
         : '<div class="empty-chart-box">' + tr('Add the first thing to tick every day.') + '</div>') +
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
-      (open > 0 && open < habits.length
+      (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
+        : open > 1 && open === habits.length && habits.some(function (h) { return !isScale(h); })
+        ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + tr('All done') + '</button>'
+        : open > 0 && open < habits.length
         ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
         : '') +
       '</div>' +
@@ -2325,6 +2352,33 @@
     );
   }
 
+  /** The first time: one tap for the moment, instead of a switch to find and a time to set. */
+  function renderRemindChoice() {
+    var moments = [['14:00', tr('After lunch')], ['21:00', tr('After dinner')], ['22:30', tr('Before bed')], ['', tr('Never')]];
+    return (
+      '<div class="card-subtitle">' + tr('A notification you can answer without opening the app. Nothing to write.') + '</div>' +
+      '<div class="export-formats" role="group" aria-label="' + tr('Evening reminder') + '">' + moments.map(function (m) {
+        return '<button type="button" class="export-format" data-action="remind-at" data-time="' + m[0] + '" aria-pressed="' + (state.remindAt === m[0]) + '"><strong>' + m[1] + '</strong>' + (m[0] ? '<small>' + m[0] + '</small>' : '') + '</button>';
+      }).join('') + '</div>'
+    );
+  }
+
+  function setReminder(on, time) {
+    if (phone) phone.setReminder(on, time);
+    share('reminder', (on ? 'on ' : 'off ') + time);
+  }
+
+  /** The habits on the home screen of the phone, to tick without opening the app. */
+  function renderWidgetCard(info) {
+    var w = info.widget;
+    if (!w || (!w.can && !w.there)) return '';
+    return settingsCard(tr('On the home screen'),
+      '<div class="card-subtitle">' + (w.there
+        ? tr('✓ The widget is there. Tap a habit to tick it, tap it again to clear it.')
+        : tr('A widget with your habits: one tap to tick them, without opening the app.')) + '</div>' +
+      (w.there || !w.can ? '' : '<div class="toolbar-group"><button type="button" class="btn" data-action="add-widget">' + tr('Add the widget') + '</button></div>'));
+  }
+
   /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
   function renderPhoneSources(info) {
     var h = info.health || {};
@@ -2358,7 +2412,7 @@
       ? settingsCard(tr('Evening reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
         renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
       : phone
-      ? settingsCard(tr('Evening reminder'), renderReminder(info)) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
+      ? settingsCard(tr('Evening reminder'), renderReminder(info)) + renderWidgetCard(info) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
       : state.mode === 'gas'
       ? settingsCard(tr('Reminder, watch and phone'),
         '<div class="card-subtitle">' + tr('The time of the evening reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
@@ -2381,7 +2435,11 @@
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-      '</div>');
+      '</div>' +
+      (root.TrackerLock.isPossible() && !state.demo
+        ? '<div class="import-row"><div><strong>' + tr('With a password') + '</strong><small>' + tr('For a copy in a place that others can open too') + '</small></div>' +
+          '<button type="button" class="btn btn-sm" data-action="lock-open">' + tr('Choose a password') + '</button></div>'
+        : ''));
 
     var exports = !hasAnyDay() ? '' : settingsCard(tr('Export'),
       '<div class="card-subtitle">' + tr('A report to print, the charts as pictures, or every day in a spreadsheet.') + '</div>' +
@@ -2657,8 +2715,9 @@
     var info = phoneInfo();
     return (
       '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Make it easier to remember') + '</h1>' +
-      '<div class="card-subtitle">' + tr('Both are optional, and you find them later in Settings (⚙).') + '</div></section>' +
-      settingsCard(tr('Evening reminder'), renderReminder(info)) +
+      '<div class="card-subtitle">' + tr('You can change all of this later in Settings (⚙).') + '</div></section>' +
+      settingsCard(tr('When should it remind you?'), (info.reminder || {}).on ? renderReminder(info) : renderRemindChoice()) +
+      renderWidgetCard(info) +
       settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) +
       '<div class="pick-bar"><button type="button" class="btn btn-solid" data-action="finish-setup">' + tr('Start') + '</button></div>'
     );
@@ -2817,6 +2876,7 @@
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
     state.exporting = null;
+    state.locking = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
@@ -2862,6 +2922,8 @@
       if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
       closeModal();
       state.phoneStep = false;
+      state.remindAt = '21:00';
+      state.undo = null;
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
@@ -2975,6 +3037,10 @@
     }
     if (state.exporting) {
       renderExport(rootEl);
+      return;
+    }
+    if (state.locking) {
+      renderLock(rootEl);
       return;
     }
     if (state.scalePick) {
@@ -3377,7 +3443,7 @@
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting) closeModal();
+    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting || state.locking) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -3394,6 +3460,7 @@
 
   function handleAction(action, el) {
     var ymd = state.selectedDate;
+    if (action !== 'undo-fill') state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -3500,12 +3567,18 @@
         }
       }
       setLogValues(cycleDate, cyclePatch, null);
-    } else if (action === 'fill-no') {
-      var noPatch = {};
+    } else if (action === 'fill-no' || action === 'fill-yes') {
+      var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
-        if (habitValue(h.item_id, ymd) === 0) noPatch[h.item_id] = -1;
+        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || !isScale(h))) fill[h.item_id] = action === 'fill-no' ? -1 : 1;
       });
-      setLogValues(ymd, noPatch, null);
+      state.undo = { date: ymd, ids: Object.keys(fill) };
+      setLogValues(ymd, fill, null);
+    } else if (action === 'undo-fill') {
+      var cleared = {};
+      state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+      state.undo = null;
+      setLogValues(ymd, cleared, null);
     } else if (action === 'toggle-details') {
       prefs.moreOpen = !prefs.moreOpen;
       adapter.savePrefs(prefs);
@@ -3626,7 +3699,13 @@
       showTab(state.previousTab);
     } else if (action === 'phone-settings') {
       phone.openSettings();
+    } else if (action === 'remind-at') {
+      state.remindAt = el.getAttribute('data-time');
+      render();
+    } else if (action === 'add-widget') {
+      phone.addWidget();
     } else if (action === 'finish-setup') {
+      if (state.remindAt && !(phoneInfo().reminder || {}).on) setReminder(true, state.remindAt);
       state.phoneStep = false;
       render();
       window.scrollTo(0, 0);
@@ -3720,15 +3799,12 @@
       state.hiddenSectionOpen = !state.hiddenSectionOpen;
       render();
     } else if (action === 'export-json') {
-      var payload = {
-        exportedAt: new Date().toISOString(),
-        configItems: state.configItems,
-        dailyCore: state.dailyCore,
-        dailyLog: state.dailyLog
-      };
       if (!phone) markBackup();
-      downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', JSON.stringify(payload, null, 2), 'application/json');
+      downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', backupText(), 'application/json');
       render();
+    } else if (action === 'lock-open') {
+      state.locking = {};
+      renderModal();
     } else if (action === 'update-look') {
       lookForUpdate(true);
       render();
@@ -4068,9 +4144,13 @@
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
         var rings = document.getElementById('pref-reminder').checked;
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
-        if (phone) phone.setReminder(rings, ringsAt);
-        share('reminder', (rings ? 'on ' : 'off ') + ringsAt);
+        setReminder(rings, ringsAt);
         render();
+      } else if (id === 'lock-show') {
+        ['lock-password', 'lock-again'].forEach(function (name) {
+          var field = document.getElementById(name);
+          if (field) field.type = e.target.checked ? 'text' : 'password';
+        });
       } else if (id === 'pref-updates') {
         phone.tellUpdates(e.target.checked);
         render();
@@ -4104,6 +4184,11 @@
       if (e.target.hasAttribute('data-detail-form')) {
         e.preventDefault();
         addDetail(e.target);
+        return;
+      }
+      if (e.target.id === 'lock-form') {
+        e.preventDefault();
+        submitLock();
         return;
       }
       if (e.target.id !== 'item-modal-form') return;
@@ -4164,6 +4249,15 @@
       } catch (e) {
         throw new Error('This file is not a tracker backup.');
       }
+      if (!root.TrackerLock.isLocked(parsed)) return restoreParsed(parsed);
+      state.locking = { file: parsed };
+      renderModal();
+      return null;
+    }).catch(restoreFailed);
+  }
+
+  function restoreParsed(parsed) {
+    return Promise.resolve().then(function () {
       var backup = Analytics.normalizeBackup(parsed);
       if (!backup.ok) throw new Error(backup.error);
       leaveDemo();
@@ -4177,7 +4271,68 @@
         days: backup.days, items: backup.data.configItems.length
       }))) return null;
       return putBackup(backup.data, true);
-    }).catch(restoreFailed);
+    });
+  }
+
+  function backupText() {
+    return JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      configItems: state.configItems,
+      dailyCore: state.dailyCore,
+      dailyLog: state.dailyLog
+    }, null, 2);
+  }
+
+  /** The password of a backup: a new one or, with `state.locking.file`, the one of the file to restore. */
+  function renderLock(rootEl) {
+    var isNew = !state.locking.file;
+    function field(id, label, name) {
+      return '<div class="form-field"><label for="' + id + '">' + label + '</label><input type="password" class="text-input" id="' + id + '" required' + (isNew ? ' minlength="8"' : '') + ' maxlength="200" autocomplete="' + name + '" autocapitalize="off" spellcheck="false" /></div>';
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + (isNew ? tr('Backup with a password') : tr('This backup has a password')) + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<form id="lock-form" novalidate>' +
+      field('lock-password', isNew ? tr('Password, at least 8 characters') : tr('Password'), isNew ? 'new-password' : 'current-password') +
+      (isNew ? field('lock-again', tr('Once more'), 'new-password') : '') +
+      '<label class="export-tick"><input type="checkbox" id="lock-show" /><span>' + tr('Show it') + '</span></label>' +
+      (isNew ? '<div class="setting-warn">' + tr('If you forget it, nobody can open the file any more, and there is no way to get it back. Write it down somewhere safe.') + '</div>' : '') +
+      '<div class="lock-problem" id="lock-problem" role="alert"></div>' +
+      '<div class="toolbar-group modal-actions"><button type="submit" class="btn btn-solid" id="lock-go">' + (isNew ? tr('Download backup') : tr('Open')) + '</button></div>' +
+      '</form></div></div>';
+    document.getElementById('lock-password').focus();
+  }
+
+  function submitLock() {
+    var asked = state.locking;
+    var password = document.getElementById('lock-password').value;
+    var problem = document.getElementById('lock-problem');
+    var go = document.getElementById('lock-go');
+    if (go.disabled) return;
+    problem.textContent = '';
+    if (!asked.file && password.length < 8) problem.textContent = tr('At least 8 characters.');
+    else if (!asked.file && password !== document.getElementById('lock-again').value) problem.textContent = tr('The two passwords are different.');
+    else if (!password) problem.textContent = tr('Write the password.');
+    if (problem.textContent) return;
+    var isDone = false;
+    go.disabled = true; // it takes a moment on purpose
+    (asked.file ? root.TrackerLock.unlock(asked.file, password) : root.TrackerLock.lock(backupText(), password)).then(function (text) {
+      if (state.locking !== asked) return null; // closed in the meantime
+      isDone = true;
+      closeModal();
+      if (asked.file) return restoreParsed(JSON.parse(text));
+      if (!phone) markBackup();
+      downloadFile('tracker_backup_' + state.today + '_' + tr('password') + '.json', text, 'application/json');
+      render();
+      return null;
+    }).catch(function (err) {
+      if (state.locking !== asked) return isDone ? restoreFailed(err) : null;
+      problem.textContent = tr(err.message);
+      go.disabled = false;
+      document.getElementById('lock-password').select();
+    });
   }
 
   /** `isCopy`: what is here is now the same as the file. */

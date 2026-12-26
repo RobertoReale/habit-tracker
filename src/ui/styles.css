@@ -2742,7 +2742,8 @@ button.habit-name:hover > span {
   margin-inline: auto;
 }
 
-.settings-card > .card-subtitle {
+.settings-card > .card-subtitle,
+#cloud-card > .card-subtitle {
   margin: 4px 0 12px;
 }
 
@@ -3670,4 +3671,14 @@ button.habit-name:hover > span {
   textarea {
     font-size: 16px !important;
   }
+}
+
+.settings-card > .export-formats {
+  margin-bottom: 0;
+}
+
+.lock-problem:not(:empty) {
+  margin: 10px 0;
+  color: var(--danger);
+  font-weight: 600;
 }

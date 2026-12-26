@@ -119,6 +119,11 @@ public final class AnswersJob extends JobService {
             super(AnswersJob.this, new Store(AnswersJob.this));
         }
 
+        /** Nobody has seen the day in this page: the reminder can still ask what is left. */
+        @Override
+        @JavascriptInterface
+        public void logged(String day) {}
+
         @JavascriptInterface
         public void cloud(String id, String what, String text) {
             main.post(() -> {

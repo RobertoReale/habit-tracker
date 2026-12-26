@@ -38,9 +38,9 @@ class PageBridge {
         return new File(context.getDir("days", Context.MODE_PRIVATE), key + ".json");
     }
 
-    /** Whether the page of the app has already been used. The name is LOCAL_DB_KEY of storage-adapter.js. */
+    /** Whether the page of the app has already been used. The names are LOCAL_DB_KEY and OLD_DB_KEY of storage-adapter.js. */
     static boolean hasDays(Context context) {
-        return fileOf(context, "tracker_local_db_v2").exists();
+        return fileOf(context, "tracker_local_db_v3").exists() || fileOf(context, "tracker_local_db_v2").exists();
     }
 
     private AtomicFile file(String key) {
@@ -101,6 +101,9 @@ class PageBridge {
                 .put("sleep", HealthReader.allowed(context, HealthPermissions.READ_SLEEP))
                 .put("steps", HealthReader.allowed(context, HealthPermissions.READ_STEPS))
                 .put("heart", HealthReader.allowed(context, HealthPermissions.READ_RESTING_HEART_RATE)))
+            .put("widget", new JSONObject()
+                .put("can", Widget.canAdd(context))
+                .put("there", Widget.isThere(context)))
             .put("usage", UsageReader.allowed(context) && !store.apps().isEmpty())
             .toString();
     }
@@ -119,13 +122,20 @@ class PageBridge {
         store.setLogged(day);
     }
 
-    /** What the reminder can ask, for {@link Questions}. */
+    /** What the reminder can ask, for {@link Questions} and {@link Widget}. */
     @JavascriptInterface
     public void ask(String questions) {
         store.setAsk(questions);
+        Widget.update(context);
     }
 
-    /** The answers given in the reminder. They stay until tookAnswers(). */
+    /** Android asks whether to put the widget on the home screen. */
+    @JavascriptInterface
+    public void addWidget() {
+        Widget.add(context);
+    }
+
+    /** The answers given in the reminder and in the widget. They stay until tookAnswers(). */
     @JavascriptInterface
     public String answers() {
         return store.answers();

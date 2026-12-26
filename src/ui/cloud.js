@@ -20,7 +20,7 @@
   var ABOUT = 'https://www.googleapis.com/drive/v3/about';
   var MARK = 'md5Checksum,modifiedTime';
   var STATE_KEY = 'tracker_cloud_state_v1';
-  var SEEN_KEY = 'tracker_cloud_seen_v1';
+  var SEEN_KEY = 'tracker_cloud_seen_v2'; // written in little space by storage-adapter.js
   var ACCESS_KEY = 'tracker_google_access_v1';
   var ANSWER_KEY = 'tracker_google_answer_v1'; // written by google.html
   var WAIT_MS = 1000; // after a change, to send together those made in a row
@@ -384,6 +384,7 @@
    */
   function createCloud(link, host) {
     var Sync = root.TrackerSync;
+    var Pack = root.TrackerPack;
     var saved = host.store.read(STATE_KEY) || {};
     var running = null;
     var again = false;
@@ -394,6 +395,10 @@
     var active = Date.now(); // when something last changed, here or on another device
     var beat = null;
     var round = 0; // changes when the user stops: what is still on its way is dropped
+
+    /** The file in Google, which is compressed when it is large. */
+    function readThere() { return link.read().then(Pack.unsqueeze); }
+    function writeThere(all) { return Pack.squeeze(Sync.encode(all)).then(link.write); }
 
     /** An answer, or a failure after a while: without it, one lost answer would stop the sync until the next start. */
     function patiently(answer) {
@@ -448,7 +453,7 @@
       var mine = round;
       asked = Date.now();
       if (!saved.first) look();
-      running = patiently(link.read()).then(function (text) {
+      running = patiently(readThere()).then(function (text) {
         if (mine !== round) return null;
         var theirs = Sync.decode(text);
         if (saved.where && link.where && saved.where !== link.where) {
@@ -480,7 +485,7 @@
         return patiently(text ? link.changed() : Promise.resolve(false)).then(function (isNew) {
           if (mine !== round) return null;
           if (isNew) again = true;
-          else return patiently(link.write(Sync.encode(all)));
+          else return patiently(writeThere(all));
         });
       }).then(function () {
         if (mine !== round) return;
@@ -557,7 +562,7 @@
         var mine = ++round;
         clearTimeout(timer);
         // A write on its way must not arrive after this one.
-        running = Promise.resolve(running).then(function () { return patiently(link.read()); }).then(function (text) {
+        running = Promise.resolve(running).then(function () { return patiently(readThere()); }).then(function (text) {
           var theirs = {};
           try {
             theirs = Sync.decode(text);
@@ -565,7 +570,7 @@
             // not readable: starting again is the way out
           }
           var all = Sync.replace(Sync.merge(look(), theirs), Sync.flatten(db, host.originalName), Date.now());
-          return patiently(link.write(Sync.encode(all))).then(function () {
+          return patiently(writeThere(all)).then(function () {
             if (mine !== round) return;
             host.store.write(SEEN_KEY, all);
             if (link.where) saved.where = link.where;

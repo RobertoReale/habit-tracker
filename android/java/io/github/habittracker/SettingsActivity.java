@@ -177,6 +177,7 @@ public final class SettingsActivity extends Activity {
 
     private void startUsing(String url) {
         store.setPage(url);
+        Widget.update(this);
         openTracker();
     }
 
@@ -190,6 +191,7 @@ public final class SettingsActivity extends Activity {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, (dialog, button) -> {
                 new Store(activity).setPage("");
+                Widget.update(activity);
                 done.run();
             })
             .show();

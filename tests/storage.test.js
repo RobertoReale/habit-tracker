@@ -7,8 +7,10 @@ var path = require('node:path');
 var vm = require('node:vm');
 var FakeGoogle = require('./helpers/fake-google.js');
 var Auto = require('../src/core/auto.js');
+var Pack = require('../src/core/pack.js');
+var Lock = require('../src/core/lock.js');
 
-var SOURCES = ['../src/data/seed.js', '../src/core/auto.js', '../src/ui/storage-adapter.js'].map(function (f) {
+var SOURCES = ['../src/data/seed.js', '../src/core/auto.js', '../src/core/pack.js', '../src/ui/storage-adapter.js'].map(function (f) {
   return fs.readFileSync(path.join(__dirname, f), 'utf8');
 });
 
@@ -17,6 +19,8 @@ function fakeLocalStorage(store, opts) {
     getItem: function (k) { return k in store ? store[k] : null; },
     setItem: function (k, v) {
       if (opts && opts.full) throw new Error('QuotaExceededError');
+      var used = Object.keys(store).reduce(function (n, other) { return n + (other === k ? 0 : store[other].length); }, 0);
+      if (opts && opts.room < used + v.length) throw new Error('QuotaExceededError');
       store[k] = String(v);
     },
     removeItem: function (k) { delete store[k]; }
@@ -365,13 +369,15 @@ test('The answers given in the notification go among the days at the time they w
     ['a', -1, '2026-05-02T19:30:01.000Z']
   ]);
   assert.deepEqual(plain(ctx.TrackerStorage.applyAnswers(plain(out), answers)), out, 'twice is the same as once');
+  var cleared = ctx.TrackerStorage.applyAnswers(plain(out), [{ day: day, what: 'a', value: 0, time: at + 4000 }, { day: day, what: 'b', value: 0, time: at }]);
+  assert.deepEqual(plain(cleared.dailyLog).map(function (l) { return l.item_id; }), ['b'], '0 clears, unless it was changed later');
   out.dailyCore[0].mood = 2;
   out.dailyCore[0].updated_at = '2026-05-02T21:00:00.000Z';
   assert.equal(ctx.TrackerStorage.applyAnswers(out, answers).dailyCore[0].mood, 2);
 });
 
 test('Answers are kept by the app until they are saved', function () {
-  var files = { tracker_local_db_v2: JSON.stringify({ configItems: [], dailyCore: [], dailyLog: [] }) };
+  var files = { tracker_local_db_v3: JSON.stringify(Pack.packDays({ configItems: [], dailyCore: [], dailyLog: [] })) };
   var full = true;
   var app = { read: function (k) { return files[k] || ''; }, write: function (k, v) { if (full) return false; files[k] = v; return true; } };
   var tab = openTab({}, { app: app });
@@ -379,5 +385,102 @@ test('Answers are kept by the app until they are saved', function () {
   assert.equal(tab.adapter.takeAnswers(answers), false);
   full = false;
   assert.equal(tab.adapter.takeAnswers(answers), true);
-  assert.equal(JSON.parse(files.tracker_local_db_v2).dailyCore[0].mood, 4);
+  assert.equal(Pack.unpack(JSON.parse(files.tracker_local_db_v3)).dailyCore[0].mood, 4);
+});
+
+/* ---------- The days of the versions before 1.9 ---------- */
+
+function oldDays() {
+  return {
+    configItems: [{ item_id: 'a', name: 'A', block: 'habits', active: true, order: 1, created_at: '' }],
+    dailyCore: [{ date: '2026-05-01', mood: 3, sleep_hours: 7, sleep_source: 'manual', screen_hours: '', note: 'x', no_symptoms_confirmed: false, symptom_time: '', symptom_context: '', updated_at: '2026-05-01T20:00:00.000Z', auto: '' }],
+    dailyLog: [{ date: '2026-05-01', item_id: 'a', value: 1, updated_at: '2026-05-01T20:00:00.000Z' }]
+  };
+}
+
+test('The days written by an older version are moved, and a tab still open on it loses nothing', function () {
+  var seen = { 'log|2026-05-01|a': [1777665600000, 1] };
+  var store = { tracker_local_db_v2: JSON.stringify(oldDays()), tracker_cloud_seen_v1: JSON.stringify(seen) };
+  var tab = openTab(store);
+  assert.deepEqual(plain(tab.adapter.readDays()), oldDays());
+  assert.deepEqual(plain(tab.adapter.store.read('tracker_cloud_seen_v2')), seen);
+  assert.ok(store.tracker_local_db_v2, 'the old tab still finds its days');
+  // Here a day is deleted and one added; in the old tab another one is added.
+  tab.adapter.queueDayPatch('2026-05-01', null, { a: 0 });
+  tab.adapter.queueDayPatch('2026-05-02', { mood: 5 }, null);
+  var old = JSON.parse(store.tracker_local_db_v2);
+  var later = new Date(Date.now() + 5000).toISOString();
+  old.dailyLog.push({ date: '2026-05-03', item_id: 'a', value: 1, updated_at: later });
+  old.dailyCore.push(Object.assign({}, old.dailyCore[0], { date: '2026-05-02', mood: 1, updated_at: '2020-01-01T00:00:00.000Z' }));
+  store.tracker_local_db_v2 = JSON.stringify(old);
+  var days = plain(openTab(store).adapter.readDays());
+  assert.deepEqual(days.dailyLog, [{ date: '2026-05-03', item_id: 'a', value: 1, updated_at: later }], 'the deleted one does not come back');
+  assert.deepEqual(days.dailyCore.map(function (c) { return [c.date, c.mood]; }), [['2026-05-01', 3], ['2026-05-02', 5]]);
+  assert.deepEqual(Object.keys(store).filter(function (k) { return /_v2$|seen_v1|moved/.test(k); }), ['tracker_cloud_seen_v2']);
+});
+
+test('Old days do not come back after a restore or a new start', function () {
+  ['resetAll', 'resetLocalData', 'importBackup'].forEach(function (what) {
+    var store = { tracker_local_db_v2: JSON.stringify(oldDays()) };
+    openTab(store).adapter[what]({ configItems: [], dailyCore: [], dailyLog: [] });
+    assert.equal(openTab(store).adapter.readDays().dailyLog.length, 0, what);
+  });
+});
+
+test('Without room for two copies, the new one takes the place of the old one', function () {
+  var store = { tracker_local_db_v2: JSON.stringify(oldDays()) };
+  var room = store.tracker_local_db_v2.length + 200;
+  var ctx = openTab(store, { room: room });
+  assert.deepEqual(plain(ctx.adapter.readDays()), oldDays());
+  assert.ok(store.tracker_local_db_v3);
+  assert.equal(store.tracker_local_db_v2, undefined);
+});
+
+test('Three years of many items take a fifth of the space, and come back the same', function () {
+  var db = { configItems: [], dailyCore: [], dailyLog: [] };
+  for (var i = 0; i < 1095; i++) {
+    var date = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10);
+    var at = new Date(Date.UTC(2024, 0, 1 + i, 20, 1, 2, i % 1000)).toISOString();
+    db.dailyCore.push(Object.assign({}, oldDays().dailyCore[0], { date: date, updated_at: at }));
+    for (var j = 0; j < 20; j++) db.dailyLog.push({ date: date, item_id: 'hab_' + j, value: 1, updated_at: at });
+  }
+  var text = JSON.stringify(Pack.packDays(db));
+  assert.deepEqual(Pack.unpack(JSON.parse(text)), db);
+  assert.ok(text.length * 5 < JSON.stringify(db).length, text.length + ' of ' + JSON.stringify(db).length);
+});
+
+test('What is unusual is packed without changing it', function () {
+  var db = oldDays();
+  db.dailyLog.push({ date: '2026-05-01', item_id: 'a', value: 2, updated_at: '' }, { date: '2026-05-01', item_id: 'b', value: 1, updated_at: '2026-05-01T20:00:00Z', more: 1 });
+  db.dailyCore.push(Object.assign({}, db.dailyCore[0], { date: '2026-05-02', updated_at: 'yesterday', later: { x: 1 } }));
+  assert.deepEqual(Pack.unpack(JSON.parse(JSON.stringify(Pack.packDays(db)))), db);
+  var state = { 'day|2026-05-01|sleep': [2, [7, 'manual'], 1], 'log|2026-05-01|a': [1777665600000, null], 'typed|2026-05-01|item:met_steps': [1777665600001, true],
+    'pref|language': [1, 'it'], 'item|a': [1, { name: 'A' }], 'day|2026-05-02|mood': [1, 3], 'day|2026-05-01|new:kind': [5, 'x'] };
+  assert.deepEqual(Pack.unpack(JSON.parse(JSON.stringify(Pack.packState(state)))), state);
+});
+
+test('Only a large file goes to Google compressed, and a damaged one is recognised', async function () {
+  assert.equal(await Pack.squeeze('{"small":1}'), '{"small":1}');
+  assert.equal(await Pack.unsqueeze('{"small":1}'), '{"small":1}');
+  var large = JSON.stringify({ format: 'habit-tracker-sync', version: 1, data: 'perché '.repeat(200000) });
+  var sent = await Pack.squeeze(large);
+  assert.ok(sent.length * 8 < large.length);
+  assert.equal(await Pack.unsqueeze(sent), large);
+  assert.throws(function () { require('../src/core/sync.js').decode(sent); }, /newer version/, 'what an older version says');
+  await assert.rejects(Pack.unsqueeze(sent.slice(0, 400) + '"}'), /cannot be read/);
+});
+
+test('A backup with a password opens only with it', async function () {
+  var text = JSON.stringify(oldDays());
+  var file = await Lock.lock(text, 'perché no');
+  assert.ok(file.indexOf('2026-05-01') === -1);
+  var parsed = JSON.parse(file);
+  assert.equal(Lock.isLocked(parsed), true);
+  assert.equal(Lock.isLocked(JSON.parse(text)), false);
+  assert.equal(await Lock.unlock(parsed, 'perche\u0301 no'), text, 'the same letters from another keyboard');
+  await assert.rejects(Lock.unlock(parsed, 'perche no'), /Wrong password/);
+  await assert.rejects(Lock.unlock(Object.assign({}, parsed, { data: 'AAAA' + parsed.data.slice(4) }), 'perché no'), /Wrong password/);
+  await assert.rejects(Lock.unlock(Object.assign({}, parsed, { rounds: 1e12 }), 'perché no'), /damaged/);
+  await assert.rejects(Lock.unlock(Object.assign({}, parsed, { version: 2 }), 'perché no'), /newer version/);
+  assert.notEqual(JSON.parse(await Lock.lock(text, 'perché no')).data, parsed.data);
 });

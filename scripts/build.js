@@ -53,7 +53,7 @@ function buildHtml(customConfig) {
   html = inject(html, '/* __INJECT_CSS__ */', read('src/ui/styles.css'));
   html = inject(html, '/* __INJECT_I18N_JS__ */', "globalThis.TRACKER_VERSION = '" + pkg.version + "';\n" + googleJs() + read('src/i18n/it.js') + '\n' + read('src/core/i18n.js'));
   html = inject(html, '/* __INJECT_SEED_JS__ */', configJs + read('src/data/seed.js'));
-  html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js'));
+  html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js') + '\n' + read('src/core/pack.js') + '\n' + read('src/core/lock.js'));
   html = inject(html, '/* __INJECT_ANALYTICS_JS__ */', read('src/core/analytics.js'));
   html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js') + '\n' + read('src/core/export.js') + '\n' + read('src/ui/exporter.js'));
   html = inject(html, '/* __INJECT_STORAGE_JS__ */', read('src/ui/storage-adapter.js') + personalExtra(customConfig));

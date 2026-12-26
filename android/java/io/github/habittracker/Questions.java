@@ -8,10 +8,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.widget.RemoteViews;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,9 +18,12 @@ import java.util.Set;
  * The answers wait in {@link Store}: only the page writes the days, see {@link AnswersJob}.
  */
 public final class Questions extends BroadcastReceiver {
-    private static final String MOOD = "mood";
-    private static final int[] FACES = {R.id.mood_1, R.id.mood_2, R.id.mood_3, R.id.mood_4, R.id.mood_5};
-    private static final int SKIP = 0;
+    static final String MOOD = "mood";
+    static final int[] FACES = {R.id.mood_1, R.id.mood_2, R.id.mood_3, R.id.mood_4, R.id.mood_5};
+    /** Buttons that are not a value. */
+    private static final int SKIP = 100;
+    private static final int ALL_DONE = 101;
+    private static final int LATER = 102;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -32,9 +31,20 @@ public final class Questions extends BroadcastReceiver {
         String what = intent.getStringExtra("what");
         int value = intent.getIntExtra("value", SKIP);
         Store store = new Store(context);
-        if (value != SKIP) {
+        if (value == LATER) {
+            Reminder.later(context, day);
+            return;
+        }
+        if (value == ALL_DONE) {
+            Today today = Today.read(store, day);
+            if (today != null) for (int i : today.left()) store.addAnswer(day, today.ids.get(i), 1);
+            what = ""; // the mood may still be there to ask
+        } else if (value != SKIP) {
             store.addAnswer(day, what, value);
+        }
+        if (value != SKIP) {
             AnswersJob.start(context, store);
+            Widget.update(context);
         }
         if (!ask(context, store, day, what)) {
             Reminder.notify(context, Reminder.builder(context)
@@ -44,50 +54,44 @@ public final class Questions extends BroadcastReceiver {
         }
     }
 
+    /** Whether everything that can be asked has an answer. */
+    static boolean allAnswered(Store store, String day) {
+        Today today = Today.read(store, day);
+        return today != null && today.values.containsKey(MOOD) && today.left().isEmpty();
+    }
+
     /**
      * Shows the question after `last`.
      *
      * @return false when there are no more
      */
     static boolean ask(Context context, Store store, String day, String last) {
-        List<String> ids = new ArrayList<>();
-        List<String> names = new ArrayList<>();
-        Set<String> done = new HashSet<>();
-        try {
-            // Nothing here until the page of this version has been opened once.
-            JSONObject known = new JSONObject(store.ask());
-            JSONArray habits = known.getJSONArray("habits");
-            ids.add(MOOD);
-            names.add("");
-            for (int i = 0; i < habits.length(); i++) {
-                ids.add(habits.getJSONObject(i).getString("id"));
-                names.add(habits.getJSONObject(i).getString("name"));
-            }
-            if (known.getString("day").equals(day)) {
-                JSONArray before = known.getJSONArray("done");
-                for (int i = 0; i < before.length(); i++) done.add(before.getString(i));
-            }
-            JSONArray answers = new JSONArray(store.answers());
-            for (int i = 0; i < answers.length(); i++) {
-                if (answers.getJSONObject(i).getString("day").equals(day)) done.add(answers.getJSONObject(i).getString("what"));
-            }
-        } catch (JSONException e) {
-            return false;
-        }
-        int next = NextQuestion.after(ids, done, last);
+        Today today = Today.read(store, day);
+        if (today == null) return false;
+        List<String> all = new ArrayList<>(today.ids);
+        all.add(0, MOOD);
+        Set<String> done = new HashSet<>(today.values.keySet());
+        int next = NextQuestion.after(all, done, last);
         if (next < 0) return false;
+        int left = today.left().size();
         Notification.Builder question = Reminder.builder(context);
-        if (ids.get(next).equals(MOOD)) {
+        if (next == 0) {
             question.setContentTitle(context.getString(R.string.questions_mood))
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(faces(context, R.layout.mood, day))
                 .setCustomBigContentView(faces(context, R.layout.mood_big, day));
+            if (left > 0) question.addAction(button(context, R.string.questions_all_done, day, MOOD, ALL_DONE));
+            else if (!today.ids.isEmpty()) question.setSubText(context.getString(R.string.questions_habits_ok));
+            question.addAction(button(context, R.string.questions_later, day, MOOD, LATER));
         } else {
-            question.setContentTitle(names.get(next))
-                .setContentText(context.getString(R.string.questions_count, next, ids.size() - 1))
-                .addAction(button(context, R.string.questions_yes, day, ids.get(next), 1))
-                .addAction(button(context, R.string.questions_no, day, ids.get(next), -1))
-                .addAction(button(context, R.string.questions_skip, day, ids.get(next), SKIP));
+            String id = all.get(next);
+            boolean first = last.isEmpty() || last.equals(MOOD);
+            question.setContentTitle(today.names.get(next - 1))
+                .setContentText(context.getString(R.string.questions_count, next, today.ids.size()))
+                .addAction(button(context, R.string.questions_yes, day, id, 1))
+                .addAction(button(context, R.string.questions_no, day, id, -1))
+                .addAction(first && left > 1 ? button(context, R.string.questions_all_done, day, id, ALL_DONE)
+                    : button(context, R.string.questions_skip, day, id, SKIP));
         }
         Reminder.notify(context, question);
         return true;

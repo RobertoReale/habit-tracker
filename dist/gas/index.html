@@ -2754,7 +2754,8 @@ button.habit-name:hover > span {
   margin-inline: auto;
 }
 
-.settings-card > .card-subtitle {
+.settings-card > .card-subtitle,
+#cloud-card > .card-subtitle {
   margin: 4px 0 12px;
 }
 
@@ -3684,6 +3685,16 @@ button.habit-name:hover > span {
   }
 }
 
+.settings-card > .export-formats {
+  margin-bottom: 0;
+}
+
+.lock-problem:not(:empty) {
+  margin: 10px 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
   </style>
 </head>
 <body>
@@ -3748,7 +3759,7 @@ button.habit-name:hover > span {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.8.0';
+    globalThis.TRACKER_VERSION = '1.9.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -3887,6 +3898,9 @@ globalThis.TRACKER_SYNC = true;
     'Pick a date': 'Scegli una data',
     'Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.': 'Tocca una casella: una volta per ✓, due per ✗, tre per svuotarla',
     'Add the first thing to tick every day.': 'Aggiungi la prima cosa da spuntare ogni giorno.',
+    'All done': 'Fatto tutto',
+    'Undo': 'Annulla',
+    'Welcome back! No need to fill in the days you missed: start again from today.': 'Rieccoti! Non serve compilare i giorni saltati: si riparte da oggi.',
     'Put ✗ in the empty one': 'Metti ✗ in quella vuota',
     'Put ✗ in the {n} empty ones': 'Metti ✗ nelle {n} vuote',
     'Edit or delete': 'Modifica o elimina',
@@ -3965,6 +3979,22 @@ globalThis.TRACKER_SYNC = true;
     'Your days are only in this browser.': 'I tuoi giorni sono solo in questo browser.',
     'Your days are only on this phone.': 'I tuoi giorni sono solo su questo telefono.',
     'Download backup': 'Scarica backup',
+    'With a password': 'Con una password',
+    'For a copy in a place that others can open too': 'Per una copia in un posto dove possono entrare anche altri',
+    'Choose a password': 'Scegli la password',
+    'Backup with a password': 'Backup con una password',
+    'This backup has a password': 'Questo backup ha una password',
+    'Password, at least 8 characters': 'Password, almeno 8 caratteri',
+    'Password': 'Password',
+    'Once more': 'Ancora una volta',
+    'Show it': 'Mostrala',
+    'If you forget it, nobody can open the file any more, and there is no way to get it back. Write it down somewhere safe.': 'Se la dimentichi, nessuno potrà più aprire il file, e non c’è modo di recuperarla. Scrivila in un posto sicuro.',
+    'At least 8 characters.': 'Almeno 8 caratteri.',
+    'The two passwords are different.': 'Le due password sono diverse.',
+    'Write the password.': 'Scrivi la password.',
+    'Wrong password, or a damaged file.': 'Password sbagliata, o file danneggiato.',
+    'This backup comes from a newer version: update this one.': 'Questo backup viene da una versione più nuova: aggiorna questa.',
+    'password': 'password',
 
     /* Month */
     'Previous month': 'Mese precedente',
@@ -4225,7 +4255,17 @@ globalThis.TRACKER_SYNC = true;
     'Save with {n} item': 'Salva con {n} voce',
     'Save with {n} items': 'Salva con {n} voci',
     'Make it easier to remember': 'Per ricordartene più facilmente',
-    'Both are optional, and you find them later in Settings (⚙).': 'Sono facoltativi, e li ritrovi nelle Impostazioni (⚙).',
+    'You can change all of this later in Settings (⚙).': 'Puoi cambiare tutto più avanti nelle Impostazioni (⚙).',
+    'When should it remind you?': 'Quando te lo ricordo?',
+    'A notification you can answer without opening the app. Nothing to write.': 'Una notifica a cui rispondi senza aprire l’app. Niente da scrivere.',
+    'After lunch': 'Dopo pranzo',
+    'After dinner': 'Dopo cena',
+    'Before bed': 'Prima di dormire',
+    'Never': 'Mai',
+    'On the home screen': 'Sulla schermata iniziale',
+    '✓ The widget is there. Tap a habit to tick it, tap it again to clear it.': '✓ Il widget c’è. Tocca un’abitudine per spuntarla, toccala di nuovo per cancellare.',
+    'A widget with your habits: one tap to tick them, without opening the app.': 'Un widget con le tue abitudini: un tocco per spuntarle, senza aprire l’app.',
+    'Add the widget': 'Aggiungi il widget',
 
     /* Settings */
     'Language and look': 'Lingua e aspetto',
@@ -5077,6 +5117,282 @@ globalThis.TRACKER_SYNC = true;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = TrackerAuto;
   }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/**
+ * Writes the days in much less space, without losing anything. A browser gives a page about five million characters:
+ * written plainly, the days of somebody who follows many things would fill them in about three years; like this they
+ * last for decades.
+ *
+ * Every value keeps the time it changed. Most of the space goes to repeating dates, names and times, so here each
+ * day has its date once, each name is a number, and the times are counted from the first one of that day.
+ */
+(function (root) {
+  'use strict';
+
+  /** The columns of a day, with what they are when nothing was written. The rare ones are last: empty ends are left out. */
+  var CORE = [
+    ['date', ''], ['updated_at', ''], ['mood', ''], ['sleep_hours', ''], ['no_symptoms_confirmed', false], ['screen_hours', ''],
+    ['sleep_source', 'manual'], ['note', ''], ['auto', ''], ['symptom_time', ''], ['symptom_context', '']
+  ];
+  var LOG = ['date', 'item_id', 'value', 'updated_at'];
+  var RECENT = 1e9; // smaller times are not dates, see FIRST and AUTOMATIC in sync.js
+
+  /** Text → number, when the way back gives the same text. */
+  function packTime(iso) {
+    var ms = typeof iso === 'string' && iso ? Date.parse(iso) : NaN;
+    return ms > RECENT && new Date(ms).toISOString() === iso ? ms : iso;
+  }
+
+  function unpackTime(t) {
+    return typeof t === 'number' ? new Date(t).toISOString() : t;
+  }
+
+  function hasOnly(row, fields) {
+    var names = Object.keys(row);
+    return names.length === fields.length && fields.every(function (f) { return row[f] !== undefined; });
+  }
+
+  /** A number for each different text, in the order they are met. */
+  function numbering() {
+    var list = [];
+    var places = new Map();
+    return {
+      list: list,
+      of: function (text) {
+        if (!places.has(text)) {
+          places.set(text, list.length);
+          list.push(text);
+        }
+        return places.get(text);
+      }
+    };
+  }
+
+  /** @param {Object} db { configItems, dailyCore, dailyLog } */
+  function packDays(db) {
+    var names = numbering();
+    var days = {};
+    var others = [];
+    db.dailyLog.forEach(function (l) {
+      var t = packTime(l.updated_at);
+      if (!hasOnly(l, LOG) || typeof l.date !== 'string' || typeof l.item_id !== 'string' || typeof t !== 'number') {
+        others.push(l); // written by a newer version, or by hand in a backup
+        return;
+      }
+      var day = days[l.date] || (days[l.date] = [t]);
+      day.push(names.of(l.item_id), l.value, t - day[0]);
+    });
+    var core = db.dailyCore.map(function (c) {
+      var row = CORE.map(function (f) {
+        var v = c[f[0]] === undefined || c[f[0]] === null ? f[1] : c[f[0]];
+        return f[0] === 'updated_at' ? packTime(v) : v;
+      });
+      while (row.length > 1 && row[row.length - 1] === CORE[row.length - 1][1]) row.pop();
+      var more = Object.keys(c).filter(function (k) { return !CORE.some(function (f) { return f[0] === k; }); });
+      return more.length === 0 ? row : { row: row, more: more.map(function (k) { return [k, c[k]]; }) };
+    });
+    return { packed: 'days', configItems: db.configItems, names: names.list, core: core, log: days, others: others };
+  }
+
+  function unpackDays(p) {
+    var log = [];
+    Object.keys(p.log).forEach(function (date) {
+      var day = p.log[date];
+      for (var i = 1; i < day.length; i += 3) {
+        log.push({ date: date, item_id: p.names[day[i]], value: day[i + 1], updated_at: unpackTime(day[0] + day[i + 2]) });
+      }
+    });
+    return {
+      configItems: p.configItems,
+      dailyCore: p.core.map(function (c) {
+        var row = Array.isArray(c) ? c : c.row;
+        var out = {};
+        CORE.forEach(function (f, i) { out[f[0]] = i < row.length ? row[i] : f[1]; });
+        out.updated_at = unpackTime(out.updated_at);
+        (c.more || []).forEach(function (m) { out[m[0]] = m[1]; });
+        return out;
+      }),
+      dailyLog: log.concat(p.others)
+    };
+  }
+
+  /** The state of the sync, { 'kind|date|name': [time, value] or [time, value, 1] }: see sync.js. */
+  function packState(state) {
+    var names = numbering();
+    var days = {};
+    var others = {};
+    Object.keys(state).forEach(function (key) {
+      var parts = key.split('|');
+      var e = state[key];
+      if (parts.length !== 3 || !/^\d{4}-\d{2}-\d{2}$/.test(parts[1])) {
+        others[key] = e;
+        return;
+      }
+      var day = days[parts[1]] || (days[parts[1]] = [0]);
+      if (!day[0] && e[0] > RECENT) day[0] = e[0];
+      day.push(names.of(parts[0] + '|' + parts[2]) * 2 + (e[2] ? 1 : 0), e[1], e[0]);
+    });
+    Object.keys(days).forEach(function (date) {
+      var day = days[date];
+      // The small ones are not dates: written as text, so they are told apart.
+      for (var i = 3; i < day.length; i += 3) day[i] = day[i] > RECENT ? day[i] - day[0] : String(day[i]);
+    });
+    return { packed: 'state', names: names.list, days: days, others: others };
+  }
+
+  function unpackState(p) {
+    var out = Object.assign({}, p.others);
+    Object.keys(p.days).forEach(function (date) {
+      var day = p.days[date];
+      for (var i = 1; i < day.length; i += 3) {
+        var name = p.names[Math.floor(day[i] / 2)].split('|');
+        var e = [typeof day[i + 2] === 'string' ? Number(day[i + 2]) : day[0] + day[i + 2], day[i + 1]];
+        if (day[i] % 2) e.push(1);
+        out[name[0] + '|' + date + '|' + name[1]] = e;
+      }
+    });
+    return out;
+  }
+
+  /** Whatever was packed, as it was. */
+  function unpack(x) {
+    if (x && x.packed === 'days') return unpackDays(x);
+    if (x && x.packed === 'state') return unpackState(x);
+    return x;
+  }
+
+  /* ---------- Bytes and text ---------- */
+
+  function toBase64(bytes) {
+    var text = '';
+    for (var i = 0; i < bytes.length; i += 32768) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    return btoa(text);
+  }
+
+  function fromBase64(text) {
+    var raw = atob(text);
+    var bytes = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return bytes;
+  }
+
+  /* ---------- The file in Google ---------- */
+
+  var LARGE = 1000000;
+  var START = '{"format":"habit-tracker-sync","version":2,"data":{},"gzip":"';
+
+  function through(bytes, stream) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+  }
+
+  /**
+   * A large file is sent compressed, in about an eighth of the space. A small one stays as it always was, so the
+   * devices that have not been updated yet can read it.
+   */
+  function squeeze(text) {
+    if (text.length < LARGE || typeof root.CompressionStream === 'undefined') return Promise.resolve(text);
+    return through(new TextEncoder().encode(text), new root.CompressionStream('gzip')).then(function (buffer) {
+      return START + toBase64(new Uint8Array(buffer)) + '"}';
+    });
+  }
+
+  /** The text given to squeeze(). Anything else comes back as it is: decode() of sync.js says what is wrong with it. */
+  function unsqueeze(text) {
+    if (String(text || '').indexOf(START) !== 0 || typeof root.DecompressionStream === 'undefined') return Promise.resolve(text);
+    return Promise.resolve().then(function () {
+      return through(fromBase64(text.slice(START.length, -2)), new root.DecompressionStream('gzip'));
+    }).then(function (buffer) {
+      return new TextDecoder().decode(buffer);
+    }, function () {
+      throw new Error('The copy in Google cannot be read.');
+    });
+  }
+
+  var TrackerPack = {
+    packDays: packDays,
+    packState: packState,
+    unpack: unpack,
+    toBase64: toBase64,
+    fromBase64: fromBase64,
+    squeeze: squeeze,
+    unsqueeze: unsqueeze
+  };
+
+  root.TrackerPack = TrackerPack;
+  if (typeof module !== 'undefined' && module.exports) module.exports = TrackerPack;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/**
+ * A backup that opens only with its password. The key is made from the password with PBKDF2, slow on purpose so that
+ * guessing takes long, and the content is locked with AES-256-GCM, which also notices any change to the file. Both
+ * are those of the browser: nothing is invented here, and nothing can open the file without the password.
+ */
+(function (root) {
+  'use strict';
+
+  var FORMAT = 'habit-tracker-locked-backup';
+  var ROUNDS = 600000;
+  var MOST_ROUNDS = 10000000; // a file made on purpose could otherwise keep the page busy for hours
+
+  function Pack() {
+    return root.TrackerPack || require('./pack.js');
+  }
+
+  /** Not on a page that arrived without https, which is not a case of ours. */
+  function isPossible() {
+    return Boolean(root.crypto && root.crypto.subtle);
+  }
+
+  function keyOf(password, salt, rounds) {
+    // The same accented letter can be written in two ways, depending on the keyboard.
+    var secret = new TextEncoder().encode(String(password).normalize('NFKC'));
+    return root.crypto.subtle.importKey('raw', secret, 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return root.crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: rounds }, base,
+        { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+
+  /** @returns {Promise<string>} the text of the file */
+  function lock(text, password) {
+    var salt = root.crypto.getRandomValues(new Uint8Array(16));
+    var iv = root.crypto.getRandomValues(new Uint8Array(12));
+    return keyOf(password, salt, ROUNDS).then(function (key) {
+      return root.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(text));
+    }).then(function (data) {
+      return JSON.stringify({
+        format: FORMAT,
+        version: 1,
+        about: 'Backup of Habit Tracker, AES-256-GCM. Key: PBKDF2, SHA-256, with the password in UTF-8.',
+        rounds: ROUNDS,
+        salt: Pack().toBase64(salt),
+        iv: Pack().toBase64(iv),
+        data: Pack().toBase64(new Uint8Array(data))
+      });
+    });
+  }
+
+  function isLocked(file) {
+    return Boolean(file) && file.format === FORMAT;
+  }
+
+  /** @returns {Promise<string>} the text given to lock() */
+  function unlock(file, password) {
+    return Promise.resolve().then(function () {
+      if (file.version !== 1) throw new Error('This backup comes from a newer version: update this one.');
+      if (!(file.rounds > 0 && file.rounds <= MOST_ROUNDS)) throw new Error('Wrong password, or a damaged file.');
+      return keyOf(password, Pack().fromBase64(file.salt), file.rounds).then(function (key) {
+        return root.crypto.subtle.decrypt({ name: 'AES-GCM', iv: Pack().fromBase64(file.iv) }, key, Pack().fromBase64(file.data));
+      }).then(function (data) {
+        return new TextDecoder().decode(data);
+      }).catch(function () {
+        throw new Error('Wrong password, or a damaged file.');
+      });
+    });
+  }
+
+  root.TrackerLock = { isPossible: isPossible, lock: lock, isLocked: isLocked, unlock: unlock };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.TrackerLock;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
   </script>
@@ -9157,11 +9473,16 @@ globalThis.TRACKER_SYNC = true;
 (function (root) {
   'use strict';
 
-  var LOCAL_DB_KEY = 'tracker_local_db_v2';
+  var LOCAL_DB_KEY = 'tracker_local_db_v3';
   var DEMO_DB_KEY = 'tracker_demo_db_v2';
   var GAS_CACHE_KEY = 'tracker_gas_cache_v2';
   var OUTBOX_KEY = 'tracker_gas_outbox_v2';
   var PREFS_KEY = 'tracker_prefs_v1';
+  var SEEN_KEY = 'tracker_cloud_seen_v2'; // of cloud.js
+  // Up to version 1.8 the days were written plainly, under other names: see moveOldDays.
+  var OLD_DB_KEY = 'tracker_local_db_v2';
+  var OLD_SEEN_KEY = 'tracker_cloud_seen_v1';
+  var MOVED_KEY = 'tracker_moved_v1';
 
   var PARTS = ['core', 'log', 'auto'];
 
@@ -9197,19 +9518,26 @@ globalThis.TRACKER_SYNC = true;
 
   function readJson(key, fallback) {
     if (Object.prototype.hasOwnProperty.call(memoryStore, key)) {
-      return JSON.parse(memoryStore[key]);
+      return root.TrackerPack.unpack(JSON.parse(memoryStore[key]));
     }
     try {
       var raw = phoneStore() ? phoneStore().read(key) : localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      return raw ? root.TrackerPack.unpack(JSON.parse(raw)) : fallback;
     } catch (e) {
       return fallback;
     }
   }
 
+  /** The days take most of the space: see pack.js. */
+  function toText(key, val) {
+    var Pack = root.TrackerPack;
+    if (key === SEEN_KEY) return JSON.stringify(Pack.packState(val));
+    return JSON.stringify([LOCAL_DB_KEY, DEMO_DB_KEY, GAS_CACHE_KEY].indexOf(key) === -1 ? val : Pack.packDays(val));
+  }
+
   /** Returns false if the value is only kept in memory (storage full or blocked). */
   function writeJson(key, val) {
-    var raw = JSON.stringify(val);
+    var raw = toText(key, val);
     try {
       if (!phoneStore()) localStorage.setItem(key, raw);
       else if (!phoneStore().write(key, raw)) throw new Error('not saved');
@@ -9310,9 +9638,69 @@ globalThis.TRACKER_SYNC = true;
       var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
       if (db.dailyLog.some(isLater)) return;
       db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
-      db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso });
+      if (a.value) db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso }); // 0: cleared in the widget
     });
     return db;
+  }
+
+  function isValidDb(db) {
+    return Boolean(
+      // An empty list is fine: mood and sleep are always there.
+      db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
+    );
+  }
+
+  /**
+   * Up to version 1.8 the days were written plainly. The old copy is not deleted at once: a tab opened before the
+   * update still uses it, and what is logged there in the meantime is taken the next time, when the old copy goes.
+   */
+  function moveOldDays() {
+    var old = readJson(OLD_DB_KEY, null);
+    if (!isValidDb(old)) return;
+    var days = readJson(LOCAL_DB_KEY, null);
+    if (isValidDb(days)) {
+      if (!addLater(days, old, readJson(MOVED_KEY, null)) || writeJson(LOCAL_DB_KEY, days)) forgetOldDays();
+      return;
+    }
+    var seen = readJson(OLD_SEEN_KEY, null);
+    var isMoved = writeJson(LOCAL_DB_KEY, old);
+    if (!isMoved && phoneStore()) return; // not for the space, which is that of the phone: next time
+    if (!isMoved) {
+      // No room for both. The new one is much smaller, so it fits in the place of the old one.
+      removeKey(OLD_DB_KEY);
+      isMoved = writeJson(LOCAL_DB_KEY, old);
+      if (!isMoved) {
+        writeJson(OLD_DB_KEY, old);
+        return;
+      }
+    }
+    if (seen) writeJson(SEEN_KEY, seen);
+    writeJson(MOVED_KEY, new Date().toISOString());
+  }
+
+  function forgetOldDays() {
+    [OLD_DB_KEY, OLD_SEEN_KEY, MOVED_KEY].forEach(removeKey);
+  }
+
+  /** Puts in `days` what was logged in `old` after that moment, unless it is older than what is there. False when nothing was. */
+  function addLater(days, old, since) {
+    var isAny = false;
+    function add(list, row, isSame) {
+      if (!since || !(row.updated_at > since)) return;
+      var place = list.findIndex(isSame);
+      if (place !== -1 && list[place].updated_at >= row.updated_at) return;
+      if (place === -1) list.push(row);
+      else list[place] = row;
+      isAny = true;
+    }
+    old.dailyCore.forEach(function (c) { add(days.dailyCore, c, function (x) { return x.date === c.date; }); });
+    old.dailyLog.forEach(function (l) { add(days.dailyLog, l, function (x) { return x.date === l.date && x.item_id === l.item_id; }); });
+    old.configItems.forEach(function (v) {
+      if (!since || !(v.created_at > since) || days.configItems.some(function (x) { return x.item_id === v.item_id; })) return;
+      days.configItems.push(v);
+      isAny = true;
+    });
+    return isAny;
   }
 
   function createStorageAdapter() {
@@ -9331,15 +9719,10 @@ globalThis.TRACKER_SYNC = true;
       if (typeof statusListener === 'function') statusListener(status, detail || '');
     }
 
+    if (!gasMode) moveOldDays();
+
     function newDb() {
       return { configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] };
-    }
-
-    function isValidDb(db) {
-      return Boolean(
-        // An empty list is fine: mood and sleep are always there.
-        db && Array.isArray(db.configItems) && Array.isArray(db.dailyCore) && Array.isArray(db.dailyLog)
-      );
     }
 
     function isDemo() {
@@ -9459,7 +9842,7 @@ globalThis.TRACKER_SYNC = true;
     function retrySaving() {
       var keys = Object.keys(memoryStore);
       if (keys.length === 0) return;
-      var ok = keys.map(function (key) { return writeJson(key, JSON.parse(memoryStore[key])); }).every(Boolean);
+      var ok = keys.map(function (key) { return writeJson(key, readJson(key, null)); }).every(Boolean);
       notify(ok ? 'saved' : 'error', ok ? '' : cannotSave());
     }
 
@@ -9616,6 +9999,7 @@ globalThis.TRACKER_SYNC = true;
     function importBackup(data) {
       if (!gasMode) {
         removeKey(DEMO_DB_KEY);
+        forgetOldDays();
         if (writeJson(LOCAL_DB_KEY, data)) {
           notify('saved');
           if (changeListener) changeListener();
@@ -9681,6 +10065,7 @@ globalThis.TRACKER_SYNC = true;
 
     function resetLocalData() {
       var db = readDb();
+      forgetOldDays();
       writeDb({ configItems: db.configItems, dailyCore: [], dailyLog: [] });
       return snapshot(readDb());
     }
@@ -9690,6 +10075,7 @@ globalThis.TRACKER_SYNC = true;
       if (gasMode) return importBackup({ configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] });
       removeKey(DEMO_DB_KEY);
       removeKey(LOCAL_DB_KEY);
+      forgetOldDays();
       return Promise.resolve(snapshot(readDb()));
     }
 
@@ -10100,7 +10486,7 @@ globalThis.TRACKER_SYNC = true;
   var ABOUT = 'https://www.googleapis.com/drive/v3/about';
   var MARK = 'md5Checksum,modifiedTime';
   var STATE_KEY = 'tracker_cloud_state_v1';
-  var SEEN_KEY = 'tracker_cloud_seen_v1';
+  var SEEN_KEY = 'tracker_cloud_seen_v2'; // written in little space by storage-adapter.js
   var ACCESS_KEY = 'tracker_google_access_v1';
   var ANSWER_KEY = 'tracker_google_answer_v1'; // written by google.html
   var WAIT_MS = 1000; // after a change, to send together those made in a row
@@ -10464,6 +10850,7 @@ globalThis.TRACKER_SYNC = true;
    */
   function createCloud(link, host) {
     var Sync = root.TrackerSync;
+    var Pack = root.TrackerPack;
     var saved = host.store.read(STATE_KEY) || {};
     var running = null;
     var again = false;
@@ -10474,6 +10861,10 @@ globalThis.TRACKER_SYNC = true;
     var active = Date.now(); // when something last changed, here or on another device
     var beat = null;
     var round = 0; // changes when the user stops: what is still on its way is dropped
+
+    /** The file in Google, which is compressed when it is large. */
+    function readThere() { return link.read().then(Pack.unsqueeze); }
+    function writeThere(all) { return Pack.squeeze(Sync.encode(all)).then(link.write); }
 
     /** An answer, or a failure after a while: without it, one lost answer would stop the sync until the next start. */
     function patiently(answer) {
@@ -10528,7 +10919,7 @@ globalThis.TRACKER_SYNC = true;
       var mine = round;
       asked = Date.now();
       if (!saved.first) look();
-      running = patiently(link.read()).then(function (text) {
+      running = patiently(readThere()).then(function (text) {
         if (mine !== round) return null;
         var theirs = Sync.decode(text);
         if (saved.where && link.where && saved.where !== link.where) {
@@ -10560,7 +10951,7 @@ globalThis.TRACKER_SYNC = true;
         return patiently(text ? link.changed() : Promise.resolve(false)).then(function (isNew) {
           if (mine !== round) return null;
           if (isNew) again = true;
-          else return patiently(link.write(Sync.encode(all)));
+          else return patiently(writeThere(all));
         });
       }).then(function () {
         if (mine !== round) return;
@@ -10637,7 +11028,7 @@ globalThis.TRACKER_SYNC = true;
         var mine = ++round;
         clearTimeout(timer);
         // A write on its way must not arrive after this one.
-        running = Promise.resolve(running).then(function () { return patiently(link.read()); }).then(function (text) {
+        running = Promise.resolve(running).then(function () { return patiently(readThere()); }).then(function (text) {
           var theirs = {};
           try {
             theirs = Sync.decode(text);
@@ -10645,7 +11036,7 @@ globalThis.TRACKER_SYNC = true;
             // not readable: starting again is the way out
           }
           var all = Sync.replace(Sync.merge(look(), theirs), Sync.flatten(db, host.originalName), Date.now());
-          return patiently(link.write(Sync.encode(all))).then(function () {
+          return patiently(writeThere(all)).then(function () {
             if (mine !== round) return;
             host.store.write(SEEN_KEY, all);
             if (link.where) saved.where = link.where;
@@ -10781,6 +11172,9 @@ globalThis.TRACKER_SYNC = true;
     resetting: false,
     exporting: null,
     exportChoices: null,
+    locking: null,
+    undo: null,
+    remindAt: '21:00',
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -11022,7 +11416,7 @@ globalThis.TRACKER_SYNC = true;
 
     // What arrives redraws the page, and with it the field where someone is typing.
     function isBusy() {
-      return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting) ||
+      return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.locking) ||
         (isVisible() && Date.now() - lastTyped < 2500);
     }
 
@@ -11142,6 +11536,7 @@ globalThis.TRACKER_SYNC = true;
 
   var isStarted = false; // before, it is not known yet whether the items have been chosen
   var lastLogged = null;
+  var answeredDay = ''; // when it is today: only answered outside of the page
   var lastAsk = '';
 
   /**
@@ -11150,14 +11545,17 @@ globalThis.TRACKER_SYNC = true;
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
-    var logged = Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    // Habits ticked in the widget during the day do not take away the reminder of the evening: it asks what is left.
+    var logged = answeredDay !== state.today && Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
-    var ask = JSON.stringify({ day: state.today, done: done, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
+    var values = {}; // for the widget
+    done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
+    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
     if (ask === lastAsk) return;
     lastAsk = ask;
     phone.ask(ask);
@@ -11169,6 +11567,7 @@ globalThis.TRACKER_SYNC = true;
     var answers = JSON.parse(phone.answers());
     if (!answers.length || !adapter.takeAnswers(answers)) return;
     phone.tookAnswers(answers.length);
+    if (lastLogged !== state.today) answeredDay = state.today;
     keepDraft(function () { reloadFrom(adapter.snapshot()); });
     if (cloud) cloud.changed();
   }
@@ -11177,6 +11576,7 @@ globalThis.TRACKER_SYNC = true;
     var rec = getOrCreateCore(ymd);
     Object.assign(rec, patch, { updated_at: new Date().toISOString() });
     adapter.queueDayPatch(ymd, patch, null);
+    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -11226,6 +11626,7 @@ globalThis.TRACKER_SYNC = true;
     }
 
     adapter.queueDayPatch(ymd, extraCorePatch || null, logPatch);
+    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -11625,6 +12026,16 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** How many days since the last one with something in it, if today is still empty. */
+  function daysAway() {
+    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return 0;
+    var last = '';
+    Object.keys(state.coreMap).concat(Object.keys(state.logMap)).forEach(function (d) {
+      if (d > last && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap)) last = d;
+    });
+    return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
+  }
+
   function renderHabitCard(ymd, isToday) {
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
     var cols = homeColumns();
@@ -11633,6 +12044,10 @@ globalThis.TRACKER_SYNC = true;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
     var done = habits.filter(function (h) { return habitValue(h.item_id, ymd) > 0; }).length;
     var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var canUndo = state.undo && state.undo.date === ymd;
+    var tip = habits.length === 0 || state.demo ? ''
+      : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
+      : !prefs.tipDone ? tr('Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.') : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -11672,14 +12087,17 @@ globalThis.TRACKER_SYNC = true;
       '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
       '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
       '</div></div>' +
-      (habits.length > 0 && !state.demo && !prefs.tipDone ? '<div class="tap-tip">' + tr('Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.') + '</div>' : '') +
+      (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
       (habits.length > 0
         ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / habits.length) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: habits.length }) + '</span></div>' +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
         : '<div class="empty-chart-box">' + tr('Add the first thing to tick every day.') + '</div>') +
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
-      (open > 0 && open < habits.length
+      (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
+        : open > 1 && open === habits.length && habits.some(function (h) { return !isScale(h); })
+        ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + tr('All done') + '</button>'
+        : open > 0 && open < habits.length
         ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
         : '') +
       '</div>' +
@@ -13039,6 +13457,33 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** The first time: one tap for the moment, instead of a switch to find and a time to set. */
+  function renderRemindChoice() {
+    var moments = [['14:00', tr('After lunch')], ['21:00', tr('After dinner')], ['22:30', tr('Before bed')], ['', tr('Never')]];
+    return (
+      '<div class="card-subtitle">' + tr('A notification you can answer without opening the app. Nothing to write.') + '</div>' +
+      '<div class="export-formats" role="group" aria-label="' + tr('Evening reminder') + '">' + moments.map(function (m) {
+        return '<button type="button" class="export-format" data-action="remind-at" data-time="' + m[0] + '" aria-pressed="' + (state.remindAt === m[0]) + '"><strong>' + m[1] + '</strong>' + (m[0] ? '<small>' + m[0] + '</small>' : '') + '</button>';
+      }).join('') + '</div>'
+    );
+  }
+
+  function setReminder(on, time) {
+    if (phone) phone.setReminder(on, time);
+    share('reminder', (on ? 'on ' : 'off ') + time);
+  }
+
+  /** The habits on the home screen of the phone, to tick without opening the app. */
+  function renderWidgetCard(info) {
+    var w = info.widget;
+    if (!w || (!w.can && !w.there)) return '';
+    return settingsCard(tr('On the home screen'),
+      '<div class="card-subtitle">' + (w.there
+        ? tr('✓ The widget is there. Tap a habit to tick it, tap it again to clear it.')
+        : tr('A widget with your habits: one tap to tick them, without opening the app.')) + '</div>' +
+      (w.there || !w.can ? '' : '<div class="toolbar-group"><button type="button" class="btn" data-action="add-widget">' + tr('Add the widget') + '</button></div>'));
+  }
+
   /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
   function renderPhoneSources(info) {
     var h = info.health || {};
@@ -13072,7 +13517,7 @@ globalThis.TRACKER_SYNC = true;
       ? settingsCard(tr('Evening reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
         renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
       : phone
-      ? settingsCard(tr('Evening reminder'), renderReminder(info)) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
+      ? settingsCard(tr('Evening reminder'), renderReminder(info)) + renderWidgetCard(info) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
       : state.mode === 'gas'
       ? settingsCard(tr('Reminder, watch and phone'),
         '<div class="card-subtitle">' + tr('The time of the evening reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
@@ -13095,7 +13540,11 @@ globalThis.TRACKER_SYNC = true;
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-      '</div>');
+      '</div>' +
+      (root.TrackerLock.isPossible() && !state.demo
+        ? '<div class="import-row"><div><strong>' + tr('With a password') + '</strong><small>' + tr('For a copy in a place that others can open too') + '</small></div>' +
+          '<button type="button" class="btn btn-sm" data-action="lock-open">' + tr('Choose a password') + '</button></div>'
+        : ''));
 
     var exports = !hasAnyDay() ? '' : settingsCard(tr('Export'),
       '<div class="card-subtitle">' + tr('A report to print, the charts as pictures, or every day in a spreadsheet.') + '</div>' +
@@ -13371,8 +13820,9 @@ globalThis.TRACKER_SYNC = true;
     var info = phoneInfo();
     return (
       '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Make it easier to remember') + '</h1>' +
-      '<div class="card-subtitle">' + tr('Both are optional, and you find them later in Settings (⚙).') + '</div></section>' +
-      settingsCard(tr('Evening reminder'), renderReminder(info)) +
+      '<div class="card-subtitle">' + tr('You can change all of this later in Settings (⚙).') + '</div></section>' +
+      settingsCard(tr('When should it remind you?'), (info.reminder || {}).on ? renderReminder(info) : renderRemindChoice()) +
+      renderWidgetCard(info) +
       settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) +
       '<div class="pick-bar"><button type="button" class="btn btn-solid" data-action="finish-setup">' + tr('Start') + '</button></div>'
     );
@@ -13531,6 +13981,7 @@ globalThis.TRACKER_SYNC = true;
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
     state.exporting = null;
+    state.locking = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
@@ -13576,6 +14027,8 @@ globalThis.TRACKER_SYNC = true;
       if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
       closeModal();
       state.phoneStep = false;
+      state.remindAt = '21:00';
+      state.undo = null;
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
@@ -13689,6 +14142,10 @@ globalThis.TRACKER_SYNC = true;
     }
     if (state.exporting) {
       renderExport(rootEl);
+      return;
+    }
+    if (state.locking) {
+      renderLock(rootEl);
       return;
     }
     if (state.scalePick) {
@@ -14091,7 +14548,7 @@ globalThis.TRACKER_SYNC = true;
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting) closeModal();
+    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting || state.locking) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -14108,6 +14565,7 @@ globalThis.TRACKER_SYNC = true;
 
   function handleAction(action, el) {
     var ymd = state.selectedDate;
+    if (action !== 'undo-fill') state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -14214,12 +14672,18 @@ globalThis.TRACKER_SYNC = true;
         }
       }
       setLogValues(cycleDate, cyclePatch, null);
-    } else if (action === 'fill-no') {
-      var noPatch = {};
+    } else if (action === 'fill-no' || action === 'fill-yes') {
+      var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
-        if (habitValue(h.item_id, ymd) === 0) noPatch[h.item_id] = -1;
+        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || !isScale(h))) fill[h.item_id] = action === 'fill-no' ? -1 : 1;
       });
-      setLogValues(ymd, noPatch, null);
+      state.undo = { date: ymd, ids: Object.keys(fill) };
+      setLogValues(ymd, fill, null);
+    } else if (action === 'undo-fill') {
+      var cleared = {};
+      state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+      state.undo = null;
+      setLogValues(ymd, cleared, null);
     } else if (action === 'toggle-details') {
       prefs.moreOpen = !prefs.moreOpen;
       adapter.savePrefs(prefs);
@@ -14340,7 +14804,13 @@ globalThis.TRACKER_SYNC = true;
       showTab(state.previousTab);
     } else if (action === 'phone-settings') {
       phone.openSettings();
+    } else if (action === 'remind-at') {
+      state.remindAt = el.getAttribute('data-time');
+      render();
+    } else if (action === 'add-widget') {
+      phone.addWidget();
     } else if (action === 'finish-setup') {
+      if (state.remindAt && !(phoneInfo().reminder || {}).on) setReminder(true, state.remindAt);
       state.phoneStep = false;
       render();
       window.scrollTo(0, 0);
@@ -14434,15 +14904,12 @@ globalThis.TRACKER_SYNC = true;
       state.hiddenSectionOpen = !state.hiddenSectionOpen;
       render();
     } else if (action === 'export-json') {
-      var payload = {
-        exportedAt: new Date().toISOString(),
-        configItems: state.configItems,
-        dailyCore: state.dailyCore,
-        dailyLog: state.dailyLog
-      };
       if (!phone) markBackup();
-      downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', JSON.stringify(payload, null, 2), 'application/json');
+      downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', backupText(), 'application/json');
       render();
+    } else if (action === 'lock-open') {
+      state.locking = {};
+      renderModal();
     } else if (action === 'update-look') {
       lookForUpdate(true);
       render();
@@ -14782,9 +15249,13 @@ globalThis.TRACKER_SYNC = true;
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
         var rings = document.getElementById('pref-reminder').checked;
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
-        if (phone) phone.setReminder(rings, ringsAt);
-        share('reminder', (rings ? 'on ' : 'off ') + ringsAt);
+        setReminder(rings, ringsAt);
         render();
+      } else if (id === 'lock-show') {
+        ['lock-password', 'lock-again'].forEach(function (name) {
+          var field = document.getElementById(name);
+          if (field) field.type = e.target.checked ? 'text' : 'password';
+        });
       } else if (id === 'pref-updates') {
         phone.tellUpdates(e.target.checked);
         render();
@@ -14818,6 +15289,11 @@ globalThis.TRACKER_SYNC = true;
       if (e.target.hasAttribute('data-detail-form')) {
         e.preventDefault();
         addDetail(e.target);
+        return;
+      }
+      if (e.target.id === 'lock-form') {
+        e.preventDefault();
+        submitLock();
         return;
       }
       if (e.target.id !== 'item-modal-form') return;
@@ -14878,6 +15354,15 @@ globalThis.TRACKER_SYNC = true;
       } catch (e) {
         throw new Error('This file is not a tracker backup.');
       }
+      if (!root.TrackerLock.isLocked(parsed)) return restoreParsed(parsed);
+      state.locking = { file: parsed };
+      renderModal();
+      return null;
+    }).catch(restoreFailed);
+  }
+
+  function restoreParsed(parsed) {
+    return Promise.resolve().then(function () {
       var backup = Analytics.normalizeBackup(parsed);
       if (!backup.ok) throw new Error(backup.error);
       leaveDemo();
@@ -14891,7 +15376,68 @@ globalThis.TRACKER_SYNC = true;
         days: backup.days, items: backup.data.configItems.length
       }))) return null;
       return putBackup(backup.data, true);
-    }).catch(restoreFailed);
+    });
+  }
+
+  function backupText() {
+    return JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      configItems: state.configItems,
+      dailyCore: state.dailyCore,
+      dailyLog: state.dailyLog
+    }, null, 2);
+  }
+
+  /** The password of a backup: a new one or, with `state.locking.file`, the one of the file to restore. */
+  function renderLock(rootEl) {
+    var isNew = !state.locking.file;
+    function field(id, label, name) {
+      return '<div class="form-field"><label for="' + id + '">' + label + '</label><input type="password" class="text-input" id="' + id + '" required' + (isNew ? ' minlength="8"' : '') + ' maxlength="200" autocomplete="' + name + '" autocapitalize="off" spellcheck="false" /></div>';
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + (isNew ? tr('Backup with a password') : tr('This backup has a password')) + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<form id="lock-form" novalidate>' +
+      field('lock-password', isNew ? tr('Password, at least 8 characters') : tr('Password'), isNew ? 'new-password' : 'current-password') +
+      (isNew ? field('lock-again', tr('Once more'), 'new-password') : '') +
+      '<label class="export-tick"><input type="checkbox" id="lock-show" /><span>' + tr('Show it') + '</span></label>' +
+      (isNew ? '<div class="setting-warn">' + tr('If you forget it, nobody can open the file any more, and there is no way to get it back. Write it down somewhere safe.') + '</div>' : '') +
+      '<div class="lock-problem" id="lock-problem" role="alert"></div>' +
+      '<div class="toolbar-group modal-actions"><button type="submit" class="btn btn-solid" id="lock-go">' + (isNew ? tr('Download backup') : tr('Open')) + '</button></div>' +
+      '</form></div></div>';
+    document.getElementById('lock-password').focus();
+  }
+
+  function submitLock() {
+    var asked = state.locking;
+    var password = document.getElementById('lock-password').value;
+    var problem = document.getElementById('lock-problem');
+    var go = document.getElementById('lock-go');
+    if (go.disabled) return;
+    problem.textContent = '';
+    if (!asked.file && password.length < 8) problem.textContent = tr('At least 8 characters.');
+    else if (!asked.file && password !== document.getElementById('lock-again').value) problem.textContent = tr('The two passwords are different.');
+    else if (!password) problem.textContent = tr('Write the password.');
+    if (problem.textContent) return;
+    var isDone = false;
+    go.disabled = true; // it takes a moment on purpose
+    (asked.file ? root.TrackerLock.unlock(asked.file, password) : root.TrackerLock.lock(backupText(), password)).then(function (text) {
+      if (state.locking !== asked) return null; // closed in the meantime
+      isDone = true;
+      closeModal();
+      if (asked.file) return restoreParsed(JSON.parse(text));
+      if (!phone) markBackup();
+      downloadFile('tracker_backup_' + state.today + '_' + tr('password') + '.json', text, 'application/json');
+      render();
+      return null;
+    }).catch(function (err) {
+      if (state.locking !== asked) return isDone ? restoreFailed(err) : null;
+      problem.textContent = tr(err.message);
+      go.disabled = false;
+      document.getElementById('lock-password').select();
+    });
   }
 
   /** `isCopy`: what is here is now the same as the file. */

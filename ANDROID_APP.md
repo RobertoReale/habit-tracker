@@ -41,13 +41,30 @@ Android blocks usage access for apps that do not come from a store, until you al
 
 ## Daily reminder
 
-**⚙ → Evening reminder**: turn it on and choose the time. It does not ring on a day you have already filled in.
+The first time, the app asks when to remind you. To change it: **⚙ → Evening reminder**. It does not ring on a day you have already filled in.
 
-You can answer in the notification, without opening the app: first how you are, then one habit at a time, with **Done**, **Not done** and **Skip**. Habits logged with a scale are left for the app. To correct an answer, or to add the rest, tap the notification.
+You can answer in the notification, without opening the app: first how you are, then one habit at a time, with **Done**, **Not done** and **Skip**. In a hurry:
 
-With the sync on, the answers reach your other devices within a few minutes. Without it, they are in the app the next time you open it.
+- **All habits done**, next to the first questions, ticks in one tap those without an answer yet;
+- **In 1 hour** puts the reminder off.
+
+Habits logged with a scale are left for the app. To correct an answer, or to add the rest, tap the notification.
+
+With the sync on, the answers of the reminder and of the widget reach your other devices within a few minutes. Without it, they are in the app the next time you open it.
 
 On a phone that hides private notifications on the lock screen, the names of your habits do not appear there.
+
+## Widget on the home screen
+
+**⚙ → On the home screen → Add the widget**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
+
+It shows the habits of today: one tap ticks one, another tap clears it. The faces on top log how you are. At midnight it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
+
+What you tick there does not silence the reminder of the evening, which asks only what is left. If nothing is left, it does not come.
+
+## Backup with a password
+
+**⚙ → Backup → With a password** makes a file that opens only with the password you choose, on the phone or in the page. Use it for a copy in a place others can open. **If you forget the password nobody can open the file, not even the authors of the app**: write it down.
 
 ## Phone and computer
 
