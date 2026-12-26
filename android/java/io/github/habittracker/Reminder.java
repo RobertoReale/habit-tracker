@@ -11,6 +11,7 @@ import android.content.Intent;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
 /** The daily notification. Alarms are lost at every restart, so the system events set them again. */
@@ -48,19 +49,26 @@ public final class Reminder extends BroadcastReceiver {
             return;
         }
         ZonedDateTime now = ZonedDateTime.now();
-        ZonedDateTime next = now.withHour(store.hour()).withMinute(store.minute()).withSecond(0).withNano(0);
+        ZonedDateTime next = at(store, now.toLocalDate());
         if (missed) next = now.plusMinutes(2);
         // Android may deliver it a moment early: what was shown today comes back tomorrow.
-        else if (!next.isAfter(now) || store.reminded().equals(now.toLocalDate().toString())) next = next.plusDays(1);
+        else if (!next.isAfter(now) || store.reminded().equals(now.toLocalDate().toString())) next = at(store, now.toLocalDate().plusDays(1));
         long time = next.toInstant().toEpochMilli();
         if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
         else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarm);
     }
 
+    private static ZonedDateTime at(Store store, LocalDate day) {
+        return day.atTime(store.hour(), store.minute()).atZone(ZoneId.systemDefault());
+    }
+
     private static void show(Context context) {
         Store store = new Store(context);
-        store.setReminded(LocalDate.now());
-        if (store.page().isEmpty() && store.logged().equals(LocalDate.now().toString())) return;
+        // One set just before midnight may arrive just after it: it is still about the day before.
+        LocalDate day = LocalDate.now();
+        if (ZonedDateTime.now().isBefore(at(store, day).minusMinutes(5))) day = day.minusDays(1);
+        store.setReminded(day);
+        if (store.page().isEmpty() && store.logged().equals(day.toString())) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(
             new NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT));

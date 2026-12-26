@@ -281,7 +281,9 @@
     Object.keys(logMap || {}).forEach(function (d) {
       Object.keys(logMap[d]).forEach(function (id) {
         var w = windows[id];
-        if (w && w.from && d < w.from && Number(logMap[d][id])) w.from = d;
+        if (!w || !Number(logMap[d][id])) return;
+        if (w.from && d < w.from) w.from = d;
+        if (w.to && d > w.to) w.to = d;
       });
     });
     return function (itemId, ymd) {
@@ -926,7 +928,7 @@
     if (outcomeTarget === 'symptom_index') {
       higherIsBetter = false;
       maxScale = Math.max(3, symptomItemsForIndex.length * 1.5);
-      outcomeLabel = tr('Overall symptom index');
+      outcomeLabel = tr('All symptoms together');
     } else if (outcomeTarget !== 'mood') {
       targetItem = byId[outcomeTarget] || null;
       higherIsBetter = targetItem ? targetItem.polarity === 'positive' : false;
@@ -948,7 +950,7 @@
           var symItem = symptomItemsForIndex[si];
           var symVal = Number((logMap[dOut] && logMap[dOut][symItem.item_id]) || 0);
           // Both scales weigh the same in the index.
-          sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : symVal;
+          sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : Math.min(scaleMax(symItem), symVal);
         }
         return sum;
       }
@@ -975,7 +977,8 @@
       });
     }
 
-    if (factorCategory === 'symptoms' || factorCategory === 'all') {
+    // On the same day the symptoms are what the total is made of.
+    if ((factorCategory === 'symptoms' || factorCategory === 'all') && !(lagDays === 0 && outcomeTarget === 'symptom_index')) {
       var symItems = getFilteredItems(configItems, {
         block: 'symptoms',
         includeHidden: includeHidden,

@@ -9,7 +9,7 @@
   --border-strong: #3b455e;
   --text: #f1f5f9;
   --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --text-dim: #8a99af;
   --on-accent: #06201c;
   --mood-5: #2dd4bf;
   --mood-4: #4ade80;
@@ -1110,7 +1110,6 @@ button:disabled {
 
 .grid-mark-dot {
   color: var(--text-dim);
-  opacity: 0.6;
 }
 
 .grid-sym-1 {
@@ -1851,7 +1850,7 @@ body.picking .app-main {
 }
 
 .day-cell:not(.selected) > span {
-  border-color: var(--border);
+  border-color: var(--border-strong);
 }
 
 .day-cell svg {
@@ -2348,6 +2347,17 @@ body.picking .app-main {
   font-size: 13px;
 }
 
+.card.calm [data-action="all-calm-today"] {
+  display: none;
+}
+
+.field-error {
+  display: block;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: var(--danger);
+}
+
 .cloud-state {
   margin-bottom: 8px;
 }
@@ -2743,9 +2753,6 @@ body.picking .app-main {
   .with-chips .qchip {
     min-width: 0;
     padding: 4px 0;
-  }
-  .card.calm [data-action="all-calm-today"] {
-    display: none;
   }
 
   /* Grid: days stay visible at the top while scrolling */

@@ -21,7 +21,7 @@
   --border-strong: #3b455e;
   --text: #f1f5f9;
   --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --text-dim: #8a99af;
   --on-accent: #06201c;
   --mood-5: #2dd4bf;
   --mood-4: #4ade80;
@@ -1122,7 +1122,6 @@ button:disabled {
 
 .grid-mark-dot {
   color: var(--text-dim);
-  opacity: 0.6;
 }
 
 .grid-sym-1 {
@@ -1863,7 +1862,7 @@ body.picking .app-main {
 }
 
 .day-cell:not(.selected) > span {
-  border-color: var(--border);
+  border-color: var(--border-strong);
 }
 
 .day-cell svg {
@@ -2360,6 +2359,17 @@ body.picking .app-main {
   font-size: 13px;
 }
 
+.card.calm [data-action="all-calm-today"] {
+  display: none;
+}
+
+.field-error {
+  display: block;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  color: var(--danger);
+}
+
 .cloud-state {
   margin-bottom: 8px;
 }
@@ -2755,9 +2765,6 @@ body.picking .app-main {
   .with-chips .qchip {
     min-width: 0;
     padding: 4px 0;
-  }
-  .card.calm [data-action="all-calm-today"] {
-    display: none;
   }
 
   /* Grid: days stay visible at the top while scrolling */
@@ -3172,7 +3179,7 @@ body.picking .app-main {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.3.0';
+    globalThis.TRACKER_VERSION = '1.3.1';
 globalThis.TRACKER_GOOGLE_CLIENT = '';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
 globalThis.TRACKER_SYNC = false;
@@ -3370,6 +3377,7 @@ globalThis.TRACKER_SYNC = false;
     'Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer': 'Tocca una casella: ✓ fatta, ✗ non fatta, vuota. Il puntino è un giorno compilato senza risposta',
     'Sleep (hours)': 'Sonno (ore)',
     'Dashed = 7.5h': 'Tratteggio = 7,5h',
+    'Red: under 6h. Yellow: under 7h': 'Rosso: sotto 6h. Giallo: sotto 7h',
     'Mood (1–5)': 'Umore (1–5)',
     'strong symptoms': 'sintomi forti',
     'Awful → Great': 'Malissimo → Benissimo',
@@ -3401,7 +3409,7 @@ globalThis.TRACKER_SYNC = false;
     'Average mood': 'Umore medio',
     'Average sleep': 'Sonno medio',
     'Days logged': 'Giorni compilati',
-    'Good days in a row': 'Giorni buoni di fila',
+    'Days in a good mood in a row': 'Giorni di buon umore di fila',
     'best {n}': 'record {n}',
     'same as before': 'come prima',
     '{diff} vs before': '{diff} rispetto a prima',
@@ -3412,7 +3420,7 @@ globalThis.TRACKER_SYNC = false;
     'Line': 'Linea',
     'Bars': 'Barre',
     'Highlight an item on the chart': 'Evidenzia una voce nel grafico',
-    'Highlight activity or symptom...': 'Evidenzia un’attività o un sintomo...',
+    'Highlight a habit or symptom...': 'Evidenzia un’abitudine o un sintomo...',
     'With <strong>{name}</strong> ({n} days): average mood <strong>{a}</strong>, other days <strong>{b}</strong>': 'Con <strong>{name}</strong> ({n} giorni): umore medio <strong>{a}</strong>, negli altri giorni <strong>{b}</strong>',
     'Log your mood on at least 2 days to draw the chart.': 'Segna l’umore in almeno 2 giorni per vedere il grafico.',
     'Your year in color': 'Il tuo anno a colori',
@@ -3471,9 +3479,9 @@ globalThis.TRACKER_SYNC = false;
     'All factors': 'Tutti i fattori',
     'Sleep ranges': 'Fasce di sonno',
     'Screen time': 'Tempo allo schermo',
-    'Other metrics': 'Altri numeri',
+    'Other numbers': 'Altri numeri',
     'relate to': 'con',
-    'Overall symptom index': 'Indice generale dei sintomi',
+    'All symptoms together': 'Tutti i sintomi insieme',
     'on the': 'del',
     'Same day': 'Giorno stesso',
     'Next day': 'Giorno dopo',
@@ -3503,7 +3511,7 @@ globalThis.TRACKER_SYNC = false;
     'At least 3 days with and 3 without the same factor are needed.': 'Servono almeno 3 giorni con e 3 senza lo stesso fattore.',
     'fewer symptoms': 'meno sintomi',
     'more symptoms': 'più sintomi',
-    'index {a} with, {b} without ({x}/{y} days)': 'indice {a} con, {b} senza ({x}/{y} giorni)',
+    'symptom total {a} with, {b} without ({x}/{y} days)': 'totale dei sintomi {a} con, {b} senza ({x}/{y} giorni)',
     'Focus': 'Un sintomo da vicino',
     'Log at least 3 full days ({n} to go) to spot times, triggers and protective factors.': 'Compila almeno 3 giorni interi (ne mancano {n}) per vedere orari, cosa lo accompagna e cosa aiuta.',
     'Days with {name}': 'Giorni con {name}',
@@ -3669,6 +3677,8 @@ globalThis.TRACKER_SYNC = false;
     'Restore backup': 'Ripristina backup',
     'Export for a spreadsheet (CSV)': 'Esporta per un foglio di calcolo (CSV)',
     'Bring in older data': 'Recupera dati vecchi',
+    'A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.': 'Un sintomo può avere dei dettagli, per esempio a cosa era dovuto: tocca ⋯, poi “+ Dettaglio”. In Oggi compaiono quando tocchi il sintomo.',
+    'Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.': 'Notti da Fitbit e ore dal computer. Per farle arrivare da sole da un orologio o bracciale serve l’app Android.',
     'Only for what happened before you started here: new nights arrive by themselves from the watch or band.': 'Solo per quello che è successo prima di iniziare qui: le nuove notti arrivano da sole dall’orologio o dal bracciale.',
     'Nights from Fitbit': 'Notti da Fitbit',
     'The sleep files of the export you can request from your Google account (Google Takeout)': 'I file del sonno dell’archivio che puoi chiedere al tuo account Google (Google Takeout)',
@@ -4656,7 +4666,9 @@ globalThis.TRACKER_SYNC = false;
     Object.keys(logMap || {}).forEach(function (d) {
       Object.keys(logMap[d]).forEach(function (id) {
         var w = windows[id];
-        if (w && w.from && d < w.from && Number(logMap[d][id])) w.from = d;
+        if (!w || !Number(logMap[d][id])) return;
+        if (w.from && d < w.from) w.from = d;
+        if (w.to && d > w.to) w.to = d;
       });
     });
     return function (itemId, ymd) {
@@ -5301,7 +5313,7 @@ globalThis.TRACKER_SYNC = false;
     if (outcomeTarget === 'symptom_index') {
       higherIsBetter = false;
       maxScale = Math.max(3, symptomItemsForIndex.length * 1.5);
-      outcomeLabel = tr('Overall symptom index');
+      outcomeLabel = tr('All symptoms together');
     } else if (outcomeTarget !== 'mood') {
       targetItem = byId[outcomeTarget] || null;
       higherIsBetter = targetItem ? targetItem.polarity === 'positive' : false;
@@ -5323,7 +5335,7 @@ globalThis.TRACKER_SYNC = false;
           var symItem = symptomItemsForIndex[si];
           var symVal = Number((logMap[dOut] && logMap[dOut][symItem.item_id]) || 0);
           // Both scales weigh the same in the index.
-          sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : symVal;
+          sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : Math.min(scaleMax(symItem), symVal);
         }
         return sum;
       }
@@ -5350,7 +5362,8 @@ globalThis.TRACKER_SYNC = false;
       });
     }
 
-    if (factorCategory === 'symptoms' || factorCategory === 'all') {
+    // On the same day the symptoms are what the total is made of.
+    if ((factorCategory === 'symptoms' || factorCategory === 'all') && !(lagDays === 0 && outcomeTarget === 'symptom_index')) {
       var symItems = getFilteredItems(configItems, {
         block: 'symptoms',
         includeHidden: includeHidden,
@@ -7040,7 +7053,8 @@ globalThis.TRACKER_SYNC = false;
 
       if (marked) {
         dots.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + (height - 6) + '" r="2.6" fill="var(--mood-2)"><title>' + esc(d + ': ' + tr('strong symptoms')) + '</title></circle>'
+          // Not a circle: those are the moods.
+          '<path d="M' + cx.toFixed(1) + ' ' + (height - 10) + 'l4 7h-8z" fill="var(--danger)"><title>' + esc(d + ': ' + tr('strong symptoms')) + '</title></path>'
         );
       }
     }
@@ -7396,11 +7410,12 @@ globalThis.TRACKER_SYNC = false;
       if (intensity > 0) {
         var bandH = max === 10
           ? plotH * (0.2 + 0.08 * Math.min(10, intensity))
+          : max === 1 ? plotH * 0.68
           : intensity >= 3 ? plotH : intensity === 2 ? plotH * 0.68 : plotH * 0.42;
         var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(d + ': ' + intensity + ' / ' + (max === 10 ? 10 : 3)) + '</title></rect>'
+          '<title>' + esc(d + ': ' + (max === 1 ? '✓' : intensity + ' / ' + (max || 3))) + '</title></rect>'
         );
       }
 
@@ -8140,7 +8155,8 @@ globalThis.TRACKER_SYNC = false;
  * The same days on more devices, through one file that each of them reads, puts together with its own and
  * writes back. Used by the page only.
  *
- * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted.
+ * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted. One that
+ * nobody typed is [time, value, 1].
  * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
  * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
  *
@@ -8226,18 +8242,30 @@ globalThis.TRACKER_SYNC = false;
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
+  function entry(time, value, isAuto) {
+    return isAuto ? [time, value, 1] : [time, value];
+  }
+
+  /** At the same time a typed value wins; then any choice will do, if it is the same on every device. */
+  function wins(a, b) {
+    if (a[0] !== b[0]) return a[0] > b[0];
+    if (Boolean(a[2]) !== Boolean(b[2])) return !a[2];
+    return JSON.stringify(a[1]) > JSON.stringify(b[1]);
+  }
+
   /** The state with what changed in the days since then. The state given is not touched. */
   function stamp(state, flat, now) {
     var isFirst = Object.keys(state).length === 0;
     var out = Object.assign({}, state);
     Object.keys(flat).forEach(function (key) {
       var old = state[key];
-      if (old && same(old[1], flat[key].value)) return;
       var time = flat[key].time;
-      if (time === AUTOMATIC) time = old ? old[0] + 1 : AUTOMATIC;
+      var isAuto = time === AUTOMATIC;
+      if (old && same(old[1], flat[key].value) && (isAuto || !old[2])) return;
+      if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
-      out[key] = [time, flat[key].value];
+      out[key] = entry(time, flat[key].value, isAuto);
     });
     Object.keys(state).forEach(function (key) {
       if (!flat[key] && state[key][1] !== null) out[key] = [Math.max(now, state[key][0] + 1), null];
@@ -8245,13 +8273,32 @@ globalThis.TRACKER_SYNC = false;
     return out;
   }
 
-  /** The newest of each key; at the same time, the same choice on every device. */
+  /** The newest of each key. */
   function merge(a, b) {
     var out = Object.assign({}, a);
     Object.keys(b).forEach(function (key) {
-      var mine = a[key];
-      var other = b[key];
-      if (!mine || other[0] > mine[0] || (other[0] === mine[0] && JSON.stringify(other[1]) > JSON.stringify(mine[1]))) out[key] = other;
+      if (!a[key] || wins(b[key], a[key])) out[key] = b[key];
+    });
+    return out;
+  }
+
+  /**
+   * merge(), without losing the items somebody still uses: a deleted one comes back when there are values logged
+   * on it, or when this device joins now (`isFirst`) and has it in its list. It may have been deleted long ago.
+   */
+  function join(mine, theirs, isFirst) {
+    var out = merge(mine, theirs);
+    var used = {};
+    Object.keys(out).forEach(function (key) {
+      if (out[key][1] === null) return;
+      var parts = key.split('|');
+      if (parts[0] === 'log') used['item|' + parts[2]] = true;
+      else if (parts[2] === 'screen_hours') used['item|met_screen'] = true;
+    });
+    Object.keys(out).forEach(function (key) {
+      if (key.indexOf('item|') !== 0 || out[key][1] !== null) return;
+      var kept = mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
+      if (kept && (used[key] || (isFirst && kept === mine[key]))) out[key] = [out[key][0] + 1, kept[1]];
     });
     return out;
   }
@@ -8260,7 +8307,7 @@ globalThis.TRACKER_SYNC = false;
   function replace(state, flat, now) {
     var out = stamp(state, {}, now);
     Object.keys(flat).forEach(function (key) {
-      out[key] = [out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value];
+      out[key] = entry(out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value, flat[key].time === AUTOMATIC);
     });
     return out;
   }
@@ -8271,7 +8318,7 @@ globalThis.TRACKER_SYNC = false;
     var core = {};
     var log = [];
     var autos = {};
-    var automatic = []; // the values to work out again, now that the sources of all the devices are there
+    var filled = []; // the values that can come from a source: known only when those of all the devices are there
 
     function dayOf(date) {
       return core[date] || (core[date] = {
@@ -8285,12 +8332,13 @@ globalThis.TRACKER_SYNC = false;
       var value = state[key][1];
       if (value === null) return;
       var parts = key.split('|');
+      var isAuto = Boolean(state[key][2]);
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
       if (parts[0] === 'item') {
         items.push(Object.assign({ item_id: parts[1] }, value));
       } else if (parts[0] === 'log') {
         log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
-        if (!iso && time > FIRST) automatic.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2] });
+        filled.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2], isAuto: isAuto });
       } else if (parts[0] === 'auto' || parts[0] === 'typed') {
         dayOf(parts[1]);
         var auto = autos[parts[1]] || (autos[parts[1]] = {});
@@ -8299,8 +8347,8 @@ globalThis.TRACKER_SYNC = false;
       } else if (parts[0] === 'day') {
         var c = dayOf(parts[1]);
         if (iso > c.updated_at) c.updated_at = iso;
-        if (!iso && time > FIRST && parts[2] === 'screen_hours') automatic.push({ row: c, key: parts[2], field: parts[2] });
-        if (!iso && time > FIRST && parts[2] === 'sleep') automatic.push({ row: c, key: 'sleep_hours', field: 'sleep_hours' });
+        if (parts[2] === 'screen_hours') filled.push({ row: c, key: parts[2], field: parts[2], isAuto: isAuto });
+        if (parts[2] === 'sleep') filled.push({ row: c, key: 'sleep_hours', field: 'sleep_hours', isAuto: isAuto });
         if (parts[2] === 'sleep') {
           c.sleep_hours = value[0];
           c.sleep_source = value[1];
@@ -8311,9 +8359,19 @@ globalThis.TRACKER_SYNC = false;
         }
       }
     });
-    automatic.forEach(function (a) {
-      var value = Auto().autoValue(autos[a.row.date] || {}, a.field);
-      if (value !== undefined) a.row[a.key] = value;
+    filled.forEach(function (f) {
+      var auto = autos[f.row.date] || {};
+      var value = Auto().autoValue(auto, f.field);
+      if (value === undefined) return;
+      if (f.isAuto) f.row[f.key] = value;
+      // Typed on one device while another was filling in the same number: it stays typed.
+      else if (f.row[f.key] === value && (auto.typed || []).indexOf(f.field) === -1) auto.typed = (auto.typed || []).concat(f.field);
+    });
+    // "None today" on one device and a symptom on another: the symptom is there.
+    var isSymptom = {};
+    items.forEach(function (v) { isSymptom[v.item_id] = v.block === 'symptoms'; });
+    log.forEach(function (l) {
+      if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
     items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
@@ -8327,7 +8385,7 @@ globalThis.TRACKER_SYNC = false;
   }
 
   function isEntry(key, entry) {
-    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
+    if (!Array.isArray(entry) || (entry.length !== 2 && !(entry.length === 3 && entry[2] === 1)) || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
     var value = entry[1];
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
     var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
@@ -8367,6 +8425,7 @@ globalThis.TRACKER_SYNC = false;
     flatten: flatten,
     stamp: stamp,
     merge: merge,
+    join: join,
     replace: replace,
     inflate: inflate,
     encode: encode,
@@ -8605,7 +8664,7 @@ globalThis.TRACKER_SYNC = false;
           return null;
         }
         // A new device takes what it finds, instead of adding the list it started with.
-        var all = saved.first && host.isEmpty() && Sync.hasContent(theirs) ? theirs : Sync.merge(look(), theirs);
+        var all = saved.first && host.isEmpty() && Sync.hasContent(theirs) ? theirs : Sync.join(look(), theirs, Boolean(saved.first));
         var db = Sync.inflate(all);
         if (Sync.encode(Sync.stamp(all, Sync.flatten(host.readDays(), host.originalName), 1)) !== Sync.encode(all)) {
           if (host.writeDays(db) === false) throw failure('', 'This device cannot save.');
@@ -8619,6 +8678,7 @@ globalThis.TRACKER_SYNC = false;
         return Sync.encode(all) === Sync.encode(theirs) ? null : link.write(Sync.encode(all));
       }).then(function () {
         if (mine !== round) return;
+        if (link.where) saved.where = link.where; // the file may have been created just now
         running = null;
         problem = null;
         saved.last = Date.now();
@@ -8886,7 +8946,8 @@ globalThis.TRACKER_SYNC = false;
       btn.textContent = '⚠ ' + tr('Not synced');
       btn.title = tr('Tap to retry');
     } else {
-      btn.textContent = state.demo ? tr('Demo') : '✓ ' + tr('Saved');
+      btn.textContent = state.demo ? tr('Exit demo') : '✓ ' + tr('Saved');
+      if (state.demo) btn.title = tr('Exit demo');
     }
   }
 
@@ -9478,7 +9539,7 @@ globalThis.TRACKER_SYNC = false;
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">' + tr('Hours') + '</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatHoursValue(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
@@ -9622,7 +9683,7 @@ globalThis.TRACKER_SYNC = false;
     var sleepHtml = showsAutoValue(core, dayLog, 'sleep_hours')
       ? renderAutoValue(tr('Sleep (last night)'), 'sleep_hours', formatHoursValue(sleepVal) + 'h')
       : '<div class="metric-box with-chips">' +
-        '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span><span class="pill-badge">' + tr('Hours') + '</span></div>' +
+        '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
         '<div class="stepper-row">' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="-0.5" aria-label="' + tr('Remove half an hour') + '">−30m</button>' +
         '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatHoursValue(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
@@ -9835,7 +9896,7 @@ globalThis.TRACKER_SYNC = false;
 
       '<div class="grid-chart-band">' +
       '<div class="grid-chart-label">' +
-      '<div><strong>' + tr('Sleep (hours)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + tr('Dashed = 7.5h') + '</div></div>' +
+      '<div><strong>' + tr('Sleep (hours)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + tr('Dashed = 7.5h') + '<br/>' + tr('Red: under 6h. Yellow: under 7h') + '</div></div>' +
       '<div style="font-size:10.5px;color:var(--text-dim);">0h – 10h</div>' +
       '</div>' +
       sleepSvg +
@@ -9844,7 +9905,7 @@ globalThis.TRACKER_SYNC = false;
 
       '<div class="grid-chart-band">' +
       '<div class="grid-chart-label">' +
-      '<div><strong>' + tr('Mood (1–5)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);"><span style="color:var(--orange);">●</span> ' + tr('strong symptoms') + '</div></div>' +
+      '<div><strong>' + tr('Mood (1–5)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);"><span style="color:var(--danger);">▲</span> ' + tr('strong symptoms') + '</div></div>' +
       '<div style="font-size:10.5px;color:var(--text-dim);">' + tr('Awful → Great') + '</div>' +
       '</div>' +
       moodSvg +
@@ -9877,7 +9938,7 @@ globalThis.TRACKER_SYNC = false;
       '<section class="card stats-head' + (state.statsMoreOpen ? ' more-open' : '') + '">' +
       '<div class="toolbar-row" style="margin-bottom:10px;">' +
       '<div class="toolbar-group">' +
-      '<select class="select-input" id="stats-period-select" aria-label="' + tr('Period') + '">' +
+      '<select class="select-input" id="stats-period-select" aria-label="' + tr('Period') + '"' + (state.statsSubtab === 'notes' ? ' hidden' : '') + '>' +
       options([
         ['7d', tr('Last 7 days')], ['month', tr('Month') + ': ' + monthYear(state.gridMonthYM)], ['30d', tr('Last 30 days')],
         ['90d', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All history')]
@@ -9976,7 +10037,7 @@ globalThis.TRACKER_SYNC = false;
     var open = Boolean(state.expanded.months);
     return (
       '<section class="card"><h3 class="card-title">' + tr('Month by month') + '</h3>' +
-      '<div class="card-subtitle">' + tr('Average of the days that have a value') + '</div>' +
+      '<div class="card-subtitle">' + tr('All history') + ' · ' + tr('Average of the days that have a value') + '</div>' +
       '<div class="table-scroll"><table class="data-table compact-table months-table"><thead><tr><th></th>' +
       report.rows.map(function (r) { return '<th>' + esc(r.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (open ? rows : rows.slice(0, 13)).join('') + '</tbody></table></div>' +
@@ -10194,7 +10255,7 @@ globalThis.TRACKER_SYNC = false;
       box(tr('Average mood'), 'mood', '') +
       box(tr('Average sleep'), 'sleep_hours', 'h') +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged') + '</div><div class="kpi-val">' + compiled + '<small> ' + tr('of {total}', { total: range.dates.length }) + '</small></div></div>' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Good days in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Days in a good mood in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' +
       '</div></section>'
     );
   }
@@ -10205,6 +10266,7 @@ globalThis.TRACKER_SYNC = false;
       includeChildren: true
     }).filter(function (v) { return v.block !== 'metrics'; });
 
+    if (!allTrackable.some(function (v) { return v.item_id === state.highlightId; })) state.highlightId = '';
     var timeline = Analytics.computeMoodTimeline(range.dates, state.coreMap, state.logMap, state.highlightId);
     var highlightItem = state.highlightId ? getItemById(state.highlightId) : null;
     var counts = Analytics.computeMoodCounts(range.dates, state.coreMap);
@@ -10248,7 +10310,7 @@ globalThis.TRACKER_SYNC = false;
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'line' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="line">' + tr('Line') + '</button>' +
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'bar' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="bar">' + tr('Bars') + '</button>' +
       '<select class="select-input" id="highlight-select" aria-label="' + tr('Highlight an item on the chart') + '" style="width:auto;min-height:34px;padding:4px 10px;">' +
-      '<option value="">' + tr('Highlight activity or symptom...') + '</option>' +
+      '<option value="">' + tr('Highlight a habit or symptom...') + '</option>' +
       allTrackable.map(function (v) {
         return '<option value="' + esc(v.item_id) + '"' + (state.highlightId === v.item_id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
       }).join('') +
@@ -10379,6 +10441,9 @@ globalThis.TRACKER_SYNC = false;
       includeChildren: true
     });
 
+    if (['mood', 'symptom_index'].indexOf(state.impactOutcome) === -1 && !symptomOptions.some(function (s) { return s.item_id === state.impactOutcome; })) {
+      state.impactOutcome = 'mood'; // hidden or deleted in the meantime
+    }
     var res = Analytics.computeImpacts({
       dates: range.dates,
       factorCategory: state.impactFactorCat,
@@ -10400,14 +10465,14 @@ globalThis.TRACKER_SYNC = false;
       '<option value="habits"' + (state.impactFactorCat === 'habits' ? ' selected' : '') + '>' + tr('Habits') + '</option>' +
       '<option value="sleep"' + (state.impactFactorCat === 'sleep' ? ' selected' : '') + '>' + tr('Sleep ranges') + '</option>' +
       '<option value="screen_hours"' + (state.impactFactorCat === 'screen_hours' ? ' selected' : '') + '>' + tr('Screen time') + '</option>' +
-      '<option value="metrics"' + (state.impactFactorCat === 'metrics' ? ' selected' : '') + '>' + tr('Other metrics') + '</option>' +
+      '<option value="metrics"' + (state.impactFactorCat === 'metrics' ? ' selected' : '') + '>' + tr('Other numbers') + '</option>' +
       '<option value="symptoms"' + (state.impactFactorCat === 'symptoms' ? ' selected' : '') + '>' + tr('Symptoms') + '</option>' +
       '</select></label>' +
 
       '<label style="font-size:13px;font-weight:700;">' + tr('relate to') + ' ' +
       '<select class="select-input" id="impact-outcome-select" style="width:auto;display:inline-block;margin-left:4px;">' +
       '<option value="mood"' + (state.impactOutcome === 'mood' ? ' selected' : '') + '>' + tr('Mood (1–5)') + '</option>' +
-      '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('Overall symptom index') + '</option>' +
+      '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('All symptoms together') + '</option>' +
       symptomOptions.map(function (s) {
         return '<option value="' + esc(s.item_id) + '"' + (state.impactOutcome === s.item_id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') +
@@ -10546,7 +10611,7 @@ globalThis.TRACKER_SYNC = false;
           : symRep.topFactors.map(function (f) {
               return '<div class="factor-line"><span>' + esc(f.label) + '</span><span class="impact-delta ' +
                 (f.isImprovement ? 'good">' + tr('fewer symptoms') : 'bad">' + tr('more symptoms')) + '</span><span class="card-subtitle">' +
-                tr('index {a} with, {b} without ({x}/{y} days)', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1), x: f.nWith, y: f.nWithout }) + '</span></div>';
+                tr('symptom total {a} with, {b} without ({x}/{y} days)', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1), x: f.nWith, y: f.nWithout }) + '</span></div>';
             }).join(''));
 
     return '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('Symptom report') + '</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + symBody + '</section>';
@@ -10689,7 +10754,9 @@ globalThis.TRACKER_SYNC = false;
       '</section>' +
 
       blockCard(tr('Habits'), 'habits') +
-      blockCard(tr('Symptoms'), 'symptoms', tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +
+      blockCard(tr('Symptoms'), 'symptoms', isPhone()
+        ? tr('A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.')
+        : tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +
       blockCard(tr('Numbers'), 'metrics') +
 
       (hidden.length > 0
@@ -10807,7 +10874,9 @@ globalThis.TRACKER_SYNC = false;
       '</div>');
 
     var older = settingsCard(tr('Bring in older data'),
-      '<div class="card-subtitle">' + tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.') + '</div>' +
+      '<div class="card-subtitle">' + (phone || state.mode === 'gas'
+        ? tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.')
+        : tr('Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
       '<div class="import-row"><div><strong>' + tr('Nights from Fitbit') + '</strong><small>' + tr('The sleep files of the export you can request from your Google account (Google Takeout)') + '</small></div>' +
       '<label class="btn btn-sm file-btn">' + tr('Choose the files') + '<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label></div>' +
       '<div class="import-row"><div><strong>' + tr('Hours from Online Time Diary') + '</strong><small>' + tr('The backup of this browser extension for the computer') + '</small></div>' +
@@ -10890,6 +10959,7 @@ globalThis.TRACKER_SYNC = false;
   /** The first run starts by choosing what to track. */
   function maybeStartPicker() {
     if (state.picker || state.demo || prefs.setupDone || hasAnyDay()) return;
+    state.activeTab = 'today'; // where it ends
     openPicker(true);
   }
 
@@ -11058,7 +11128,7 @@ globalThis.TRACKER_SYNC = false;
       if (!before[v.item_id]) v.created_at = hasDays ? now : '';
     });
     state.picker = null;
-    prefs.setupDone = true;
+    if (!state.demo) prefs.setupDone = true;
     adapter.savePrefs(prefs);
     adapter.saveConfigItems(state.configItems);
     takePhoneValues();
@@ -11153,11 +11223,16 @@ globalThis.TRACKER_SYNC = false;
   }
 
   function closeModal() {
+    var from = state.modalFrom;
+    state.modalFrom = '';
     state.modalItem = null;
     state.scalePick = null;
     state.restoring = null;
     state.resetting = false;
     renderModal();
+    // Back to the button that opened it.
+    var opener = from && document.querySelector(from);
+    if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
   }
 
   /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
@@ -11202,6 +11277,7 @@ globalThis.TRACKER_SYNC = false;
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
+      state.noteQuery = '';
       state.activeTab = 'today';
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;
@@ -11300,6 +11376,7 @@ globalThis.TRACKER_SYNC = false;
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
+    if (!rootEl.firstChild) state.modalFrom = focusSelector(document.activeElement);
     if (state.restoring) {
       renderRestoreChoice(rootEl);
       return;
@@ -11677,14 +11754,12 @@ globalThis.TRACKER_SYNC = false;
       var cycleDate = el.getAttribute('data-date');
       var cycleItem = getItemById(el.getAttribute('data-id'));
       if (usesPad(cycleItem)) {
-        state.selectedDate = cycleDate;
-        render();
         openScalePad(cycleItem.item_id, cycleDate);
         return;
       }
       var cyclePatch = {};
       cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
-      state.selectedDate = cycleDate;
+      // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
       if (!prefs.tipDone && !state.demo) {
         state.taps = (state.taps || 0) + 1;
         if (state.taps >= 3) {
@@ -11969,6 +12044,8 @@ globalThis.TRACKER_SYNC = false;
     }
   }
 
+  var commitTyping = null; // see setupListeners
+
   function setupListeners() {
     // Phone rotated or window resized: charts must be redrawn at the other size.
     phoneQuery.addEventListener('change', render);
@@ -11984,6 +12061,10 @@ globalThis.TRACKER_SYNC = false;
       if (e.target.id === 'sync-status-btn' && state.syncStatus === 'error') {
         if (state.syncError) window.alert(tr(state.syncError));
         adapter.flush();
+        return;
+      }
+      if (e.target.id === 'sync-status-btn' && state.demo) {
+        leaveDemo();
         return;
       }
       if (e.target.id === 'sync-status-btn' && cloudAsks()) {
@@ -12040,13 +12121,16 @@ globalThis.TRACKER_SYNC = false;
     /** Number fields are saved on leaving the field, so a half-typed "7:" is not parsed. */
     function commitNumber(el) {
       el.removeAttribute('data-draft');
+      var error = el.closest('.metric-box').querySelector('.field-error');
+      if (error) error.remove();
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
       var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
       var val = Analytics.parseHours(el.value);
       if (Number.isNaN(val) || val > max) {
         el.setAttribute('aria-invalid', 'true');
-        el.title = isMetric ? tr('Enter a number, for example 3 or 2.5') : tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max });
+        el.closest('.stepper-row').insertAdjacentHTML('afterend', '<small class="field-error" role="alert">' +
+          (isMetric ? tr('Enter a number, for example 3 or 2.5') : tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max })) + '</small>');
         return;
       }
       if (isMetric) {
@@ -12074,6 +12158,12 @@ globalThis.TRACKER_SYNC = false;
       var field = fieldOfInput(el);
       label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
+
+    /** Leaving the app does not leave the field, and the page may never come back. */
+    commitTyping = function () {
+      var el = document.activeElement;
+      if (el && el.classList.contains('stepper-input') && (el.value !== el.defaultValue || el.hasAttribute('data-draft'))) commitNumber(el);
+    };
 
     document.addEventListener('focusout', function (e) {
       if (e.target.isConnected && e.target.hasAttribute('data-draft')) commitNumber(e.target);
@@ -12139,6 +12229,8 @@ globalThis.TRACKER_SYNC = false;
         localizeItems(state.configItems);
         render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
+        // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
+        if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
         phone.setReminder(document.getElementById('pref-reminder').checked, document.getElementById('pref-reminder-time').value || '21:30');
         render();
       } else if (id === 'm-parent') {
@@ -12437,6 +12529,7 @@ globalThis.TRACKER_SYNC = false;
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
+        commitTyping();
         adapter.flush();
         if (cloud) cloud.leave();
         return;
@@ -12446,6 +12539,7 @@ globalThis.TRACKER_SYNC = false;
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
     window.addEventListener('pagehide', function () {
+      commitTyping();
       adapter.flush();
       if (cloud) cloud.leave();
     });

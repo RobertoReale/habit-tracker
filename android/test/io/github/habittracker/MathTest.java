@@ -66,6 +66,9 @@ final class MathTest {
             event("2026-12-10T10:21", UsageMath.STOPPED, "a", "1"), event("2026-12-10T10:31", off, "a", "1")));
         check("closed without a pause", "10=5", minutes("2026-12-10T20:00",
             event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:05", UsageMath.STOPPED, "a", "1")));
+        check("opened again, then closed without a pause", "10=15", minutes("2026-12-10T20:00",
+            event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:10", off, "a", "1"), event("2026-12-10T10:11", UsageMath.STOPPED, "a", "1"),
+            event("2026-12-10T10:20", on, "a", "1"), event("2026-12-10T10:25", UsageMath.STOPPED, "a", "1")));
         check("two chosen apps side by side count once", "10=40", minutes("2026-12-10T20:00",
             event("2026-12-10T10:00", on, "a", "1"), event("2026-12-10T10:10", on, "b", "1"),
             event("2026-12-10T10:30", off, "a", "1"), event("2026-12-10T10:40", off, "b", "1")));

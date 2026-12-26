@@ -146,7 +146,8 @@
       btn.textContent = '⚠ ' + tr('Not synced');
       btn.title = tr('Tap to retry');
     } else {
-      btn.textContent = state.demo ? tr('Demo') : '✓ ' + tr('Saved');
+      btn.textContent = state.demo ? tr('Exit demo') : '✓ ' + tr('Saved');
+      if (state.demo) btn.title = tr('Exit demo');
     }
   }
 
@@ -738,7 +739,7 @@
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">' + tr('Hours') + '</span></div>' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatHoursValue(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
@@ -882,7 +883,7 @@
     var sleepHtml = showsAutoValue(core, dayLog, 'sleep_hours')
       ? renderAutoValue(tr('Sleep (last night)'), 'sleep_hours', formatHoursValue(sleepVal) + 'h')
       : '<div class="metric-box with-chips">' +
-        '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span><span class="pill-badge">' + tr('Hours') + '</span></div>' +
+        '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
         '<div class="stepper-row">' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="-0.5" aria-label="' + tr('Remove half an hour') + '">−30m</button>' +
         '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatHoursValue(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
@@ -1095,7 +1096,7 @@
 
       '<div class="grid-chart-band">' +
       '<div class="grid-chart-label">' +
-      '<div><strong>' + tr('Sleep (hours)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + tr('Dashed = 7.5h') + '</div></div>' +
+      '<div><strong>' + tr('Sleep (hours)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + tr('Dashed = 7.5h') + '<br/>' + tr('Red: under 6h. Yellow: under 7h') + '</div></div>' +
       '<div style="font-size:10.5px;color:var(--text-dim);">0h – 10h</div>' +
       '</div>' +
       sleepSvg +
@@ -1104,7 +1105,7 @@
 
       '<div class="grid-chart-band">' +
       '<div class="grid-chart-label">' +
-      '<div><strong>' + tr('Mood (1–5)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);"><span style="color:var(--orange);">●</span> ' + tr('strong symptoms') + '</div></div>' +
+      '<div><strong>' + tr('Mood (1–5)') + '</strong><div style="font-size:10.5px;color:var(--text-muted);"><span style="color:var(--danger);">▲</span> ' + tr('strong symptoms') + '</div></div>' +
       '<div style="font-size:10.5px;color:var(--text-dim);">' + tr('Awful → Great') + '</div>' +
       '</div>' +
       moodSvg +
@@ -1137,7 +1138,7 @@
       '<section class="card stats-head' + (state.statsMoreOpen ? ' more-open' : '') + '">' +
       '<div class="toolbar-row" style="margin-bottom:10px;">' +
       '<div class="toolbar-group">' +
-      '<select class="select-input" id="stats-period-select" aria-label="' + tr('Period') + '">' +
+      '<select class="select-input" id="stats-period-select" aria-label="' + tr('Period') + '"' + (state.statsSubtab === 'notes' ? ' hidden' : '') + '>' +
       options([
         ['7d', tr('Last 7 days')], ['month', tr('Month') + ': ' + monthYear(state.gridMonthYM)], ['30d', tr('Last 30 days')],
         ['90d', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All history')]
@@ -1236,7 +1237,7 @@
     var open = Boolean(state.expanded.months);
     return (
       '<section class="card"><h3 class="card-title">' + tr('Month by month') + '</h3>' +
-      '<div class="card-subtitle">' + tr('Average of the days that have a value') + '</div>' +
+      '<div class="card-subtitle">' + tr('All history') + ' · ' + tr('Average of the days that have a value') + '</div>' +
       '<div class="table-scroll"><table class="data-table compact-table months-table"><thead><tr><th></th>' +
       report.rows.map(function (r) { return '<th>' + esc(r.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (open ? rows : rows.slice(0, 13)).join('') + '</tbody></table></div>' +
@@ -1454,7 +1455,7 @@
       box(tr('Average mood'), 'mood', '') +
       box(tr('Average sleep'), 'sleep_hours', 'h') +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged') + '</div><div class="kpi-val">' + compiled + '<small> ' + tr('of {total}', { total: range.dates.length }) + '</small></div></div>' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Good days in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Days in a good mood in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' +
       '</div></section>'
     );
   }
@@ -1465,6 +1466,7 @@
       includeChildren: true
     }).filter(function (v) { return v.block !== 'metrics'; });
 
+    if (!allTrackable.some(function (v) { return v.item_id === state.highlightId; })) state.highlightId = '';
     var timeline = Analytics.computeMoodTimeline(range.dates, state.coreMap, state.logMap, state.highlightId);
     var highlightItem = state.highlightId ? getItemById(state.highlightId) : null;
     var counts = Analytics.computeMoodCounts(range.dates, state.coreMap);
@@ -1508,7 +1510,7 @@
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'line' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="line">' + tr('Line') + '</button>' +
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'bar' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="bar">' + tr('Bars') + '</button>' +
       '<select class="select-input" id="highlight-select" aria-label="' + tr('Highlight an item on the chart') + '" style="width:auto;min-height:34px;padding:4px 10px;">' +
-      '<option value="">' + tr('Highlight activity or symptom...') + '</option>' +
+      '<option value="">' + tr('Highlight a habit or symptom...') + '</option>' +
       allTrackable.map(function (v) {
         return '<option value="' + esc(v.item_id) + '"' + (state.highlightId === v.item_id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
       }).join('') +
@@ -1639,6 +1641,9 @@
       includeChildren: true
     });
 
+    if (['mood', 'symptom_index'].indexOf(state.impactOutcome) === -1 && !symptomOptions.some(function (s) { return s.item_id === state.impactOutcome; })) {
+      state.impactOutcome = 'mood'; // hidden or deleted in the meantime
+    }
     var res = Analytics.computeImpacts({
       dates: range.dates,
       factorCategory: state.impactFactorCat,
@@ -1660,14 +1665,14 @@
       '<option value="habits"' + (state.impactFactorCat === 'habits' ? ' selected' : '') + '>' + tr('Habits') + '</option>' +
       '<option value="sleep"' + (state.impactFactorCat === 'sleep' ? ' selected' : '') + '>' + tr('Sleep ranges') + '</option>' +
       '<option value="screen_hours"' + (state.impactFactorCat === 'screen_hours' ? ' selected' : '') + '>' + tr('Screen time') + '</option>' +
-      '<option value="metrics"' + (state.impactFactorCat === 'metrics' ? ' selected' : '') + '>' + tr('Other metrics') + '</option>' +
+      '<option value="metrics"' + (state.impactFactorCat === 'metrics' ? ' selected' : '') + '>' + tr('Other numbers') + '</option>' +
       '<option value="symptoms"' + (state.impactFactorCat === 'symptoms' ? ' selected' : '') + '>' + tr('Symptoms') + '</option>' +
       '</select></label>' +
 
       '<label style="font-size:13px;font-weight:700;">' + tr('relate to') + ' ' +
       '<select class="select-input" id="impact-outcome-select" style="width:auto;display:inline-block;margin-left:4px;">' +
       '<option value="mood"' + (state.impactOutcome === 'mood' ? ' selected' : '') + '>' + tr('Mood (1–5)') + '</option>' +
-      '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('Overall symptom index') + '</option>' +
+      '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('All symptoms together') + '</option>' +
       symptomOptions.map(function (s) {
         return '<option value="' + esc(s.item_id) + '"' + (state.impactOutcome === s.item_id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') +
@@ -1806,7 +1811,7 @@
           : symRep.topFactors.map(function (f) {
               return '<div class="factor-line"><span>' + esc(f.label) + '</span><span class="impact-delta ' +
                 (f.isImprovement ? 'good">' + tr('fewer symptoms') : 'bad">' + tr('more symptoms')) + '</span><span class="card-subtitle">' +
-                tr('index {a} with, {b} without ({x}/{y} days)', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1), x: f.nWith, y: f.nWithout }) + '</span></div>';
+                tr('symptom total {a} with, {b} without ({x}/{y} days)', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1), x: f.nWith, y: f.nWithout }) + '</span></div>';
             }).join(''));
 
     return '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('Symptom report') + '</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + symBody + '</section>';
@@ -1949,7 +1954,9 @@
       '</section>' +
 
       blockCard(tr('Habits'), 'habits') +
-      blockCard(tr('Symptoms'), 'symptoms', tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +
+      blockCard(tr('Symptoms'), 'symptoms', isPhone()
+        ? tr('A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.')
+        : tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +
       blockCard(tr('Numbers'), 'metrics') +
 
       (hidden.length > 0
@@ -2067,7 +2074,9 @@
       '</div>');
 
     var older = settingsCard(tr('Bring in older data'),
-      '<div class="card-subtitle">' + tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.') + '</div>' +
+      '<div class="card-subtitle">' + (phone || state.mode === 'gas'
+        ? tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.')
+        : tr('Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
       '<div class="import-row"><div><strong>' + tr('Nights from Fitbit') + '</strong><small>' + tr('The sleep files of the export you can request from your Google account (Google Takeout)') + '</small></div>' +
       '<label class="btn btn-sm file-btn">' + tr('Choose the files') + '<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label></div>' +
       '<div class="import-row"><div><strong>' + tr('Hours from Online Time Diary') + '</strong><small>' + tr('The backup of this browser extension for the computer') + '</small></div>' +
@@ -2150,6 +2159,7 @@
   /** The first run starts by choosing what to track. */
   function maybeStartPicker() {
     if (state.picker || state.demo || prefs.setupDone || hasAnyDay()) return;
+    state.activeTab = 'today'; // where it ends
     openPicker(true);
   }
 
@@ -2318,7 +2328,7 @@
       if (!before[v.item_id]) v.created_at = hasDays ? now : '';
     });
     state.picker = null;
-    prefs.setupDone = true;
+    if (!state.demo) prefs.setupDone = true;
     adapter.savePrefs(prefs);
     adapter.saveConfigItems(state.configItems);
     takePhoneValues();
@@ -2413,11 +2423,16 @@
   }
 
   function closeModal() {
+    var from = state.modalFrom;
+    state.modalFrom = '';
     state.modalItem = null;
     state.scalePick = null;
     state.restoring = null;
     state.resetting = false;
     renderModal();
+    // Back to the button that opened it.
+    var opener = from && document.querySelector(from);
+    if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
   }
 
   /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
@@ -2462,6 +2477,7 @@
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
+      state.noteQuery = '';
       state.activeTab = 'today';
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;
@@ -2560,6 +2576,7 @@
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
+    if (!rootEl.firstChild) state.modalFrom = focusSelector(document.activeElement);
     if (state.restoring) {
       renderRestoreChoice(rootEl);
       return;
@@ -2937,14 +2954,12 @@
       var cycleDate = el.getAttribute('data-date');
       var cycleItem = getItemById(el.getAttribute('data-id'));
       if (usesPad(cycleItem)) {
-        state.selectedDate = cycleDate;
-        render();
         openScalePad(cycleItem.item_id, cycleDate);
         return;
       }
       var cyclePatch = {};
       cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
-      state.selectedDate = cycleDate;
+      // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
       if (!prefs.tipDone && !state.demo) {
         state.taps = (state.taps || 0) + 1;
         if (state.taps >= 3) {
@@ -3229,6 +3244,8 @@
     }
   }
 
+  var commitTyping = null; // see setupListeners
+
   function setupListeners() {
     // Phone rotated or window resized: charts must be redrawn at the other size.
     phoneQuery.addEventListener('change', render);
@@ -3244,6 +3261,10 @@
       if (e.target.id === 'sync-status-btn' && state.syncStatus === 'error') {
         if (state.syncError) window.alert(tr(state.syncError));
         adapter.flush();
+        return;
+      }
+      if (e.target.id === 'sync-status-btn' && state.demo) {
+        leaveDemo();
         return;
       }
       if (e.target.id === 'sync-status-btn' && cloudAsks()) {
@@ -3300,13 +3321,16 @@
     /** Number fields are saved on leaving the field, so a half-typed "7:" is not parsed. */
     function commitNumber(el) {
       el.removeAttribute('data-draft');
+      var error = el.closest('.metric-box').querySelector('.field-error');
+      if (error) error.remove();
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
       var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
       var val = Analytics.parseHours(el.value);
       if (Number.isNaN(val) || val > max) {
         el.setAttribute('aria-invalid', 'true');
-        el.title = isMetric ? tr('Enter a number, for example 3 or 2.5') : tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max });
+        el.closest('.stepper-row').insertAdjacentHTML('afterend', '<small class="field-error" role="alert">' +
+          (isMetric ? tr('Enter a number, for example 3 or 2.5') : tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max })) + '</small>');
         return;
       }
       if (isMetric) {
@@ -3334,6 +3358,12 @@
       var field = fieldOfInput(el);
       label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
     }
+
+    /** Leaving the app does not leave the field, and the page may never come back. */
+    commitTyping = function () {
+      var el = document.activeElement;
+      if (el && el.classList.contains('stepper-input') && (el.value !== el.defaultValue || el.hasAttribute('data-draft'))) commitNumber(el);
+    };
 
     document.addEventListener('focusout', function (e) {
       if (e.target.isConnected && e.target.hasAttribute('data-draft')) commitNumber(e.target);
@@ -3399,6 +3429,8 @@
         localizeItems(state.configItems);
         render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
+        // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
+        if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
         phone.setReminder(document.getElementById('pref-reminder').checked, document.getElementById('pref-reminder-time').value || '21:30');
         render();
       } else if (id === 'm-parent') {
@@ -3697,6 +3729,7 @@
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
+        commitTyping();
         adapter.flush();
         if (cloud) cloud.leave();
         return;
@@ -3706,6 +3739,7 @@
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
     window.addEventListener('pagehide', function () {
+      commitTyping();
       adapter.flush();
       if (cloud) cloud.leave();
     });

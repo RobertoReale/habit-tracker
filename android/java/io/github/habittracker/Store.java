@@ -68,6 +68,7 @@ final class Store {
     }
 
     void setApps(Set<String> apps) {
+        if (!apps.equals(apps())) prefs.edit().remove("usage").apply(); // the totals were of the other apps
         prefs.edit().putStringSet("apps", new HashSet<>(apps)).apply();
     }
 

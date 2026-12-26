@@ -225,7 +225,7 @@
           return null;
         }
         // A new device takes what it finds, instead of adding the list it started with.
-        var all = saved.first && host.isEmpty() && Sync.hasContent(theirs) ? theirs : Sync.merge(look(), theirs);
+        var all = saved.first && host.isEmpty() && Sync.hasContent(theirs) ? theirs : Sync.join(look(), theirs, Boolean(saved.first));
         var db = Sync.inflate(all);
         if (Sync.encode(Sync.stamp(all, Sync.flatten(host.readDays(), host.originalName), 1)) !== Sync.encode(all)) {
           if (host.writeDays(db) === false) throw failure('', 'This device cannot save.');
@@ -239,6 +239,7 @@
         return Sync.encode(all) === Sync.encode(theirs) ? null : link.write(Sync.encode(all));
       }).then(function () {
         if (mine !== round) return;
+        if (link.where) saved.where = link.where; // the file may have been created just now
         running = null;
         problem = null;
         saved.last = Date.now();

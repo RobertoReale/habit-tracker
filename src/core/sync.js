@@ -2,7 +2,8 @@
  * The same days on more devices, through one file that each of them reads, puts together with its own and
  * writes back. Used by the page only.
  *
- * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted.
+ * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted. One that
+ * nobody typed is [time, value, 1].
  * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
  * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
  *
@@ -88,18 +89,30 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
+  function entry(time, value, isAuto) {
+    return isAuto ? [time, value, 1] : [time, value];
+  }
+
+  /** At the same time a typed value wins; then any choice will do, if it is the same on every device. */
+  function wins(a, b) {
+    if (a[0] !== b[0]) return a[0] > b[0];
+    if (Boolean(a[2]) !== Boolean(b[2])) return !a[2];
+    return JSON.stringify(a[1]) > JSON.stringify(b[1]);
+  }
+
   /** The state with what changed in the days since then. The state given is not touched. */
   function stamp(state, flat, now) {
     var isFirst = Object.keys(state).length === 0;
     var out = Object.assign({}, state);
     Object.keys(flat).forEach(function (key) {
       var old = state[key];
-      if (old && same(old[1], flat[key].value)) return;
       var time = flat[key].time;
-      if (time === AUTOMATIC) time = old ? old[0] + 1 : AUTOMATIC;
+      var isAuto = time === AUTOMATIC;
+      if (old && same(old[1], flat[key].value) && (isAuto || !old[2])) return;
+      if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
-      out[key] = [time, flat[key].value];
+      out[key] = entry(time, flat[key].value, isAuto);
     });
     Object.keys(state).forEach(function (key) {
       if (!flat[key] && state[key][1] !== null) out[key] = [Math.max(now, state[key][0] + 1), null];
@@ -107,13 +120,32 @@
     return out;
   }
 
-  /** The newest of each key; at the same time, the same choice on every device. */
+  /** The newest of each key. */
   function merge(a, b) {
     var out = Object.assign({}, a);
     Object.keys(b).forEach(function (key) {
-      var mine = a[key];
-      var other = b[key];
-      if (!mine || other[0] > mine[0] || (other[0] === mine[0] && JSON.stringify(other[1]) > JSON.stringify(mine[1]))) out[key] = other;
+      if (!a[key] || wins(b[key], a[key])) out[key] = b[key];
+    });
+    return out;
+  }
+
+  /**
+   * merge(), without losing the items somebody still uses: a deleted one comes back when there are values logged
+   * on it, or when this device joins now (`isFirst`) and has it in its list. It may have been deleted long ago.
+   */
+  function join(mine, theirs, isFirst) {
+    var out = merge(mine, theirs);
+    var used = {};
+    Object.keys(out).forEach(function (key) {
+      if (out[key][1] === null) return;
+      var parts = key.split('|');
+      if (parts[0] === 'log') used['item|' + parts[2]] = true;
+      else if (parts[2] === 'screen_hours') used['item|met_screen'] = true;
+    });
+    Object.keys(out).forEach(function (key) {
+      if (key.indexOf('item|') !== 0 || out[key][1] !== null) return;
+      var kept = mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
+      if (kept && (used[key] || (isFirst && kept === mine[key]))) out[key] = [out[key][0] + 1, kept[1]];
     });
     return out;
   }
@@ -122,7 +154,7 @@
   function replace(state, flat, now) {
     var out = stamp(state, {}, now);
     Object.keys(flat).forEach(function (key) {
-      out[key] = [out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value];
+      out[key] = entry(out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value, flat[key].time === AUTOMATIC);
     });
     return out;
   }
@@ -133,7 +165,7 @@
     var core = {};
     var log = [];
     var autos = {};
-    var automatic = []; // the values to work out again, now that the sources of all the devices are there
+    var filled = []; // the values that can come from a source: known only when those of all the devices are there
 
     function dayOf(date) {
       return core[date] || (core[date] = {
@@ -147,12 +179,13 @@
       var value = state[key][1];
       if (value === null) return;
       var parts = key.split('|');
+      var isAuto = Boolean(state[key][2]);
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
       if (parts[0] === 'item') {
         items.push(Object.assign({ item_id: parts[1] }, value));
       } else if (parts[0] === 'log') {
         log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
-        if (!iso && time > FIRST) automatic.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2] });
+        filled.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2], isAuto: isAuto });
       } else if (parts[0] === 'auto' || parts[0] === 'typed') {
         dayOf(parts[1]);
         var auto = autos[parts[1]] || (autos[parts[1]] = {});
@@ -161,8 +194,8 @@
       } else if (parts[0] === 'day') {
         var c = dayOf(parts[1]);
         if (iso > c.updated_at) c.updated_at = iso;
-        if (!iso && time > FIRST && parts[2] === 'screen_hours') automatic.push({ row: c, key: parts[2], field: parts[2] });
-        if (!iso && time > FIRST && parts[2] === 'sleep') automatic.push({ row: c, key: 'sleep_hours', field: 'sleep_hours' });
+        if (parts[2] === 'screen_hours') filled.push({ row: c, key: parts[2], field: parts[2], isAuto: isAuto });
+        if (parts[2] === 'sleep') filled.push({ row: c, key: 'sleep_hours', field: 'sleep_hours', isAuto: isAuto });
         if (parts[2] === 'sleep') {
           c.sleep_hours = value[0];
           c.sleep_source = value[1];
@@ -173,9 +206,19 @@
         }
       }
     });
-    automatic.forEach(function (a) {
-      var value = Auto().autoValue(autos[a.row.date] || {}, a.field);
-      if (value !== undefined) a.row[a.key] = value;
+    filled.forEach(function (f) {
+      var auto = autos[f.row.date] || {};
+      var value = Auto().autoValue(auto, f.field);
+      if (value === undefined) return;
+      if (f.isAuto) f.row[f.key] = value;
+      // Typed on one device while another was filling in the same number: it stays typed.
+      else if (f.row[f.key] === value && (auto.typed || []).indexOf(f.field) === -1) auto.typed = (auto.typed || []).concat(f.field);
+    });
+    // "None today" on one device and a symptom on another: the symptom is there.
+    var isSymptom = {};
+    items.forEach(function (v) { isSymptom[v.item_id] = v.block === 'symptoms'; });
+    log.forEach(function (l) {
+      if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
     items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
@@ -189,7 +232,7 @@
   }
 
   function isEntry(key, entry) {
-    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
+    if (!Array.isArray(entry) || (entry.length !== 2 && !(entry.length === 3 && entry[2] === 1)) || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
     var value = entry[1];
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
     var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
@@ -229,6 +272,7 @@
     flatten: flatten,
     stamp: stamp,
     merge: merge,
+    join: join,
     replace: replace,
     inflate: inflate,
     encode: encode,

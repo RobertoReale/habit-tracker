@@ -252,6 +252,37 @@ test('A typed value wins over an automatic one, even if that arrives later', asy
   assert.equal(phone.get('2026-12-10').sleep_hours, 8, 'also from then on');
 });
 
+test('Automatic values stay automatic after starting again, and a typed one still wins', function () {
+  var auto = day('2026-12-10', { sleep_hours: 7, sleep_source: 'health_connect', auto: '{"sleep_hours":7}', updated_at: '2026-12-10T08:00:00.000Z' });
+  var before = Sync.stamp({}, Sync.flatten({ configItems: [], dailyCore: [auto], dailyLog: [] }), 5e12);
+  var erased = Sync.replace(before, {}, 5e12);
+  var again = Sync.stamp(erased, Sync.flatten({ configItems: [], dailyCore: [auto], dailyLog: [] }), 6e12);
+  var kept = Sync.inflate(Sync.decode(Sync.encode(again))).dailyCore[0];
+  assert.ok(Auto.isAutomatic(kept, {}, 'sleep_hours'));
+  var typed = Sync.stamp(erased, Sync.flatten({ configItems: [], dailyCore: [day('2026-12-10', { sleep_hours: 9 })], dailyLog: [] }), 1);
+  assert.equal(Sync.inflate(Sync.merge(again, typed)).dailyCore[0].sleep_hours, 9);
+  assert.equal(Sync.inflate(Sync.merge(typed, again)).dailyCore[0].sleep_hours, 9);
+});
+
+test('"None today" on one device and a symptom on another: the symptom stays', async function () {
+  var drive = createDrive();
+  var symptom = Object.assign(item('s'), { block: 'symptoms' });
+  var a = createDevice(drive, emptyDb([symptom]));
+  a.set('2026-12-10', { mood: 3 });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+  a.set('2026-12-10', { no_symptoms_confirmed: true });
+  b.edit(function (d) { d.dailyLog.push({ date: '2026-12-10', item_id: 's', value: 2, updated_at: new Date().toISOString() }); });
+  for (var i = 0; i < 2; i++) {
+    await a.cloud.sync();
+    await b.cloud.sync();
+  }
+  assert.deepEqual(content(a), content(b));
+  assert.equal(a.get('2026-12-10').no_symptoms_confirmed, false);
+  assert.equal(a.db.dailyLog.length, 1);
+});
+
 test('A change made while Google is answering is not lost', async function () {
   var drive = createDrive();
   var a = createDevice(drive);
@@ -305,6 +336,40 @@ test('Starting again everywhere empties Google and the other devices; without a 
   await b.cloud.sync();
   assert.deepEqual(b.db.configItems.map(function (v) { return v.item_id; }), ['new']);
   assert.ok(!drive.text.includes('"mood"'));
+});
+
+test('An item chosen again after starting from zero is not deleted by the old deletion', async function () {
+  var drive = createDrive();
+  var a = createDevice(drive, emptyDb([item('a'), item('b')]));
+  a.set('2026-12-10', { mood: 3 });
+  await a.cloud.connect();
+  await a.cloud.replace({ configItems: [], dailyCore: [], dailyLog: [] });
+  await a.cloud.disconnect();
+  a.db = emptyDb([item('a')]);
+  a.set('2026-12-11', { mood: 2 });
+  await a.cloud.connect();
+  assert.deepEqual(a.db.configItems.map(function (v) { return v.item_id; }), ['a']);
+  assert.equal(a.db.dailyCore.length, 1);
+});
+
+test('An item deleted on one device while another logs it stays, with its value', async function () {
+  var drive = createDrive();
+  var a = createDevice(drive, emptyDb([item('a'), item('b')]));
+  a.set('2026-12-10', { mood: 3 });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+  a.edit(function (d) { d.configItems = [item('a')]; });
+  b.edit(function (d) { d.dailyLog.push({ date: '2026-12-10', item_id: 'b', value: 1, updated_at: new Date().toISOString() }); });
+  await a.cloud.sync();
+  await b.cloud.sync();
+  await a.cloud.sync();
+  assert.deepEqual(content(a), content(b));
+  assert.equal(a.db.configItems.length, 2);
+  a.edit(function (d) { d.configItems = [item('a')]; d.dailyLog = []; });
+  await a.cloud.sync();
+  await b.cloud.sync();
+  assert.equal(b.db.configItems.length, 1, 'without values it can still be deleted');
 });
 
 test('Keeping only some days also deletes those this device has never seen', async function () {
@@ -421,7 +486,14 @@ test('Many random changes on three devices, often offline or at the same moment,
     var d = all[rnd(3)];
     var date = '2026-12-0' + (1 + rnd(9));
     drive.online = rnd(4) > 0;
-    if (rnd(2)) d.set(date, { mood: rnd(6) || '' });
+    if (rnd(4) === 0) {
+      d.edit(function (db) {
+        var row = db.dailyCore.filter(function (c) { return c.date === date; })[0];
+        if (!row) db.dailyCore.push(row = day(date, {}));
+        Object.assign(row, Auto.merge(row, {}, rnd(2) ? { sleep_hours: 5 + rnd(4) } : { screen_phone: rnd(4), screen_pc: rnd(3) }).corePatch);
+      });
+    } else if (rnd(5) === 0) d.set(date, { sleep_hours: rnd(9) || '', screen_hours: rnd(5) });
+    else if (rnd(2)) d.set(date, { mood: rnd(6) || '' });
     else if (rnd(2)) d.edit(function (db) { db.dailyLog = db.dailyLog.filter(function (l) { return l.date !== date; }); });
     else d.edit(function (db) {
       if (!db.dailyLog.some(function (l) { return l.date === date; })) db.dailyLog.push({ date: date, item_id: 'a', value: 1, updated_at: '' });

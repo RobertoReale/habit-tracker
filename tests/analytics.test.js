@@ -456,6 +456,33 @@ test('Days with imported sleep only do not count as symptom-free or habit-free',
   assert.equal(analytics.isCheckinDay('2026-12-05', maps.coreMap, maps.logMap), false);
 });
 
+test('Days logged after hiding an item count as days it was tracked', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  var exercise = cfg.find(function (v) { return v.item_id === 'hab_exercise'; });
+  exercise.active = false;
+  exercise.archived_at = '2026-12-02T10:00:00.000Z';
+  var dates = analytics.listDatesBetween('2026-12-01', '2026-12-04');
+  var maps = analytics.buildMaps(dates.map(function (d) { return { date: d, mood: 3 }; }),
+    dates.map(function (d) { return { date: d, item_id: 'hab_exercise', value: 1 }; }));
+  var act = analytics.computeActivitiesGoalsAndStreaks(dates, '2026-12-04', cfg, maps.coreMap, maps.logMap, true).activities;
+  assert.equal(act.find(function (a) { return a.item_id === 'hab_exercise'; }).pct, 100);
+});
+
+test('The total of the symptoms: ticks count one, and on the same day the symptoms do not explain themselves', function () {
+  var cfg = seed.withSuggestions(seed.INITIAL_CONFIG_ITEMS);
+  cfg.forEach(function (v) { v.active = true; });
+  cfg.find(function (v) { return v.item_id === 'sym_headache'; }).input_type = 'boolean';
+  var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');
+  var log = [];
+  dates.forEach(function (d, i) {
+    if (i % 2) log.push({ date: d, item_id: 'hab_exercise', value: 1 }, { date: d, item_id: 'sym_headache', value: 3 });
+  });
+  var maps = analytics.buildMaps(dates.map(function (d) { return { date: d, mood: 3 }; }), log);
+  var res = analytics.computeImpacts({ dates: dates, factorCategory: 'all', outcomeTarget: 'symptom_index', lagDays: 0, configItems: cfg, coreMap: maps.coreMap, logMap: maps.logMap });
+  assert.equal(res.factors.find(function (f) { return f.id === 'hab_exercise'; }).meanWith, 1);
+  assert.equal(res.factors.some(function (f) { return f.id === 'sym_headache'; }), false);
+});
+
 test('A new or archived item is only evaluated on the days it was tracked', function () {
   var cfg = seed.cloneInitialConfigItems();
   cfg.push({ item_id: 'hab_new', name: 'New', block: 'habits', input_type: 'boolean', active: true, order: 99, polarity: 'positive', parent_id: '', created_at: '2026-12-07T10:00:00.000Z', archived_at: '' });

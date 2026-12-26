@@ -201,7 +201,8 @@
 
       if (marked) {
         dots.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + (height - 6) + '" r="2.6" fill="var(--mood-2)"><title>' + esc(d + ': ' + tr('strong symptoms')) + '</title></circle>'
+          // Not a circle: those are the moods.
+          '<path d="M' + cx.toFixed(1) + ' ' + (height - 10) + 'l4 7h-8z" fill="var(--danger)"><title>' + esc(d + ': ' + tr('strong symptoms')) + '</title></path>'
         );
       }
     }
@@ -557,11 +558,12 @@
       if (intensity > 0) {
         var bandH = max === 10
           ? plotH * (0.2 + 0.08 * Math.min(10, intensity))
+          : max === 1 ? plotH * 0.68
           : intensity >= 3 ? plotH : intensity === 2 ? plotH * 0.68 : plotH * 0.42;
         var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(d + ': ' + intensity + ' / ' + (max === 10 ? 10 : 3)) + '</title></rect>'
+          '<title>' + esc(d + ': ' + (max === 1 ? '✓' : intensity + ' / ' + (max || 3))) + '</title></rect>'
         );
       }
 

@@ -3,6 +3,7 @@ package io.github.habittracker;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,7 @@ final class UsageMath {
         for (LocalDate d = first; !d.isAfter(today); d = d.plusDays(1)) out.put(d, 0L);
 
         Set<String> open = new HashSet<>();
-        Set<String> paused = new HashSet<>();
+        Map<String, Integer> paused = new HashMap<>(); // how many screens still have to say that they stopped
         long since = 0;
         for (Event e : events) {
             boolean wasOpen = !open.isEmpty();
@@ -64,9 +65,11 @@ final class UsageMath {
                     open.add(key);
                 } else if (e.type == PAUSED) {
                     open.remove(key);
-                    paused.add(key);
-                } else if (e.type == STOPPED && !paused.contains(key)) {
-                    // After a pause it may be about an older screen of the same kind, under the one now open.
+                    paused.merge(key, 1, Integer::sum);
+                } else if (e.type == STOPPED && paused.getOrDefault(key, 0) > 0) {
+                    // It may be about an older screen of the same kind, under the one now open.
+                    paused.merge(key, -1, Integer::sum);
+                } else if (e.type == STOPPED) {
                     open.remove(key);
                 }
             }
