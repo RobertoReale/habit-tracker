@@ -11,13 +11,9 @@ The free plan is enough: [100,000 requests a day](https://developers.cloudflare.
 1. In [Google Cloud](https://console.cloud.google.com) → **Google Auth Platform** → **Clients** → the **Web application** client:
    - **Authorized redirect URIs** must have the address of `google.html` of the page;
    - under **Client secrets** copy the secret. If it is no longer shown, press **Add secret** and copy the new one.
-2. In the [Cloudflare dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create application** → **GitHub**, choose this repository and set:
-   - the name of the project: `habit-tracker-access`, the same as in [`wrangler.jsonc`](wrangler.jsonc);
-   - the root directory (among the advanced settings): `server`.
-
-   Then press **Save and Deploy**.
+2. In the [Cloudflare dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create application** → **GitHub**, choose this repository, leave everything as proposed and press **Save and Deploy**. The name of the project must be the `name` in [`wrangler.jsonc`](../wrangler.jsonc): `habit-tracker`.
 3. Open the new Worker → **Settings** → **Variables and Secrets** → **Add**: type **Secret**, name `GOOGLE_CLIENT_SECRET`, value the secret of step 1. Press **Deploy**.
-4. Open the address of the Worker, `https://habit-tracker-access.<your name>.workers.dev`: it must show `{"error":"method"}`.
+4. Open the address of the Worker, `https://habit-tracker.<your name>.workers.dev`: it must show `{"error":"method"}`.
 5. Write that address in `accessServer` of [`package.json`](../package.json), then build and publish the page.
 
 For your own copy of the tracker, change `CLIENT_ID` and `PAGE` at the top of [`worker.mjs`](worker.mjs) too: a test checks that they match `package.json`.

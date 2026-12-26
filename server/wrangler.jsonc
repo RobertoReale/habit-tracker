@@ -1,9 +1,0 @@
-// The settings of the function on Cloudflare Workers. The secret is not here: it is only in the Cloudflare dashboard.
-{
-  "name": "habit-tracker-access",
-  "main": "worker.mjs",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "observability": { "enabled": false }
-}
