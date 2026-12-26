@@ -13,6 +13,9 @@
     <string name="reminder_heading">Daily reminder</string>
     <string name="reminder_switch">Remind me every day</string>
     <string name="reminder_time">Time: %1$s</string>
+    <string name="channel_updates">New versions</string>
+    <string name="update_title">Version %1$s is ready</string>
+    <string name="update_text">Open the app to update. Your days stay where they are.</string>
     <string name="channel">Daily reminder</string>
     <string name="reminder_title" translatable="false">Habit Tracker</string>
     <string name="reminder_text">Two minutes to fill in today</string>
@@ -68,7 +71,7 @@
     <string name="open_settings">Allow it from the app\'s settings.</string>
 
     <string name="privacy_title">How your data is used</string>
-    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. Otherwise it uses the internet only to look for a new version of itself, once a day, without sending anything about you.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. Otherwise it uses the internet only to look for a new version of itself, a few times a day, without sending anything about you.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
 
     <color name="background">#f3f5f9</color>
     <color name="text">#0f172a</color>

@@ -56,6 +56,12 @@ final class Store {
         else prefs.edit().remove("reminded").apply(); // later today: it still has to come
     }
 
+    /** Whether to tell of new versions with a notification, and the last one told. */
+    boolean updatesOn() { return prefs.getBoolean("updates", true); }
+    void setUpdatesOn(boolean on) { prefs.edit().putBoolean("updates", on).apply(); }
+    String toldVersion() { return prefs.getString("told", ""); }
+    void setToldVersion(String version) { prefs.edit().putString("told", version).apply(); }
+
     /** The last day the reminder was shown, to make up for one missed while the phone was off. */
     String reminded() { return prefs.getString("reminded", ""); }
     void setReminded(LocalDate day) { prefs.edit().putString("reminded", day.toString()).apply(); }

@@ -88,6 +88,18 @@
 
         <receiver android:name=".Questions" android:exported="false" />
 
+        <!-- The file being sent to another app: it can be read only by the one the user picks. -->
+        <provider
+            android:name=".SharedFiles"
+            android:authorities="io.github.habittracker.sent"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".AnswersJob"
             android:exported="false"

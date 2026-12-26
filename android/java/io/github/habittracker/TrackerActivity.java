@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.print.PrintManager;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.util.Base64;
 import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -60,9 +61,10 @@ public final class TrackerActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picked;
     private String fileName;
-    private String fileContent;
+    private byte[] fileContent;
     private volatile String values = "";
     private boolean reading;
+    private boolean isInFront;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,8 +100,17 @@ public final class TrackerActivity extends Activity {
         Reminder.clear(this); // the questions are here too
         Reminder.schedule(this);
         UsageJob.schedule(this);
+        UpdateJob.schedule(this);
+        UpdateJob.clear(this); // the page says it
+        isInFront = true;
         readValues();
         tell("resume()"); // the permissions may have changed in the meantime
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        isInFront = false;
     }
 
     @Override
@@ -121,6 +132,17 @@ public final class TrackerActivity extends Activity {
         if (open == null) return false;
         open.tell("answers()");
         return true;
+    }
+
+    /**
+     * There is a new version.
+     *
+     * @return whether the user is looking at the page that says it
+     */
+    static boolean tellUpdate(String version) {
+        if (open == null) return false;
+        open.tell("update('new'," + JSONObject.quote(version) + ")");
+        return open.isInFront;
     }
 
     /** Dark or light, or another language: the page asks for them again. */
@@ -201,7 +223,7 @@ public final class TrackerActivity extends Activity {
         boolean saved = false;
         if (fileContent != null) {
             try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
-                out.write(fileContent.getBytes(StandardCharsets.UTF_8));
+                out.write(fileContent);
                 saved = true;
             } catch (IOException | RuntimeException e) {
                 saved = false;
@@ -292,9 +314,19 @@ public final class TrackerActivity extends Activity {
         @JavascriptInterface
         public void setReminder(boolean on, String time) {
             super.setReminder(on, time);
-            if (on && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS));
-            }
+            if (on) askForNotifications();
+        }
+
+        /** Whether to tell of new versions also when the app is closed. */
+        @JavascriptInterface
+        public void tellUpdates(boolean on) {
+            store.setUpdatesOn(on);
+            if (on) askForNotifications();
+        }
+
+        private void askForNotifications() {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
+            runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS));
         }
 
         @Override
@@ -355,21 +387,37 @@ public final class TrackerActivity extends Activity {
             });
         }
 
+        /** The user chooses where. `isCoded`: the content is in base64, because it is not a text. */
         @JavascriptInterface
-        public void saveFile(String name, String type, String content) {
+        public void saveFile(String name, String type, String content, boolean isCoded) {
+            byte[] bytes = isCoded ? Base64.decode(content, Base64.DEFAULT) : content.getBytes(StandardCharsets.UTF_8);
             runOnUiThread(() -> {
                 fileName = name;
-                fileContent = content;
+                fileContent = bytes;
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(type.split(";")[0]).putExtra(Intent.EXTRA_TITLE, name), SAVE_FILE);
             });
         }
 
+        /** The user chooses the app that receives it. The content is in base64. */
         @JavascriptInterface
-        public void print() {
+        public void shareFile(String name, String type, String content) {
+            byte[] bytes = Base64.decode(content, Base64.DEFAULT);
             runOnUiThread(() -> {
-                String title = getString(R.string.app_name);
-                getSystemService(PrintManager.class).print(title, web.createPrintDocumentAdapter(title), null);
+                try {
+                    startActivity(SharedFiles.send(TrackerActivity.this, name, type, bytes));
+                } catch (IOException e) {
+                    Log.w("HabitTracker", "Not sent", e);
+                    Toast.makeText(TrackerActivity.this, R.string.file_not_saved, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        /** @param name of the file, if it is saved as a PDF */
+        @JavascriptInterface
+        public void print(String name) {
+            runOnUiThread(() -> {
+                if (web != null) getSystemService(PrintManager.class).print(name, web.createPrintDocumentAdapter(name), null);
             });
         }
     }

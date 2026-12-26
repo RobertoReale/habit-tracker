@@ -56,7 +56,7 @@ final class Update extends BroadcastReceiver {
     void look() {
         one.execute(() -> {
             try {
-                String latest = latest();
+                String latest = latest(activity);
                 if (Version.isNewer(latest, installed(activity))) answer.give("new", latest);
                 else answer.give("none", "");
             } catch (IOException e) {
@@ -80,8 +80,8 @@ final class Update extends BroadcastReceiver {
     }
 
     /** The page of the latest release has its number in the address it leads to. */
-    private String latest() throws IOException {
-        HttpURLConnection http = open(activity.getString(R.string.releases) + "/latest");
+    static String latest(Context context) throws IOException {
+        HttpURLConnection http = open(context.getString(R.string.releases) + "/latest");
         try {
             http.setInstanceFollowRedirects(false);
             http.setRequestMethod("HEAD");

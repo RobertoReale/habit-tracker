@@ -21,7 +21,7 @@ function textsInSources() {
   function add(raw, file) {
     texts[raw.replace(/\\(.)/g, '$1')] = file;
   }
-  ['src/ui/app.js', 'src/ui/charts.js', 'src/core/analytics.js', 'src/ui/storage-adapter.js', 'src/core/sync.js', 'src/ui/cloud.js'].forEach(function (file) {
+  ['src/ui/app.js', 'src/ui/charts.js', 'src/core/analytics.js', 'src/ui/storage-adapter.js', 'src/core/sync.js', 'src/ui/cloud.js', 'src/ui/exporter.js', 'src/core/export.js'].forEach(function (file) {
     var code = read(file);
     var m;
     var single = new RegExp('\\btr\\((?:[^\'()]*\\? )?' + LITERAL + '(?: : ' + LITERAL + ')?', 'g');

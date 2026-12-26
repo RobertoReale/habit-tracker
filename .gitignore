@@ -7,6 +7,10 @@
 tracker_backup_*.json
 tracker_demo_*.json
 tracker_export_*.csv
+habit-tracker*_20*.csv
+habit-tracker*_20*.xlsx
+habit-tracker*_20*.png
+habit-tracker*_20*.pdf
 
 node_modules/
 .DS_Store

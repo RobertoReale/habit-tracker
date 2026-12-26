@@ -6,6 +6,8 @@
   var Auto = root.TrackerAuto;
   var Charts = root.TrackerCharts;
   var StorageApi = root.TrackerStorage;
+  var Exports = root.TrackerExport;
+  var Exporter = root.TrackerExporter;
   var I18n = root.TrackerI18n;
   var tr = I18n.tr;
   var trn = I18n.trn;
@@ -63,6 +65,8 @@
     itemMenu: '',
     restoring: null,
     resetting: false,
+    exporting: null,
+    exportChoices: null,
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -596,38 +600,51 @@
 
   /* ================= NEW VERSIONS ================= */
 
-  /** In the Android app, once a day: a page in the browser is always the latest. */
+  var UPDATE_EVERY = 3600000;
+  var updateLooked = 0;
+
+  /**
+   * By itself every hour that the page is in use. The app asks where it is published; the page on the web, which can
+   * stay open for days, asks its own address. A copy of the page kept elsewhere has nobody to ask.
+   */
   function lookForUpdate(now) {
-    if (!phone || !phone.update) return;
-    if (!now && prefs.updateLooked === state.today) {
-      // Found earlier today, and the app was closed in the meantime.
-      if (!state.update && prefs.updateFound) onUpdate('new', prefs.updateFound);
+    var isWeb = !phone && state.mode === 'local' && root.TRACKER_PAGE && location.href.indexOf(root.TRACKER_PAGE) === 0;
+    if (phone ? !phone.update : !isWeb) return;
+    if (!now && Date.now() - updateLooked < UPDATE_EVERY) return;
+    updateLooked = Date.now();
+    state.update = { what: 'looking', byHand: Boolean(now), version: (state.update || {}).version };
+    if (phone) {
+      phone.update(false);
       return;
     }
-    prefs.updateLooked = state.today;
-    adapter.savePrefs(prefs);
-    state.update = { what: 'looking', byHand: Boolean(now) };
-    phone.update(false);
+    fetch(root.TRACKER_PAGE + 'version.txt', { cache: 'no-store' }).then(function (res) { return res.ok ? res.text() : ''; }).then(function (text) {
+      onUpdate(Analytics.isNewerVersion(text.trim(), root.TRACKER_VERSION) ? 'new' : 'none', text.trim());
+    }).catch(function () { onUpdate('offline', ''); });
   }
 
   function onUpdate(what, text) {
     var before = state.update || {};
+    if (before.what === 'working' && what === 'new') return; // already on its way
     if (what === 'new' && text === root.TRACKER_VERSION) what = 'none'; // just installed
-    if (what === 'new' || what === 'none') {
-      prefs.updateFound = what === 'new' ? text : '';
-      adapter.savePrefs(prefs);
-    }
     // Only who asked is told that there is nothing new, or no network.
     if (!before.byHand && before.what === 'looking' && what !== 'new') what = '';
-    state.update = { what: what, text: text, version: what === 'new' ? text : before.version, byHand: before.byHand };
-    if (!state.loading) keepDraft(render);
+    state.update = { what: what, text: text, version: what === 'new' ? text : what === 'none' ? '' : before.version, byHand: before.byHand };
+    if (!state.loading && (what || before.version)) keepDraft(render);
+  }
+
+  /** The notification that tells of a new version without opening the app. */
+  function renderUpdateNotice(info) {
+    var u = info && info.updates;
+    if (!u) return '';
+    return '<label class="setting-row"><span><strong>' + tr('Tell me with a notification') + '</strong><small>' + tr('Also when the app is closed, once for each version') + '</small></span>' +
+      '<input type="checkbox" class="switch" role="switch" id="pref-updates"' + (u.on && !u.blocked ? ' checked' : '') + ' /></label>';
   }
 
   function renderUpdateButton() {
     var what = (state.update || {}).what;
     var busy = what === 'looking' || what === 'working';
     return state.update && state.update.version
-      ? '<button type="button" class="btn btn-sm btn-primary" data-action="update-install"' + (busy ? ' disabled' : '') + '>' + tr('Update') + '</button>'
+      ? '<button type="button" class="btn btn-sm btn-primary" data-action="update-install"' + (busy ? ' disabled' : '') + '>' + (phone ? tr('Update') : tr('Reload')) + '</button>'
       : '<button type="button" class="btn btn-sm" data-action="update-look"' + (busy ? ' disabled' : '') + '>' + tr('Check now') + '</button>';
   }
 
@@ -639,7 +656,7 @@
     if (u.what === 'failed') return tr('Not installed.') + ' ' + esc(u.text || '');
     if (u.version) return tr('Version {version} is ready. Your days stay where they are.', { version: esc(u.version) });
     if (u.what === 'none') return tr('You have the latest version.');
-    return tr('The app looks for a new version once a day.');
+    return tr('The app looks for new versions by itself.');
   }
 
   function renderUpdateBanner() {
@@ -774,8 +791,8 @@
     return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
   }
 
-  function chartWrap(svg) {
-    return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div></div>';
+  function chartWrap(svg, id) {
+    return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div>' + exportButton(id) + '</div></div>';
   }
 
   /** Shows the first `max` rows; the others behind a button. */
@@ -1417,6 +1434,7 @@
     if (Analytics.findNotes(state.dailyCore, '').length > 0) tabs.push(['notes', tr('Notes')]);
     if (!tabs.some(function (t) { return t[0] === state.statsSubtab; })) state.statsSubtab = 'overview';
 
+    var hasHidden = state.configItems.some(function (v) { return !v.active; });
     var headerHtml =
       '<section class="card stats-head' + (state.statsMoreOpen ? ' more-open' : '') + '">' +
       '<div class="toolbar-row" style="margin-bottom:10px;">' +
@@ -1426,15 +1444,12 @@
         ['7d', tr('Last 7 days')], ['month', tr('Month') + ': ' + monthYear(state.gridMonthYM)], ['30d', tr('Last 30 days')],
         ['90d', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All history')]
       ], state.statsPeriod) + '</select>' +
-      '<button type="button" class="btn btn-sm phone-only" data-action="stats-more" aria-expanded="' + state.statsMoreOpen + '">' + tr('More') + '</button>' +
-      (state.configItems.some(function (v) { return !v.active; })
+      (hasHidden ? '<button type="button" class="btn btn-sm phone-only" data-action="stats-more" aria-expanded="' + state.statsMoreOpen + '">' + tr('More') + '</button>' : '') +
+      (hasHidden
         ? '<label class="toggle-label stats-extra"><input type="checkbox" id="stats-include-hidden"' + (state.statsIncludeHidden ? ' checked' : '') + '/> ' + tr('Include hidden items') + '</label>'
         : '') +
       '</div>' +
-      '<div class="toolbar-group stats-extra">' +
-      '<button type="button" class="btn btn-sm" data-action="export-csv">CSV</button>' +
-      '<button type="button" class="btn btn-sm btn-primary" data-action="print-report">' + tr('Print / PDF') + '</button>' +
-      '</div>' +
+      '<button type="button" class="btn btn-sm stats-export" data-action="export-open">' + EXPORT_ICON + '<span>' + tr('Export') + '</span></button>' +
       '</div>' +
       '<div class="subtabs-row">' +
       tabs.map(function (t) {
@@ -1476,7 +1491,7 @@
         '<div class="card-subtitle">' + esc(range.label) + ' · ' + trn(r.count, '{n} day', '{n} days') + '</div></div>' +
         '<div class="number-now"><strong>' + formatNumber(r.avg) + unit + '</strong><small>' +
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: formatNumber(Math.abs(diff)) + unit })) + '</small></div></div>' +
-        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone())) : '') +
+        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone()), 'num:' + r.id) : '') +
         '<div class="card-subtitle">' + tr('From {min} to {max}', { min: formatNumber(r.min) + unit, max: formatNumber(r.max) + unit }) + '</div>' +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
@@ -1667,7 +1682,7 @@
       '<section class="card">' +
       '<div class="card-header"><div><h3 class="card-title">' + name + '</h3><div class="card-subtitle">' + esc(range.label) + ' · ' + tr('When it shows up and what goes with it') + '</div></div>' + picker + '</div>' +
       kpis +
-      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus))) +
+      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus)), 'focus') +
       '<div class="card-subtitle" style="margin-top:6px;">' + (Charts.groupSize(range.dates.length) > 1
         ? tr('Line = hours of sleep · Orange bars = how often there was {name}', { name: name })
         : tr('Line = hours of sleep · Orange bars = days with {name}', { name: name })) + '</div>' +
@@ -1716,7 +1731,7 @@
       '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="1" aria-label="' + tr('Next year') + '"' + (year >= thisYear ? ' disabled' : '') + '>›</button>' +
       '</div></div>' +
       '<div class="tip-area"><div class="year-grid" role="img" aria-label="' + tr('Mood in {year}: {n} days logged', { year: year, n: count }) + '">' + rows + '</div>' +
-      (count > 0 ? '<div class="chart-tip hint" aria-live="polite">' + tr('Tap a colored day to read it') + '</div>' : '<div class="chart-tip"></div>') + '</div>' +
+      (count > 0 ? '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap a colored day to read it') + '</div>' + exportButton('year:' + year) + '</div>' : '<div class="chart-tip"></div>') + '</div>' +
       '<div class="year-legend">' + Seed.MOOD_LEVELS.map(function (l) {
         return '<span><i style="background:' + l.color + '"></i>' + esc(tr(l.label)) + '</span>';
       }).join('') + '</div>' +
@@ -1782,7 +1797,7 @@
     // 1. Mood over time
     var timelineContent = !timeline.hasEnoughData
       ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
-      : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone())) +
+      : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone()), 'mood') +
         (highlightItem && timeline.highlightedCount > 0
           ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({n} days): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
               name: esc(highlightItem.name),
@@ -1827,7 +1842,7 @@
           );
         }).join('') +
         '</div>' +
-        '</div>';
+        '</div><div class="chart-foot">' + exportButton('count') + '</div>';
 
     // 3. Average mood Mon-Sun
     var weekdayContent = !weekday.hasEnoughData
@@ -1838,7 +1853,7 @@
         (weekday.worstDow && weekday.bestDow && weekday.worstDow.dowIndex !== weekday.bestDow.dowIndex
           ? ' · ' + tr('Lowest') + ': <strong>' + esc(tr(weekday.worstDow.label)) + '</strong> (' + num(weekday.worstDow.avg, 2) + ')'
           : '') +
-        '</div>';
+        '</div>' + '<div class="chart-foot">' + exportButton('weekday') + '</div>';
 
     // 4. Mood stability (0-100)
     var stabilityContent = !stability.hasEnoughData
@@ -2366,8 +2381,11 @@
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-      '<button type="button" class="btn" data-action="export-csv">' + tr('Export for a spreadsheet (CSV)') + '</button>' +
       '</div>');
+
+    var exports = !hasAnyDay() ? '' : settingsCard(tr('Export'),
+      '<div class="card-subtitle">' + tr('A report to print, the charts as pictures, or every day in a spreadsheet.') + '</div>' +
+      '<div class="toolbar-group"><button type="button" class="btn" data-action="export-all">' + tr('Choose what to export') + '</button></div>');
 
     var older = settingsCard(tr('Bring in older data'),
       '<div class="card-subtitle">' + (phone || state.mode === 'gas'
@@ -2402,8 +2420,8 @@
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + backup + look + older +
-      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton())) : '') +
+      '<div class="settings-list">' + reminder + sync + backup + exports + look + older +
+      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info)) : '') +
       (rows.length > 0 ? settingsCard(tr('Demo and reset'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
@@ -2797,6 +2815,8 @@
     state.itemMenu = '';
     state.restoring = null;
     state.resetting = false;
+    if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
+    state.exporting = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
@@ -2953,6 +2973,10 @@
       renderResetChoice(rootEl);
       return;
     }
+    if (state.exporting) {
+      renderExport(rootEl);
+      return;
+    }
     if (state.scalePick) {
       renderScalePad(rootEl);
       return;
@@ -3008,11 +3032,14 @@
     if (m.isNew || !isPhone()) document.getElementById('m-name').focus();
   }
 
-  /* ================= EXPORT & PRINT ================= */
+  /* ================= EXPORT ================= */
+
+  /** `content`: a text, or the bytes of a file. */
   function downloadFile(filename, content, mimeType) {
     if (phone) {
       // The app asks where to save and answers with TrackerPage.saved().
-      phone.saveFile(filename, mimeType, content);
+      var isText = typeof content === 'string';
+      phone.saveFile(filename, mimeType, isText ? content : Exports.base64(content), !isText);
       return;
     }
     var blob = new Blob([content], { type: mimeType });
@@ -3026,108 +3053,232 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function buildFullCsv() {
-    var activeItems = Analytics.orderWithChildrenGrouped(
-      Analytics.getFilteredItems(state.configItems, { includeHidden: true })
-    ).filter(function (v) { return v.item_id !== 'met_screen'; });
+  var EXPORT_TYPES = {
+    picture: ['png', 'image/png'],
+    sheet: ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    csv: ['csv', 'text/csv']
+  };
 
-    var wasTracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
-    var allDatesSet = {};
-    Object.keys(state.coreMap).forEach(function (d) { allDatesSet[d] = true; });
-    Object.keys(state.logMap).forEach(function (d) { allDatesSet[d] = true; });
-    var dates = Object.keys(allDatesSet).sort();
-
-    var header = ['date', 'mood', 'sleep_hours', 'sleep_source', 'screen_hours', 'symptom_time', 'symptom_context', 'note']
-      .concat(activeItems.map(function (v) { return v.name; }));
-
-    function csvEsc(val) {
-      var s = String(val === null || val === undefined ? '' : val);
-      // Excel would run text starting with these characters as a formula.
-      if (typeof val === 'string' && /^[=+\-@\t]/.test(s)) s = "'" + s;
-      if (s.indexOf('"') !== -1 || s.indexOf(',') !== -1 || s.indexOf('\n') !== -1) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }
-
-    var lines = [header.map(csvEsc).join(',')];
-    dates.forEach(function (d) {
-      var c = state.coreMap[d] || {};
-      var l = state.logMap[d] || {};
-      var when = activeItems.filter(function (v) { return v.block === 'symptoms' && l[v.item_id] > 0 && Analytics.symptomTime(c, v.item_id); })
-        .map(function (v) { return v.name + ': ' + Analytics.symptomTime(c, v.item_id); }).join('; ');
-      var row = [d, c.mood, c.sleep_hours, c.sleep_source, c.screen_hours, when, c.symptom_context, c.note]
-        .concat(activeItems.map(function (v) {
-          if (l[v.item_id]) return Math.max(0, l[v.item_id]);
-          if (v.input_type === 'number') return ''; // no reading is not a zero
-          // Empty = day not logged or item not tracked yet; 0 = no.
-          return Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(v.item_id, d) ? 0 : '';
-        }));
-      lines.push(row.map(csvEsc).join(','));
+  /** `format`: report, picture, sheet or csv. `chart`: the id of one chart, or nothing for all of them. */
+  function openExport(format, period, chart) {
+    state.exporting = Object.assign({ symptoms: true, notes: true }, state.exportChoices, {
+      format: format, period: period, chart: chart || 'all', hidden: state.statsIncludeHidden, from: '', to: '', file: null, url: '', done: ''
     });
-
-    return '\uFEFF' + lines.join('\n');
+    renderModal();
   }
 
-  function preparePrintReport() {
-    var allDataDates = Object.keys(state.coreMap).concat(Object.keys(state.logMap));
-    var range = Analytics.resolveDateRange(state.statsPeriod, state.today, state.gridMonthYM, allDataDates);
-    var mood = Analytics.computeMoodCounts(range.dates, state.coreMap);
-    var sleep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap);
-    var focus = getFocusSymptom();
-    var foc = focus && Analytics.computeFocusReport(focus.item_id, range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
-    var sym = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+  /** What the choices of the dialog mean: the days, and how the charts look. */
+  function exportWhat() {
+    var x = state.exporting;
+    var range = x.period === 'custom' && x.from && x.to
+      ? Analytics.customDateRange(x.from, x.to)
+      : Analytics.resolveDateRange(x.period, state.today, state.gridMonthYM, Object.keys(Object.assign({}, state.coreMap, state.logMap)));
+    var dates = range.dates.filter(function (d) { return d <= state.today; });
+    var isOne = x.format === 'picture' && x.chart !== 'all';
+    return {
+      dates: dates,
+      period: dates.length > 0 ? Analytics.customDateRange(dates[0], dates[dates.length - 1]).label : range.label,
+      today: state.today,
+      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap,
+      includeHidden: x.hidden,
+      symptoms: isOne || x.symptoms,
+      notes: x.notes,
+      compact: isPhone(),
+      mode: state.moodChartMode,
+      highlight: isOne && state.highlightId ? getItemById(state.highlightId) : null,
+      focus: getFocusSymptom(),
+      wholeYears: isOne
+    };
+  }
 
-    var act = Analytics.computeActivitiesGoalsAndStreaks(range.dates, state.today, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
-    var timeline = Analytics.computeMoodTimeline(range.dates, state.coreMap, state.logMap, '');
+  /** "Umore più alto" → umore-piu-alto */
+  function fileWords(text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chart';
+  }
 
-    var area = document.getElementById('print-report-area');
-    if (!area) return;
-    area.innerHTML =
-      '<h1>' + tr('Habit tracker report') + '</h1>' +
-      '<p>' + tr('Period') + ': <strong>' + esc(range.label) + '</strong> (' + esc(range.startDate) + ' → ' + esc(range.endDate) + ') · ' + tr('Generated on {date}', { date: esc(state.today) }) + '</p>' +
+  function exportName(what, extension) {
+    var x = state.exporting;
+    var first = what.dates[0];
+    var last = what.dates[what.dates.length - 1];
+    var one = x.format === 'picture' && x.chart !== 'all' ? '-' + fileWords(x.title) : '';
+    return 'habit-tracker' + (state.demo ? '-demo' : '') + one +
+      (/^year:/.test(x.chart) && one ? '' : '_' + first + (last === first ? '' : '_' + last)) + (extension ? '.' + extension : '');
+  }
 
-      '<div class="print-section">' +
-      '<h2>' + tr('Summary') + '</h2>' +
-      '<p>' + tr('Days logged') + ': <strong>' + sym.compiledCount + '</strong> · ' + tr('Average mood') + ': <strong>' + (mood.avgMood ? num(mood.avgMood, 2) + '/5' : '—') +
-      '</strong> · ' + tr('Average sleep') + ': <strong>' + (sleep.avgSleep ? num(sleep.avgSleep, 2) + 'h' : '—') +
-      '</strong> · ' + tr('Symptom-free days') + ': <strong>' + sym.symptomFreeDays + ' (' + sym.symptomFreePct + '%)</strong></p>' +
-      '</div>' +
+  /** Whether this browser can hand a file of this kind to other apps. The Android app always can. */
+  function canShare(format) {
+    if (!EXPORT_TYPES[format]) return false;
+    if (phone) return Boolean(phone.shareFile);
+    if (state.mode === 'gas' || !navigator.canShare) return false; // not from inside a page of Google
+    try {
+      return navigator.canShare({ files: [new File(['x'], 'x.' + EXPORT_TYPES[format][0], { type: EXPORT_TYPES[format][1] })] });
+    } catch (e) {
+      return false;
+    }
+  }
 
-      '<div class="print-section"><h2>' + tr('Mood over time') + '</h2>' +
-      Charts.renderMoodTimelineSvg(timeline.points, 'line', '') + '</div>' +
-      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderNumberTrendSvg(sleep.series.map(function (s) { return { date: s.date, value: s.hours }; }), 'h') + '</div>' +
+  function renderExport(rootEl) {
+    var x = state.exporting;
+    var active = document.activeElement;
+    var wasIn = active && rootEl.contains(active) ? (active.id ? '#' + CSS.escape(active.id) : active.getAttribute('data-format') ? '[data-format="' + active.getAttribute('data-format') + '"]' : '') : '';
+    var scrolled = rootEl.querySelector('.export-body') ? rootEl.querySelector('.export-body').scrollTop : 0;
 
-      '<div class="print-section"><h2>' + tr('Habits') + '</h2>' +
-      '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th></tr></thead><tbody>' +
-      act.activities.map(function (a) {
-        return '<tr><td>' + esc(a.name) + '</td><td>' + a.count + '</td><td>' + a.pct + '%</td></tr>';
-      }).join('') +
-      '</tbody></table></div>' +
+    var formats = [
+      ['report', tr('Report'), 'PDF', tr('Charts and tables, to print or show to someone')],
+      ['picture', tr('Picture'), 'PNG', tr('One chart or all of them, to send')],
+      ['sheet', tr('Spreadsheet'), 'Excel', tr('Every day in a table, also for Google Sheets')],
+      ['csv', tr('Raw data'), 'CSV', tr('For other programs')]
+    ];
+    var what = exportWhat();
+    var hasDays = what.dates.some(function (d) { return state.coreMap[d] || state.logMap[d]; });
+    var list = x.format === 'picture' ? Exporter.charts(Object.assign({}, what, { symptoms: true, wholeYears: true })) : [];
+    if (x.chart !== 'all' && x.format === 'picture' && !list.some(function (c) { return c.id === x.chart; })) {
+      if (list.length === 0) hasDays = false;
+      else {
+        x.chart = 'all';
+        what = exportWhat();
+      }
+    }
+    var isOne = x.format === 'picture' && x.chart !== 'all';
+    var isYear = isOne && /^year:/.test(x.chart);
 
-      (foc && foc.episodesLog.length > 0
-        ? '<div class="print-section">' +
-          '<h2>' + esc(focus.name) + ' (' + tr('{n} days of {total}', { n: foc.episodeCount, total: foc.compiledCount }) + ')</h2>' +
-          '<p>' + tr('Most frequent time of day') + ': <strong>' + (foc.peakTimeOfDay ? esc(tr(foc.peakTimeOfDay.label)) : '—') + '</strong></p>' +
-          '<table class="print-table"><thead><tr><th>' + tr('Date') + '</th><th>' + tr('Intensity') + '</th><th>' + tr('When') + '</th><th>' + tr('Sleep') + '</th><th>' + tr('Notes and details') + '</th></tr></thead><tbody>' +
-          foc.episodesLog.map(function (ep) {
-            return '<tr><td>' + esc(ep.date) + '</td><td>' + (isScale(focus) ? ep.level + '/' + Analytics.scaleMax(focus) : tr('Yes')) + '</td><td>' + esc(timeLabel(ep.time)) + '</td><td>' + (ep.sleepHours !== null ? ep.sleepHours + 'h' : '—') + '</td><td>' + esc([ep.context].concat(ep.themes, ep.note ? [ep.note] : []).filter(Boolean).join(' · ')) + '</td></tr>';
-          }).join('') +
-          '</tbody></table></div>'
+    function tick(name, label, note) {
+      return '<label class="export-tick"><input type="checkbox" data-export="' + name + '" id="export-' + name + '"' + (x[name] ? ' checked' : '') + ' /><span>' + label + (note ? '<small>' + note + '</small>' : '') + '</span></label>';
+    }
+    var ticks = isOne ? '' :
+      (state.configItems.some(function (v) { return v.block === 'symptoms' && (v.active || itemHasData(v.item_id)); }) ? tick('symptoms', tr('Symptoms')) : '') +
+      (x.format !== 'picture' && Analytics.findNotes(state.dailyCore, '').length > 0 ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
+      (state.configItems.some(function (v) { return !v.active; }) ? tick('hidden', tr('Hidden items')) : '');
+
+    var count = !hasDays ? 0 : what.dates.filter(function (d) { return state.coreMap[d] || state.logMap[d]; }).length;
+    var about = !hasDays ? tr('Nothing logged in this period.')
+      : x.format === 'report' ? tr('A window for printing opens: to get a file, choose “Save as PDF” there.')
+      : x.format === 'sheet' ? trn(count, '{n} day. Four sheets: days, items, months and a guide to the numbers.', '{n} days. Four sheets: days, items, months and a guide to the numbers.')
+      : x.format === 'csv' ? trn(count, '{n} day, one line each. To open it in Excel, choose the spreadsheet.', '{n} days, one line each. To open them in Excel, choose the spreadsheet.')
+      : '';
+
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card export-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header keep-row"><h3 class="card-title" id="modal-title">' + tr('Export') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<div class="export-body">' +
+      '<div class="export-formats" role="group" aria-label="' + tr('Format') + '">' + formats.map(function (f) {
+        return '<button type="button" class="export-format" data-action="export-format" data-format="' + f[0] + '" aria-pressed="' + (x.format === f[0]) + '"><strong>' + f[1] + ' <span>' + f[2] + '</span></strong><small>' + f[3] + '</small></button>';
+      }).join('') + '</div>' +
+      (list.length > 0
+        ? '<div class="form-field"><label for="export-chart">' + tr('Chart') + '</label><select class="select-input" id="export-chart" data-export="chart">' +
+          options([['all', tr('All together')]].concat(list.map(function (c) { return [esc(c.id), c.title]; })), x.chart) + '</select></div>'
         : '') +
+      (isYear ? '' :
+        '<div class="form-field"><label for="export-period">' + tr('Period') + '</label><select class="select-input" id="export-period" data-export="period">' +
+        options([
+          ['7d', tr('Last 7 days')], ['month', capitalize(monthYear(state.gridMonthYM))], ['30d', tr('Last 30 days')], ['90d', tr('Last 90 days')],
+          ['year', tr('This year')], ['all', tr('All history')], ['custom', tr('From one day to another…')]
+        ], x.period) + '</select></div>' +
+        (x.period === 'custom'
+          ? '<div class="export-dates">' + [['from', tr('From')], ['to', tr('To')]].map(function (d) {
+              return '<div class="form-field"><label for="export-' + d[0] + '">' + d[1] + '</label><input type="date" class="text-input" id="export-' + d[0] + '" data-export="' + d[0] + '" max="' + state.today + '" value="' + esc(x[d[0]]) + '" /></div>';
+            }).join('') + '</div>'
+          : '')) +
+      (ticks ? '<div class="export-ticks" role="group" aria-label="' + tr('Include') + '"><strong>' + tr('Include') + '</strong>' + ticks + '</div>' : '') +
+      (x.format === 'picture' && hasDays ? '<div class="export-preview" id="export-preview"><span>' + tr('Drawing…') + '</span></div>' : '') +
+      (about ? '<p class="card-subtitle">' + about + '</p>' : '') +
+      '</div>' +
+      '<div class="export-foot"><div class="card-subtitle" id="export-done" role="status">' + esc(x.done) + '</div><div class="toolbar-group modal-actions">' +
+      (canShare(x.format) ? '<button type="button" class="btn" data-action="export-share"' + (hasDays && x.format !== 'picture' ? '' : ' disabled') + '>' + tr('Send') + '</button>' : '') +
+      '<button type="button" class="btn btn-solid" data-action="export-save"' + (hasDays && x.format !== 'picture' ? '' : ' disabled') + '>' +
+      (x.format === 'report' ? tr('Print or save as PDF') : tr('Save')) + '</button>' +
+      '</div></div></div></div>';
 
-      '<div class="print-section">' +
-      '<h2>' + tr('Symptom details') + '</h2>' +
-      '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th><th>' + tr('Average intensity') + '</th></tr></thead><tbody>' +
-      sym.breakdown.filter(function (b) { return b.daysCount > 0; }).map(function (b) {
-        return '<tr><td>' + esc((b.parent_id ? '↳ ' : '') + b.name) + '</td><td>' + b.daysCount + '</td><td>' + b.pct + '%</td><td>' + formatIntensity(b) + '</td></tr>';
-      }).join('') +
-      '</tbody></table>' +
-      '</div>';
-
-    if (phone) phone.print();
-    else window.print();
+    rootEl.querySelector('.export-body').scrollTop = scrolled;
+    (wasIn && rootEl.querySelector(wasIn) || rootEl.querySelector('[data-format="' + x.format + '"]')).focus({ preventScroll: true });
+    if (x.format === 'picture' && hasDays) drawPicture(what);
   }
+
+  /** Made before it is asked for: a browser lets a page send a file only right after a tap. */
+  function drawPicture(what) {
+    var x = state.exporting;
+    var turn = x.turn = (x.turn || 0) + 1;
+    var isStill = function () { return state.exporting === x && x.turn === turn; };
+    x.file = null;
+    setTimeout(function () {
+      if (!isStill()) return;
+      var list = Exporter.charts(what).filter(function (c) { return x.chart === 'all' || c.id === x.chart; });
+      x.title = list.length > 0 ? list[0].title : '';
+      var picture = list.length > 0 ? Exporter.poster(list, what.period, what.compact) : null;
+      (picture ? Exporter.toPng(picture) : Promise.reject(new Error('Nothing to draw'))).then(function (blob) {
+        return blob.arrayBuffer().then(function (buffer) {
+          if (!isStill()) return;
+          x.file = new Uint8Array(buffer);
+          if (x.url) URL.revokeObjectURL(x.url);
+          x.url = URL.createObjectURL(blob);
+          document.getElementById('export-preview').innerHTML = '<img src="' + x.url + '" alt="' + esc(list.map(function (c) { return c.title; }).join(', ')) + '" />';
+          Array.prototype.forEach.call(document.querySelectorAll('.export-foot button'), function (b) { b.disabled = false; });
+        });
+      }).catch(function () {
+        if (isStill()) document.getElementById('export-preview').innerHTML = '<span>' + (picture ? tr('The picture could not be made.') : tr('More data is needed to draw a chart.')) + '</span>';
+      });
+    }, 30);
+  }
+
+  function setExport(name, value) {
+    var x = state.exporting;
+    if (name === 'period' && value === 'custom') {
+      var before = exportWhat().dates;
+      x.from = before[0] || state.today;
+      x.to = before[before.length - 1] || state.today;
+    }
+    x[name] = value;
+    x.done = '';
+    state.exportChoices = { symptoms: x.symptoms, notes: x.notes };
+    renderModal();
+  }
+
+  function saveExport(share) {
+    var x = state.exporting;
+    var what = exportWhat();
+    if (x.format === 'report') {
+      printReport(what, exportName(what));
+      return;
+    }
+    var type = EXPORT_TYPES[x.format];
+    var name = exportName(what, type[0]);
+    var content = x.format === 'picture' ? x.file
+      : x.format === 'sheet' ? Exports.toXlsx(what, what.period, state.today)
+      : new TextEncoder().encode(Exports.toCsv(what));
+    if (!share) {
+      downloadFile(name, content, type[1]);
+      if (!phone) document.getElementById('export-done').textContent = '✓ ' + tr('Downloaded: {name}', { name: name });
+    } else if (phone) {
+      phone.shareFile(name, type[1], Exports.base64(content));
+    } else {
+      navigator.share({ files: [new File([content], name, { type: type[1] })] }).catch(function (err) {
+        // Closed without choosing: nothing to say. Anything else: at least the file is there.
+        if (err.name !== 'AbortError') downloadFile(name, content, type[1]);
+      });
+    }
+  }
+
+  /** The name of the page is the one suggested for the file. */
+  function printReport(what, name) {
+    document.getElementById('print-report-area').innerHTML = Exporter.reportHtml(what);
+    if (phone) {
+      phone.print(name);
+      return;
+    }
+    var title = document.title;
+    document.title = name;
+    window.addEventListener('afterprint', function () { document.title = title; }, { once: true });
+    window.print();
+  }
+
+  /** Under a chart: opens the export with that chart ready. */
+  function exportButton(chart) {
+    return '<button type="button" class="chart-export" data-action="export-chart" data-chart="' + esc(chart) + '" title="' + tr('Save or send this chart') + '" aria-label="' + tr('Save or send this chart') + '">' + EXPORT_ICON + '</button>';
+  }
+
+  var EXPORT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
 
   /* ================= RENDER & EVENT DELEGATION ================= */
 
@@ -3226,7 +3377,7 @@
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting) closeModal();
+    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -3583,7 +3734,11 @@
       render();
     } else if (action === 'update-install') {
       commitTyping();
-      phone.update(true);
+      if (phone) phone.update(true);
+      else {
+        adapter.flush();
+        location.reload();
+      }
     } else if (action === 'update-later') {
       prefs.updateLater = state.update.version;
       adapter.savePrefs(prefs);
@@ -3593,10 +3748,16 @@
       prefs.backupLater = state.today;
       adapter.savePrefs(prefs);
       render();
-    } else if (action === 'export-csv') {
-      downloadFile('tracker_export_' + state.today + '.csv', buildFullCsv(), 'text/csv;charset=utf-8');
-    } else if (action === 'print-report') {
-      preparePrintReport();
+    } else if (action === 'export-open') {
+      openExport('report', state.statsPeriod);
+    } else if (action === 'export-all') {
+      openExport('sheet', 'all');
+    } else if (action === 'export-chart') {
+      openExport('picture', state.statsPeriod, el.getAttribute('data-chart'));
+    } else if (action === 'export-format') {
+      setExport('format', el.getAttribute('data-format'));
+    } else if (action === 'export-save' || action === 'export-share') {
+      saveExport(action === 'export-share');
     } else if (action === 'load-demo') {
       state.picker = null;
       state.activeTab = 'today';
@@ -3756,7 +3917,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick && !state.itemMenu && !state.restoring && !state.resetting) return;
+      if (!state.modalItem && !state.scalePick && !state.itemMenu && !state.restoring && !state.resetting && !state.exporting) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -3850,7 +4011,10 @@
 
     function onChange(e) {
       var id = e.target.id;
-      if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
+      if (e.target.hasAttribute('data-export')) {
+        // Empty while a date is being written.
+        if (e.target.type !== 'date' || e.target.value) setExport(e.target.getAttribute('data-export'), e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+      } else if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
         commitNumber(e.target);
       } else if (id === 'today-date-picker' && e.target.value) {
         var picked = e.target.value > state.today ? state.today : e.target.value;
@@ -3906,6 +4070,9 @@
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
         if (phone) phone.setReminder(rings, ringsAt);
         share('reminder', (rings ? 'on ' : 'off ') + ringsAt);
+        render();
+      } else if (id === 'pref-updates') {
+        phone.tellUpdates(e.target.checked);
         render();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
@@ -4212,6 +4379,7 @@
         return;
       }
       refreshToday(true);
+      if (!phone && !state.loading) lookForUpdate(); // the app calls resume()
       if (cloud) cloud.wake();
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
@@ -4230,7 +4398,10 @@
       if (state.activeTab === 'month') render();
       else if (state.activeTab === 'today' && state.shownColumns !== homeColumns()) keepDraft(render);
     });
-    setInterval(function () { refreshToday(); }, 60000);
+    setInterval(function () {
+      refreshToday();
+      if (!state.loading && document.visibilityState === 'visible') lookForUpdate();
+    }, 60000);
 
     // First the copy saved on this device, then fresh data.
     var cached = adapter.getCachedBootstrap();

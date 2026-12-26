@@ -1697,11 +1697,16 @@ a {
   display: none;
 }
 
+@page {
+  margin: 14mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
-    color: #111827 !important;
-    font-size: 12px;
+    color: #0f172a !important;
+    font-size: 11.5px;
   }
   .app-header,
   .mobile-nav,
@@ -1710,44 +1715,396 @@ a {
     display: none !important;
   }
   #print-report-area {
-    display: block !important;
-    padding: 16px;
-  }
-  #print-report-area {
-    --border: #cbd5e1;
+    --border: #dce2ee;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
     --text-muted: #475569;
-    --text-dim: #64748b;
+    --text-dim: #56657b;
     --accent: #0d9488;
     --surface: #ffffff;
     --warn: #a14a04;
+    --orange: #c2410c;
+    --danger: #b91c1c;
     --mood-5: #0d9488;
     --mood-4: #16a34a;
     --mood-3: #2563eb;
     --mood-2: #ea580c;
     --mood-1: #dc2626;
+    display: block !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-head {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 8px;
+  }
+  .print-head h1 {
+    margin: 0;
+    font-size: 23px;
+    letter-spacing: -0.01em;
+  }
+  .print-head p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+  .print-boxes {
+    display: flex;
+    gap: 10px;
+    margin: 12px 0 4px;
+  }
+  .print-boxes > div {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+  }
+  .print-boxes span {
+    display: block;
+    color: var(--text-muted);
+  }
+  .print-boxes strong {
+    font-size: 20px;
+  }
+  .print-boxes small {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
   }
   .print-section {
-    border-top: 1px solid #cbd5e1;
-    padding: 12px 0;
+    padding: 14px 0 2px;
   }
   .print-section h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
     break-after: avoid;
   }
-  .print-table tr,
-  .print-section svg {
+  .print-note {
+    margin: 0 0 6px;
+    color: var(--text-muted);
+    break-after: avoid;
+  }
+  .print-chart {
+    margin: 0 0 14px;
     break-inside: avoid;
+  }
+  .print-chart figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+    font-size: 12.5px;
+  }
+  .print-chart figcaption span {
+    color: var(--text-muted);
+    font-size: 11.5px;
+  }
+  .print-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .print-pair {
+    display: flex;
+    gap: 24px;
+  }
+  .print-pair .print-chart {
+    flex: 1;
+    min-width: 0;
+  }
+  .print-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+  .print-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 5px;
+    border-radius: 50%;
+  }
+  .print-legend i.ring {
+    border: 2px solid;
   }
   .print-table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 6px;
+    margin: 2px 0 12px;
+  }
+  .print-table thead {
+    display: table-header-group;
+  }
+  .print-table tr {
+    break-inside: avoid;
   }
   .print-table th,
   .print-table td {
-    border: 1px solid #cbd5e1;
-    padding: 5px 7px;
+    border-bottom: 1px solid var(--border);
+    padding: 5px 8px 5px 0;
     text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
   }
+  .print-table th {
+    border-bottom: 1.5px solid var(--border-strong);
+    color: var(--text-muted);
+    font-size: 11px;
+    overflow-wrap: normal;
+  }
+  .print-table small {
+    color: var(--text-muted);
+  }
+  .print-table .good {
+    color: #166534;
+  }
+  .print-table .bad {
+    color: #b91c1c;
+  }
+  .with-bars td:nth-child(2),
+  .with-bars td:nth-child(3) {
+    white-space: nowrap;
+  }
+  .with-bars td:nth-child(4) {
+    width: 32%;
+    padding-right: 18px;
+    vertical-align: middle;
+  }
+  .print-bar {
+    display: block;
+    height: 7px;
+    border-radius: 4px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .print-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .print-bar.warm i {
+    background: var(--mood-2);
+  }
+  .print-date {
+    white-space: nowrap;
+  }
+  .print-notes {
+    margin: 0;
+  }
+  .print-notes > div {
+    display: flex;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    break-inside: avoid;
+  }
+  .print-notes dt {
+    flex: 0 0 82px;
+    color: var(--text-muted);
+  }
+  .print-notes dd {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .print-foot {
+    margin: 14px 0 0;
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+}
+
+/* Export */
+.export-card {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  overflow: hidden;
+}
+
+.export-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -18px;
+  padding: 5px 18px 2px;
+}
+
+.export-formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.export-format {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.export-format strong {
+  font-size: 14.5px;
+}
+
+.export-format strong span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.export-format small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.export-format[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.export-card .select-input,
+.export-card .text-input {
+  width: 100%;
+}
+
+.export-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.export-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 18px;
+  margin-bottom: 8px;
+}
+
+.export-ticks > strong {
+  width: 100%;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.export-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.export-tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.export-tick small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.export-preview {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.export-preview span {
+  padding: 16px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.export-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.export-foot {
+  padding-top: 12px;
+}
+
+.export-foot #export-done:not(:empty) {
+  margin-bottom: 8px;
+  color: var(--positive);
+  overflow-wrap: anywhere;
+}
+
+.export-foot .btn-solid {
+  min-width: 110px;
+}
+
+.stats-export {
+  gap: 6px;
+}
+
+.stats-export svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* The line under a chart: the tapped day, and the button to take the chart away. */
+.chart-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 4px;
+}
+
+.chart-foot .chart-tip {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.chart-export {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.chart-export:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.chart-export svg {
+  width: 19px;
+  height: 19px;
 }
 
 /* Item picker */
@@ -3031,10 +3388,17 @@ button.habit-name:hover > span {
     border-color: var(--accent-border);
   }
   .stats-head .toolbar-row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 8px;
     margin: 0 !important;
   }
   .stats-head .toolbar-group:first-child {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+  }
+  .stats-head .stats-export {
+    padding: 8px 12px;
   }
   .stats-head #stats-period-select {
     flex: 1;
@@ -3267,6 +3631,7 @@ button.habit-name:hover > span {
 /* Fingers need bigger targets than a mouse (at the end of the file: it must win over the base rules) */
 @media (pointer: coarse) {
   .btn,
+  .chart-export,
   .btn-sm,
   .pick-chip,
   .qchip,
@@ -3283,6 +3648,7 @@ button.habit-name:hover > span {
   .text-input {
     min-height: 44px;
   }
+  .chart-export,
   .btn-sm,
   .qchip,
   .icon-btn {

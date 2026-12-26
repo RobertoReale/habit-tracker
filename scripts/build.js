@@ -55,7 +55,7 @@ function buildHtml(customConfig) {
   html = inject(html, '/* __INJECT_SEED_JS__ */', configJs + read('src/data/seed.js'));
   html = inject(html, '/* __INJECT_AUTO_JS__ */', read('src/core/auto.js'));
   html = inject(html, '/* __INJECT_ANALYTICS_JS__ */', read('src/core/analytics.js'));
-  html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js'));
+  html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js') + '\n' + read('src/core/export.js') + '\n' + read('src/ui/exporter.js'));
   html = inject(html, '/* __INJECT_STORAGE_JS__ */', read('src/ui/storage-adapter.js') + personalExtra(customConfig));
   html = inject(html, '/* __INJECT_SYNC_JS__ */', read('src/core/sync.js') + '\n' + read('src/ui/cloud.js'));
   html = inject(html, '/* __INJECT_APP_JS__ */', read('src/ui/app.js'));

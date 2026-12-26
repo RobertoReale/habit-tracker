@@ -4,7 +4,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [dist/tracker.html, 'site/**', .github/workflows/pages.yml]
+    paths: [dist/tracker.html, 'site/**', package.json, .github/workflows/pages.yml]
 
 permissions:
   contents: read
@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cp dist/tracker.html site/index.html
+      # A page left open asks for it, to say that there is a new version.
+      - run: node -p "require('./package.json').version" > site/version.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

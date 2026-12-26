@@ -406,6 +406,40 @@
     return out;
   }
 
+  /** 2026-12-23 → "23 Dec 2026", for what leaves the app: there "last 30 days" says nothing. */
+  function dayText(ymd) {
+    var p = parseYMD(ymd);
+    return p ? p.d + ' ' + monthShort(p.m) + ' ' + p.y : ymd;
+  }
+
+  /** 1.10.0 is newer than 1.9.2. Anything that is not a version is not newer. */
+  function isNewerVersion(one, other) {
+    var isVersion = /^\d+(\.\d+){1,3}$/;
+    if (!isVersion.test(one) || !isVersion.test(other)) return false;
+    var a = one.split('.').map(Number);
+    var b = other.split('.').map(Number);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+
+  /** The period between two days chosen by hand, in any order. */
+  function customDateRange(from, to) {
+    var startDate = from < to ? from : to;
+    var endDate = from < to ? to : from;
+    return {
+      preset: 'custom',
+      startDate: startDate,
+      endDate: endDate,
+      dates: listDatesBetween(startDate, endDate),
+      prevStartDate: '',
+      prevEndDate: '',
+      prevDates: [],
+      label: dayText(startDate) + ' – ' + dayText(endDate)
+    };
+  }
+
   function resolveDateRange(preset, refDateYMD, selectedMonthYM, allDataDates) {
     var ref = parseYMD(refDateYMD) ? refDateYMD : todayYMD();
     var startDate;
@@ -2484,6 +2518,9 @@
     convertScaleValue: convertScaleValue,
     getFilteredItems: getFilteredItems,
     orderWithChildrenGrouped: orderWithChildrenGrouped,
+    dayText: dayText,
+    isNewerVersion: isNewerVersion,
+    customDateRange: customDateRange,
     resolveDateRange: resolveDateRange,
     computeMoodTimeline: computeMoodTimeline,
     computeMoodCounts: computeMoodCounts,

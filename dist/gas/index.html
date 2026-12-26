@@ -1709,11 +1709,16 @@ a {
   display: none;
 }
 
+@page {
+  margin: 14mm;
+}
+
 @media print {
+  html,
   body {
     background: #ffffff !important;
-    color: #111827 !important;
-    font-size: 12px;
+    color: #0f172a !important;
+    font-size: 11.5px;
   }
   .app-header,
   .mobile-nav,
@@ -1722,44 +1727,396 @@ a {
     display: none !important;
   }
   #print-report-area {
-    display: block !important;
-    padding: 16px;
-  }
-  #print-report-area {
-    --border: #cbd5e1;
+    --border: #dce2ee;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
     --text-muted: #475569;
-    --text-dim: #64748b;
+    --text-dim: #56657b;
     --accent: #0d9488;
     --surface: #ffffff;
     --warn: #a14a04;
+    --orange: #c2410c;
+    --danger: #b91c1c;
     --mood-5: #0d9488;
     --mood-4: #16a34a;
     --mood-3: #2563eb;
     --mood-2: #ea580c;
     --mood-1: #dc2626;
+    display: block !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-head {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 8px;
+  }
+  .print-head h1 {
+    margin: 0;
+    font-size: 23px;
+    letter-spacing: -0.01em;
+  }
+  .print-head p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+  .print-boxes {
+    display: flex;
+    gap: 10px;
+    margin: 12px 0 4px;
+  }
+  .print-boxes > div {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 11px;
+  }
+  .print-boxes span {
+    display: block;
+    color: var(--text-muted);
+  }
+  .print-boxes strong {
+    font-size: 20px;
+  }
+  .print-boxes small {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
   }
   .print-section {
-    border-top: 1px solid #cbd5e1;
-    padding: 12px 0;
+    padding: 14px 0 2px;
   }
   .print-section h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
     break-after: avoid;
   }
-  .print-table tr,
-  .print-section svg {
+  .print-note {
+    margin: 0 0 6px;
+    color: var(--text-muted);
+    break-after: avoid;
+  }
+  .print-chart {
+    margin: 0 0 14px;
     break-inside: avoid;
+  }
+  .print-chart figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+    font-size: 12.5px;
+  }
+  .print-chart figcaption span {
+    color: var(--text-muted);
+    font-size: 11.5px;
+  }
+  .print-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .print-pair {
+    display: flex;
+    gap: 24px;
+  }
+  .print-pair .print-chart {
+    flex: 1;
+    min-width: 0;
+  }
+  .print-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+  .print-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 5px;
+    border-radius: 50%;
+  }
+  .print-legend i.ring {
+    border: 2px solid;
   }
   .print-table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 6px;
+    margin: 2px 0 12px;
+  }
+  .print-table thead {
+    display: table-header-group;
+  }
+  .print-table tr {
+    break-inside: avoid;
   }
   .print-table th,
   .print-table td {
-    border: 1px solid #cbd5e1;
-    padding: 5px 7px;
+    border-bottom: 1px solid var(--border);
+    padding: 5px 8px 5px 0;
     text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
   }
+  .print-table th {
+    border-bottom: 1.5px solid var(--border-strong);
+    color: var(--text-muted);
+    font-size: 11px;
+    overflow-wrap: normal;
+  }
+  .print-table small {
+    color: var(--text-muted);
+  }
+  .print-table .good {
+    color: #166534;
+  }
+  .print-table .bad {
+    color: #b91c1c;
+  }
+  .with-bars td:nth-child(2),
+  .with-bars td:nth-child(3) {
+    white-space: nowrap;
+  }
+  .with-bars td:nth-child(4) {
+    width: 32%;
+    padding-right: 18px;
+    vertical-align: middle;
+  }
+  .print-bar {
+    display: block;
+    height: 7px;
+    border-radius: 4px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .print-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .print-bar.warm i {
+    background: var(--mood-2);
+  }
+  .print-date {
+    white-space: nowrap;
+  }
+  .print-notes {
+    margin: 0;
+  }
+  .print-notes > div {
+    display: flex;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    break-inside: avoid;
+  }
+  .print-notes dt {
+    flex: 0 0 82px;
+    color: var(--text-muted);
+  }
+  .print-notes dd {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .print-foot {
+    margin: 14px 0 0;
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+}
+
+/* Export */
+.export-card {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  overflow: hidden;
+}
+
+.export-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -18px;
+  padding: 5px 18px 2px;
+}
+
+.export-formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.export-format {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.export-format strong {
+  font-size: 14.5px;
+}
+
+.export-format strong span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.export-format small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.export-format[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.export-card .select-input,
+.export-card .text-input {
+  width: 100%;
+}
+
+.export-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.export-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 18px;
+  margin-bottom: 8px;
+}
+
+.export-ticks > strong {
+  width: 100%;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.export-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.export-tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.export-tick small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.export-preview {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.export-preview span {
+  padding: 16px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.export-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.export-foot {
+  padding-top: 12px;
+}
+
+.export-foot #export-done:not(:empty) {
+  margin-bottom: 8px;
+  color: var(--positive);
+  overflow-wrap: anywhere;
+}
+
+.export-foot .btn-solid {
+  min-width: 110px;
+}
+
+.stats-export {
+  gap: 6px;
+}
+
+.stats-export svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* The line under a chart: the tapped day, and the button to take the chart away. */
+.chart-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 4px;
+}
+
+.chart-foot .chart-tip {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.chart-export {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.chart-export:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.chart-export svg {
+  width: 19px;
+  height: 19px;
 }
 
 /* Item picker */
@@ -3043,10 +3400,17 @@ button.habit-name:hover > span {
     border-color: var(--accent-border);
   }
   .stats-head .toolbar-row {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 8px;
     margin: 0 !important;
   }
   .stats-head .toolbar-group:first-child {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+  }
+  .stats-head .stats-export {
+    padding: 8px 12px;
   }
   .stats-head #stats-period-select {
     flex: 1;
@@ -3279,6 +3643,7 @@ button.habit-name:hover > span {
 /* Fingers need bigger targets than a mouse (at the end of the file: it must win over the base rules) */
 @media (pointer: coarse) {
   .btn,
+  .chart-export,
   .btn-sm,
   .pick-chip,
   .qchip,
@@ -3295,6 +3660,7 @@ button.habit-name:hover > span {
   .text-input {
     min-height: 44px;
   }
+  .chart-export,
   .btn-sm,
   .qchip,
   .icon-btn {
@@ -3382,7 +3748,7 @@ button.habit-name:hover > span {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.7.1';
+    globalThis.TRACKER_VERSION = '1.8.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -3577,14 +3943,17 @@ globalThis.TRACKER_SYNC = true;
     'Downloading. Then the app closes: open it again, your days are all there.': 'Scarico. Poi l’app si chiude: riaprila, i tuoi giorni ci sono tutti.',
     'Not installed.': 'Non installata.',
     'You have the latest version.': 'Hai l’ultima versione.',
-    'The app looks for a new version once a day.': 'L’app cerca una nuova versione una volta al giorno.',
+    'The app looks for new versions by itself.': 'L’app cerca da sola le nuove versioni.',
+    'Tell me with a notification': 'Avvisami con una notifica',
+    'Also when the app is closed, once for each version': 'Anche ad app chiusa, una volta per ogni versione',
+    'Reload': 'Ricarica',
+    'Don\'t show again': 'Non mostrare più',
     '✓ No symptoms': '✓ Nessun sintomo',
     'About what?': 'Riguardo a cosa?',
     'When was it? (optional)': 'Quando è stato? (facoltativo)',
     'What was going on that day? (optional)': 'Cosa succedeva quel giorno? (facoltativo)',
     'You find both in Stats → Symptoms, for each symptom.': 'Trovi tutto in Statistiche → Sintomi, per ogni sintomo.',
     'E.g. after a long day, skipped lunch...': 'Es. dopo una giornata lunga, saltato il pranzo...',
-    'Don\'t show again': 'Non mostrare più',
     'Enter a number, for example 3 or 2.5': 'Scrivi un numero, per esempio 3 o 2,5',
     'Enter hours, for example 7.5 or 7:30 (maximum {max})': 'Scrivi le ore, per esempio 7,5 o 7:30 (massimo {max})',
 
@@ -3626,7 +3995,6 @@ globalThis.TRACKER_SYNC = true;
     'Year {year}': 'Anno {year}',
     'All history': 'Tutto',
     'Include hidden items': 'Includi le voci nascoste',
-    'Print / PDF': 'Stampa / PDF',
     'Your charts appear after {n} days': 'I grafici arrivano dopo {n} giorni',
     'Here you will see how mood, sleep and habits change, and what goes together with your better days.': 'Qui vedrai come cambiano umore, sonno e abitudini, e cosa si accompagna ai giorni migliori.',
     'You have logged {n} day so far.': 'Finora hai compilato {n} giorno.',
@@ -3913,7 +4281,6 @@ globalThis.TRACKER_SYNC = true;
     'Last backup from this device: {date}.': 'Ultimo backup da questo dispositivo: {date}.',
     'No backup from this device yet.': 'Ancora nessun backup da questo dispositivo.',
     'Restore backup': 'Ripristina backup',
-    'Export for a spreadsheet (CSV)': 'Esporta per un foglio di calcolo (CSV)',
     'Bring in older data': 'Recupera dati vecchi',
     'A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.': 'Un sintomo può avere dei dettagli, per esempio a cosa era dovuto: tocca ⋯, poi “+ Dettaglio”. In Oggi compaiono quando tocchi il sintomo.',
     'Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.': 'Notti da Fitbit e ore dal computer. Per farle arrivare da sole da un orologio o bracciale serve l’app Android.',
@@ -3996,13 +4363,11 @@ globalThis.TRACKER_SYNC = true;
     'Network error': 'Errore di rete',
 
     /* Printed report */
-    'Habit tracker report': 'Riepilogo del tracker',
     'Generated on {date}': 'Creato il {date}',
     'Summary': 'In sintesi',
     'Mood over time': 'Umore nel tempo',
     '{n} days of {total}': '{n} giorni su {total}',
     'Notes and details': 'Note e dettagli',
-    'Symptom details': 'Dettaglio dei sintomi',
 
     /* Suggested items and sample days */
     'Exercise': 'Allenamento',
@@ -4049,7 +4414,71 @@ globalThis.TRACKER_SYNC = true;
     'Busy day at work.': 'Giornata piena al lavoro.',
     'Long day at the desk': 'Giornata lunga alla scrivania',
     'Short night': 'Notte corta',
-    'Skipped lunch': 'Saltato il pranzo'
+    'Skipped lunch': 'Saltato il pranzo',
+
+    /* Export */
+    'Export': 'Esporta',
+    'A report to print, the charts as pictures, or every day in a spreadsheet.': 'Un resoconto da stampare, i grafici come immagini, oppure tutti i giorni in un foglio di calcolo.',
+    'Choose what to export': 'Scegli cosa esportare',
+    'Format': 'Formato',
+    'Report': 'Resoconto',
+    'Charts and tables, to print or show to someone': 'Grafici e tabelle, da stampare o mostrare a qualcuno',
+    'Picture': 'Immagine',
+    'One chart or all of them, to send': 'Un grafico o tutti, da inviare',
+    'Spreadsheet': 'Foglio di calcolo',
+    'Every day in a table, also for Google Sheets': 'Ogni giorno in una tabella, anche per Fogli Google',
+    'Raw data': 'Dati grezzi',
+    'For other programs': 'Per altri programmi',
+    'Chart': 'Grafico',
+    'All together': 'Tutti insieme',
+    'From one day to another…': 'Da un giorno a un altro…',
+    'From': 'Dal',
+    'To': 'Al',
+    'Include': 'Includi',
+    'What you wrote, word for word': 'Quello che hai scritto, parola per parola',
+    'Hidden items': 'Voci nascoste',
+    'Nothing logged in this period.': 'Non c’è niente di segnato in questo periodo.',
+    'A window for printing opens: to get a file, choose “Save as PDF” there.': 'Si apre la finestra di stampa: per avere un file, lì scegli “Salva come PDF”.',
+    '{n} day. Four sheets: days, items, months and a guide to the numbers.': '{n} giorno. Quattro fogli: giorni, voci, mesi e una guida ai numeri.',
+    '{n} days. Four sheets: days, items, months and a guide to the numbers.': '{n} giorni. Quattro fogli: giorni, voci, mesi e una guida ai numeri.',
+    '{n} day, one line each. To open it in Excel, choose the spreadsheet.': '{n} giorno, una riga l’uno. Per aprirlo in Excel scegli il foglio di calcolo.',
+    '{n} days, one line each. To open them in Excel, choose the spreadsheet.': '{n} giorni, una riga l’uno. Per aprirli in Excel scegli il foglio di calcolo.',
+    'Drawing…': 'Disegno…',
+    'Send': 'Invia',
+    'Print or save as PDF': 'Stampa o salva in PDF',
+    'The picture could not be made.': 'Non riesco a creare l’immagine.',
+    'More data is needed to draw a chart.': 'Servono più dati per disegnare un grafico.',
+    'Downloaded: {name}': 'Scaricato: {name}',
+    'Save or send this chart': 'Salva o invia questo grafico',
+    'Year in color: {year}': 'L’anno a colori: {year}',
+    'Days each one was done': 'In quanti giorni è stata fatta ognuna',
+    'Days each one was there': 'In quanti giorni c’è stato ognuno',
+    'Hours of sleep': 'Ore di sonno',
+    'How often there was {name}': 'Quanto spesso c’era {name}',
+    'Habits and mood': 'Abitudini e umore',
+    'The latest {n} of {total}. All of them are in the spreadsheet.': 'Gli ultimi {n} di {total}. Tutti sono nel foglio di calcolo.',
+    'Factor': 'Cosa',
+    'Mood with it': 'Umore quando c’è',
+    'Mood without it': 'Umore quando non c’è',
+    'Difference': 'Differenza',
+    'Most days in a row': 'Giorni di fila, al massimo',
+    'Sleep and other numbers': 'Sonno e altri numeri',
+    'What goes with better or worse days': 'Cosa va insieme ai giorni migliori o peggiori',
+    'Average mood on days with and without each one. It shows what goes together, not what causes what.': 'Umore medio nei giorni con e senza ognuna. Mostra cosa va insieme, non cosa causa cosa.',
+    'When the symptoms were': 'Quando ci sono stati i sintomi',
+    'About the symptoms': 'Sui sintomi',
+    'Type': 'Tipo',
+    'Highest': 'Il più alto',
+    'Months': 'Mesi',
+    'days': 'giorni',
+    'Guide': 'Guida',
+    'Exported on': 'Esportato il',
+    '1 = done, 0 = not done, empty = day not logged': '1 = fatta, 0 = non fatta, vuoto = giorno non segnato',
+    'Scale 0–3': 'Scala 0–3',
+    'Scale 0–10': 'Scala 0–10',
+    '0 = none, 10 = the strongest': '0 = niente, 10 = il più forte',
+    'In “Items”, the days that say something about that item. The percentage is worked out on these.': 'In “Voci”, i giorni che dicono qualcosa di quella voce. La percentuale è calcolata su questi.',
+    'This file is for reading and calculations. To keep or move your days, use the backup in the settings of the app.': 'Questo file serve per leggere e fare conti. Per conservare o spostare i tuoi giorni usa il backup, nelle impostazioni dell’app.'
   };
 
   root.TrackerItalian = TEXTS;
@@ -5058,6 +5487,40 @@ globalThis.TRACKER_SYNC = true;
       }
     }
     return out;
+  }
+
+  /** 2026-12-23 → "23 Dec 2026", for what leaves the app: there "last 30 days" says nothing. */
+  function dayText(ymd) {
+    var p = parseYMD(ymd);
+    return p ? p.d + ' ' + monthShort(p.m) + ' ' + p.y : ymd;
+  }
+
+  /** 1.10.0 is newer than 1.9.2. Anything that is not a version is not newer. */
+  function isNewerVersion(one, other) {
+    var isVersion = /^\d+(\.\d+){1,3}$/;
+    if (!isVersion.test(one) || !isVersion.test(other)) return false;
+    var a = one.split('.').map(Number);
+    var b = other.split('.').map(Number);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+
+  /** The period between two days chosen by hand, in any order. */
+  function customDateRange(from, to) {
+    var startDate = from < to ? from : to;
+    var endDate = from < to ? to : from;
+    return {
+      preset: 'custom',
+      startDate: startDate,
+      endDate: endDate,
+      dates: listDatesBetween(startDate, endDate),
+      prevStartDate: '',
+      prevEndDate: '',
+      prevDates: [],
+      label: dayText(startDate) + ' – ' + dayText(endDate)
+    };
   }
 
   function resolveDateRange(preset, refDateYMD, selectedMonthYM, allDataDates) {
@@ -7138,6 +7601,9 @@ globalThis.TRACKER_SYNC = true;
     convertScaleValue: convertScaleValue,
     getFilteredItems: getFilteredItems,
     orderWithChildrenGrouped: orderWithChildrenGrouped,
+    dayText: dayText,
+    isNewerVersion: isNewerVersion,
+    customDateRange: customDateRange,
     resolveDateRange: resolveDateRange,
     computeMoodTimeline: computeMoodTimeline,
     computeMoodCounts: computeMoodCounts,
@@ -7824,7 +8290,49 @@ globalThis.TRACKER_SYNC = true;
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';
   }
 
+  /** One square per day of the year, colored by mood: a row for each month. */
+  function renderYearSvg(year, coreMap, compact) {
+    var width = compact ? 330 : 660;
+    var left = 34;
+    var step = (width - left) / 31;
+    var side = step - (compact ? 1.4 : 3);
+    var row = Math.max(step, 13.5); // room for the names of the months
+    var Seed = root.TrackerSeed;
+    var out = [];
+    root.TrackerAnalytics.MONTH_NAMES.forEach(function (_, m) {
+      out.push('<text x="0" y="' + (m * row + (row - step + side) / 2 + 4).toFixed(1) + '" fill="var(--text-dim)" font-size="11">' + esc(root.TrackerAnalytics.monthShort(m + 1)) + '</text>');
+      for (var d = 1; d <= new Date(year, m + 1, 0).getDate(); d++) {
+        var ymd = year + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        var mood = Seed.MOOD_BY_VALUE[(coreMap[ymd] || {}).mood];
+        out.push('<rect x="' + (left + (d - 1) * step).toFixed(1) + '" y="' + (m * row).toFixed(1) + '" width="' + side.toFixed(1) + '" height="' + (row - step + side).toFixed(1) +
+          '" rx="' + (compact ? 1.5 : 3) + '" fill="' + (mood ? mood.color : 'var(--border)') + '"/>');
+      }
+    });
+    return '<svg viewBox="0 0 ' + width + ' ' + (12 * row).toFixed(1) + '">' + out.join('') + '</svg>';
+  }
+
+  /**
+   * One line for each row, with its name above it.
+   * @param {Array<{name: string, pct: number, text: string}>} rows
+   */
+  function renderBarsSvg(rows, color, compact) {
+    var width = compact ? 330 : 660;
+    var most = compact ? 34 : 74;
+    var step = 34;
+    return '<svg viewBox="0 0 ' + width + ' ' + (rows.length * step) + '">' + rows.map(function (r, i) {
+      var y = i * step;
+      var name = r.name.length > most ? r.name.slice(0, most - 1).trim() + '…' : r.name;
+      var fill = Math.max(0, Math.min(100, r.pct)) / 100 * width;
+      return '<text x="0" y="' + (y + 13) + '" fill="var(--text)" font-size="12.5" font-weight="600">' + esc(name) + '</text>' +
+        '<text x="' + width + '" y="' + (y + 13) + '" text-anchor="end" fill="var(--text-muted)" font-size="12">' + esc(r.text) + '</text>' +
+        '<rect x="0" y="' + (y + 19) + '" width="' + width + '" height="7" rx="3.5" fill="var(--border)"/>' +
+        (fill > 0 ? '<rect x="0" y="' + (y + 19) + '" width="' + Math.max(7, fill).toFixed(1) + '" height="7" rx="3.5" fill="' + color + '"/>' : '');
+    }).join('') + '</svg>';
+  }
+
   var TrackerCharts = {
+    renderYearSvg: renderYearSvg,
+    renderBarsSvg: renderBarsSvg,
     groupSize: groupSize,
     renderSymptomTrendSvg: renderSymptomTrendSvg,
     renderMoodFaceSvg: renderMoodFaceSvg,
@@ -7839,6 +8347,801 @@ globalThis.TRACKER_SYNC = true;
   };
 
   root.TrackerCharts = TrackerCharts;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/**
+ * The days as files for other programs: a spreadsheet (.xlsx) and a CSV. No page here, so it is tested on its own.
+ *
+ * What to export is always `what`: { dates, configItems, coreMap, logMap, includeHidden, symptoms, notes }.
+ * Without `symptoms` or `notes` nothing that comes from them is in the file, not even an empty column.
+ */
+(function (root) {
+  'use strict';
+
+  var Analytics = root.TrackerAnalytics || (typeof require === 'function' ? require('./analytics.js') : null);
+  var Seed = root.TrackerSeed || (typeof require === 'function' ? require('../data/seed.js') : null);
+
+  function tr(text, params) {
+    return (root.TrackerI18n || { tr: function (t) { return t; } }).tr(text, params);
+  }
+
+  /* ================= THE TABLE ================= */
+
+  /** Habits, then symptoms, then numbers, each in the order of the user. */
+  function itemsOf(what) {
+    var blocks = ['habits', 'symptoms', 'metrics'];
+    return Analytics.orderWithChildrenGrouped(
+      Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden })
+    ).filter(function (v) {
+      return v.item_id !== 'met_screen' && (what.symptoms || v.block !== 'symptoms'); // screen time has its own field
+    }).sort(function (a, b) { return blocks.indexOf(a.block) - blocks.indexOf(b.block); });
+  }
+
+  function numberOf(value) {
+    return Analytics.hasValue(value) && !Number.isNaN(Number(value)) ? Number(value) : '';
+  }
+
+  /**
+   * One row for each day with something in it.
+   * @returns {{columns: Array<{key: string, label: string, kind: string, item: Object}>, rows: Array<Array>}} `kind` is
+   *   date, number or text; an empty value is ''
+   */
+  function dayTable(what) {
+    var items = itemsOf(what);
+    var wasTracked = Analytics.buildTrackedTest(what.configItems, what.logMap);
+    var byId = {};
+    what.configItems.forEach(function (v) { byId[v.item_id] = v; });
+
+    function moments(core, log) {
+      return items.filter(function (v) { return v.block === 'symptoms' && log[v.item_id] > 0 && Analytics.symptomTime(core, v.item_id); })
+        .map(function (v) { return { name: v.name, key: Analytics.symptomTime(core, v.item_id) }; });
+    }
+
+    var columns = [
+      { key: 'date', label: tr('Date'), kind: 'date', read: function (d) { return d; } },
+      { key: 'mood', label: tr('Mood (1–5)'), kind: 'number', read: function (d, core) { return numberOf(core.mood); } },
+      { key: 'sleep_hours', label: tr('Sleep (hours)'), kind: 'number', read: function (d, core) { return numberOf(core.sleep_hours); } },
+      { key: 'sleep_source', label: '', kind: 'text', read: function (d, core) { return core.sleep_source || ''; } }
+    ];
+    var screen = byId.met_screen;
+    columns.push({
+      key: 'screen_hours', label: (screen ? screen.name : tr('Screen time')) + ' (' + tr('hours') + ')', kind: 'number',
+      read: function (d, core) { return numberOf(core.screen_hours); }
+    });
+    if (what.symptoms) {
+      columns.push({
+        key: 'symptom_time', label: tr('When the symptoms were'), kind: 'text',
+        read: function (d, core, log) { return moments(core, log).map(function (m) { return m.name + ': ' + m.key; }).join('; '); },
+        show: function (d, core, log) {
+          return moments(core, log).map(function (m) {
+            var known = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === m.key; })[0];
+            return m.name + ': ' + (known ? tr(known.label) : m.key);
+          }).join('; ');
+        }
+      });
+    }
+    if (what.symptoms && what.notes) {
+      columns.push({ key: 'symptom_context', label: tr('About the symptoms'), kind: 'text', read: function (d, core) { return core.symptom_context || ''; } });
+    }
+    if (what.notes) columns.push({ key: 'note', label: tr('Note'), kind: 'text', read: function (d, core) { return core.note || ''; } });
+
+    items.forEach(function (v) {
+      var parent = v.parent_id && byId[v.parent_id];
+      columns.push({
+        key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v,
+        read: function (d, core, log) {
+          if (log[v.item_id]) return Math.max(0, Number(log[v.item_id]));
+          if (v.input_type === 'number') return ''; // no reading is not a zero
+          // Empty = day not logged or item not tracked yet; 0 = no.
+          return Analytics.isCheckinDay(d, what.coreMap, what.logMap) && wasTracked(v.item_id, d) ? 0 : '';
+        }
+      });
+    });
+
+    var dates = what.dates.filter(function (d) { return what.coreMap[d] || what.logMap[d]; });
+    function rowsWith(way) {
+      return dates.map(function (d) {
+        var core = what.coreMap[d] || {};
+        var log = what.logMap[d] || {};
+        return columns.map(function (c) { return (c[way] || c.read)(d, core, log); });
+      });
+    }
+    return { columns: columns, rows: rowsWith('read'), shown: rowsWith('show') };
+  }
+
+  /* ================= CSV ================= */
+
+  /** For other programs: the names of the fields and the way numbers are written do not depend on the language. */
+  function toCsv(what) {
+    var table = dayTable(what);
+    function cell(value) {
+      var s = String(value);
+      // A spreadsheet would run text starting with these characters as a formula.
+      if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    var lines = [table.columns.map(function (c) { return c.item ? c.item.name : c.key; })].concat(table.rows);
+    return '\uFEFF' + lines.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  /* ================= SPREADSHEET ================= */
+
+  // The order of <cellXfs> in STYLES.
+  var STYLE = { plain: 0, head: 1, date: 2, percent: 3, average: 4, wrap: 5, title: 6, month: 7, muted: 8 };
+  var STYLES =
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="mmm\\ yyyy"/><numFmt numFmtId="165" formatCode="0.0#"/></numFmts>' +
+    '<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><b/><sz val="15"/><name val="Calibri"/><family val="2"/></font>' +
+    '<font><sz val="11"/><color rgb="FF56657B"/><name val="Calibri"/><family val="2"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF0C5F59"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="9">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
+    '<xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  function xml(text) {
+    return String(text)
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '') // not allowed in XML
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /** 0 → A, 26 → AA */
+  function columnName(index) {
+    return (index >= 26 ? columnName(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26));
+  }
+
+  /** The days since the end of 1899, as spreadsheets count them. */
+  function serialOf(ymd) {
+    return Math.round((Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10))) - Date.UTC(1899, 11, 30)) / 86400000);
+  }
+
+  /** `cell`: a text, a number, '' or { v, s } with a style. */
+  function cellXml(cell, ref) {
+    var value = cell && typeof cell === 'object' ? cell.v : cell;
+    var style = cell && typeof cell === 'object' ? cell.s : STYLE.plain;
+    if (value === '' || value === null || value === undefined) return '';
+    var start = '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '');
+    if (typeof value === 'number') return start + '><v>' + value + '</v></c>';
+    // At most 32767 characters fit in a cell.
+    return start + ' t="inlineStr"><is><t xml:space="preserve">' + xml(String(value).slice(0, 32000)) + '</t></is></c>';
+  }
+
+  /** `sheet`: { name, widths, rows, headRows, headCols, filter, fit, plainPage }; the first `headRows` and `headCols` stay in view. */
+  function sheetXml(sheet) {
+    var rows = sheet.headRows || 0;
+    var cols = sheet.headCols || 0;
+    var corner = columnName(cols) + (rows + 1);
+    var pane = rows || cols
+      ? '<pane' + (cols ? ' xSplit="' + cols + '"' : '') + (rows ? ' ySplit="' + rows + '"' : '') + ' topLeftCell="' + corner + '" activePane="' +
+        (rows && cols ? 'bottomRight' : rows ? 'bottomLeft' : 'topRight') + '" state="frozen"/>'
+      : '';
+    // As high as the longest title needs, at least two lines.
+    var tall = rows === 0 ? 0 : 6 + 15 * Math.max.apply(null, sheet.rows[0].map(function (cell, i) {
+      return Math.max(2, Math.min(5, Math.ceil(String(cell.v).length * 1.15 / sheet.widths[i])));
+    }));
+    return '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      (sheet.fit ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+      '<sheetViews><sheetView workbookViewId="0"' + (sheet.plainPage ? ' showGridLines="0"' : '') + '>' + pane + '</sheetView></sheetViews>' +
+      '<cols>' + sheet.widths.map(function (w, i) {
+        return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+      }).join('') + '</cols>' +
+      '<sheetData>' + sheet.rows.map(function (row, r) {
+        return '<row r="' + (r + 1) + '"' + (r < rows ? ' ht="' + tall + '" customHeight="1"' : '') + '>' +
+          row.map(function (cell, c) { return cellXml(cell, columnName(c) + (r + 1)); }).join('') + '</row>';
+      }).join('') + '</sheetData>' +
+      (sheet.filter && sheet.rows.length > 1 ? '<autoFilter ref="A1:' + columnName(sheet.widths.length - 1) + sheet.rows.length + '"/>' : '') +
+      // With `fit` it is printed as wide as the paper. Not with long notes: everything would become tiny.
+      '<pageSetup paperSize="9" orientation="' + (sheet.plainPage ? 'portrait' : 'landscape') + '"' + (sheet.fit ? ' fitToHeight="0"' : '') + '/>' +
+      '</worksheet>';
+  }
+
+  function heads(texts) {
+    return texts.map(function (t) { return { v: t, s: STYLE.head }; });
+  }
+
+  function average(values) {
+    return values.length > 0 ? { v: Math.round(values.reduce(function (a, b) { return a + b; }, 0) / values.length * 100) / 100, s: STYLE.average } : '';
+  }
+
+  function widthFor(label, least) {
+    return Math.max(least, Math.min(24, Math.ceil(label.length * 0.7) + 5));
+  }
+
+  function daysSheet(table) {
+    // Where a night comes from matters to a program, not to a reader; empty fields would only be in the way.
+    var shown = table.columns.map(function (c, i) { return i; }).filter(function (i) {
+      var c = table.columns[i];
+      return c.key !== 'sleep_source' && (c.item || c.key === 'date' || c.key === 'mood' || table.rows.some(function (row) { return row[i] !== ''; }));
+    });
+    // The long texts at the end, so the numbers stay next to each other.
+    var isText = function (i) { return table.columns[i].kind === 'text'; };
+    shown = shown.filter(function (i) { return !isText(i); }).concat(shown.filter(isText));
+    return {
+      name: tr('Days'), headRows: 1, headCols: 1, filter: true,
+      widths: shown.map(function (i) {
+        var c = table.columns[i];
+        return c.kind === 'date' ? 13 : c.kind === 'text' ? 46 : widthFor(c.label, 11);
+      }),
+      rows: [heads(shown.map(function (i) { return table.columns[i].label; }))].concat(table.shown.map(function (row) {
+        return shown.map(function (i) {
+          var kind = table.columns[i].kind;
+          return kind === 'date' ? { v: serialOf(row[i]), s: STYLE.date } : row[i];
+        });
+      }))
+    };
+  }
+
+  /** Every number and item of the table: how many days, and the average. */
+  function itemsSheet(table) {
+    var kinds = { habits: tr('Habit'), symptoms: tr('Symptom'), metrics: tr('Number') };
+    var rows = [heads([tr('Item'), tr('Type'), tr('Days'), tr('Days logged'), '%', tr('Average'), tr('Lowest'), tr('Highest')])];
+    table.columns.forEach(function (c, i) {
+      if (c.kind !== 'number') return;
+      var values = table.rows.map(function (row) { return row[i]; }).filter(function (v) { return v !== ''; });
+      if (values.length === 0) return;
+      var isTick = c.item && c.item.input_type === 'boolean';
+      var isCounted = c.item && c.item.input_type !== 'number';
+      var some = isCounted ? values.filter(function (v) { return v > 0; }) : values;
+      rows.push([
+        c.label, c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
+        isCounted ? { v: Math.round(some.length / values.length * 1000) / 1000, s: STYLE.percent } : '',
+        isTick ? '' : average(some),
+        isTick || some.length === 0 ? '' : Math.min.apply(null, some),
+        isTick || some.length === 0 ? '' : Math.max.apply(null, some)
+      ]);
+    });
+    return { name: tr('Items'), headRows: 1, headCols: 1, filter: true, fit: true, widths: [40, 12, 10, 12, 9, 11, 11, 11], rows: rows };
+  }
+
+  /** Month by month: the average of the numbers, the days of the rest. */
+  function monthsSheet(table) {
+    var used = table.columns.map(function (c, i) { return i; }).filter(function (i) {
+      return table.columns[i].kind === 'number' && table.rows.some(function (row) { return row[i] !== ''; });
+    });
+    var isCounted = function (i) { return table.columns[i].item && table.columns[i].item.input_type !== 'number'; };
+    var months = [];
+    var byMonth = {};
+    table.rows.forEach(function (row) {
+      var ym = row[0].slice(0, 7);
+      if (!byMonth[ym]) {
+        byMonth[ym] = [];
+        months.push(ym);
+      }
+      byMonth[ym].push(row);
+    });
+    return {
+      name: tr('Months'), headRows: 1, headCols: 1, fit: true,
+      widths: [13, 10].concat(used.map(function (i) { return widthFor(table.columns[i].label, 11) + 2; })),
+      rows: [heads([tr('Month'), tr('Days')].concat(used.map(function (i) {
+        return table.columns[i].label + ' – ' + (isCounted(i) ? tr('days') : tr('average'));
+      })))].concat(months.map(function (ym) {
+        return [{ v: serialOf(ym + '-01'), s: STYLE.month }, byMonth[ym].length].concat(used.map(function (i) {
+          var values = byMonth[ym].map(function (row) { return row[i]; }).filter(function (v) { return v !== ''; });
+          return !isCounted(i) ? average(values) : values.length > 0 ? values.filter(function (v) { return v > 0; }).length : '';
+        }));
+      }))
+    };
+  }
+
+  /** What the numbers mean, for whoever opens the file without knowing the app. */
+  function guideSheet(what, table, period, today) {
+    var line = function (a, b) { return [a, { v: b, s: STYLE.wrap }]; };
+    var kinds = {};
+    table.columns.forEach(function (c) { if (c.item) kinds[c.item.input_type] = true; });
+    var moods = Seed.MOOD_LEVELS.slice().reverse().map(function (m) { return m.value + ' = ' + tr(m.label); }).join(', ');
+    var levels = Seed.SCALE_0_3_LABELS.negative.map(function (l, i) { return i + ' = ' + tr(l); }).join(', ');
+    return {
+      name: tr('Guide'), widths: [26, 90], plainPage: true, fit: true,
+      rows: [
+        [{ v: 'Habit Tracker', s: STYLE.title }],
+        line(tr('Period'), period),
+        line(tr('Exported on'), Analytics.dayText(today)),
+        [],
+        line(tr('Mood'), moods),
+        line(tr('Habits'), tr('1 = done, 0 = not done, empty = day not logged')),
+        kinds.scale_0_3 ? line(tr('Scale 0–3'), levels) : null,
+        kinds.scale_0_10 ? line(tr('Scale 0–10'), tr('0 = none, 10 = the strongest')) : null,
+        line(tr('Days logged'), tr('In “Items”, the days that say something about that item. The percentage is worked out on these.')),
+        [],
+        [{ v: tr('This file is for reading and calculations. To keep or move your days, use the backup in the settings of the app.'), s: STYLE.muted }]
+      ].filter(Boolean)
+    };
+  }
+
+  function sheetsOf(what, period, today) {
+    var table = dayTable(what);
+    return [daysSheet(table), itemsSheet(table), monthsSheet(table), guideSheet(what, table, period, today)];
+  }
+
+  function toXlsx(what, period, today) {
+    var sheets = sheetsOf(what, period, today);
+    var head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var main = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+    var types = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    var files = [
+      ['[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="' + main + 'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + main + 'styles+xml"/>' +
+        sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="' + main + 'worksheet+xml"/>'; }).join('') + '</Types>'],
+      ['_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + types + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + types + '"><sheets>' +
+        sheets.map(function (s, i) { return '<sheet name="' + xml(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' +
+        // Without these names a filter is reported as damage by some versions of Excel.
+        '<definedNames>' + sheets.map(function (s, i) {
+          return s.headRows ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xml(s.name) + '\'!$1:$' + s.headRows + '</definedName>' : '';
+        }).join('') + sheets.map(function (s, i) {
+          return s.filter && s.rows.length > 1
+            ? '<definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">\'' + xml(s.name) + '\'!$A$1:$' + columnName(s.widths.length - 1) + '$' + s.rows.length + '</definedName>'
+            : '';
+        }).join('') + '</definedNames></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + types + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+        '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + types + '/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml', STYLES]
+    ].concat(sheets.map(function (s, i) { return ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)]; }));
+    return zip(files.map(function (f) { return { name: f[0], bytes: new TextEncoder().encode(head + f[1]) }; }), today);
+  }
+
+  /* ================= ZIP ================= */
+
+  var crcTable = null;
+
+  function crc32(bytes) {
+    if (!crcTable) {
+      crcTable = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1;
+        crcTable[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /** Files put together without compressing them: these are small. */
+  function zip(files, today) {
+    var date = ((Number(today.slice(0, 4)) - 1980) << 9) | (Number(today.slice(5, 7)) << 5) | Number(today.slice(8, 10));
+    var names = files.map(function (f) { return new TextEncoder().encode(f.name); });
+    var size = files.reduce(function (sum, f, i) { return sum + 30 + 46 + 2 * names[i].length + f.bytes.length; }, 22);
+    var out = new Uint8Array(size);
+    var view = new DataView(out.buffer);
+    var at = 0;
+    function put(pairs) { // [bytes, value]
+      pairs.forEach(function (p) {
+        if (p[0] === 2) view.setUint16(at, p[1], true);
+        else view.setUint32(at, p[1], true);
+        at += p[0];
+      });
+    }
+    function copy(bytes) {
+      out.set(bytes, at);
+      at += bytes.length;
+    }
+    var starts = [];
+    var sums = files.map(function (f) { return crc32(f.bytes); });
+    function common(i) {
+      return [[2, 20], [2, 0x0800], [2, 0], [2, 0], [2, date], [4, sums[i]], [4, files[i].bytes.length], [4, files[i].bytes.length], [2, names[i].length], [2, 0]];
+    }
+    files.forEach(function (f, i) {
+      starts.push(at);
+      put([[4, 0x04034B50]].concat(common(i)));
+      copy(names[i]);
+      copy(f.bytes);
+    });
+    var directory = at;
+    files.forEach(function (f, i) {
+      put([[4, 0x02014B50], [2, 20]].concat(common(i), [[2, 0], [2, 0], [2, 0], [4, 0], [4, starts[i]]]));
+      copy(names[i]);
+    });
+    put([[4, 0x06054B50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, at - directory], [4, directory], [2, 0]]);
+    return out;
+  }
+
+  /** For the app, which only takes text. */
+  function base64(bytes) {
+    var parts = [];
+    for (var i = 0; i < bytes.length; i += 24576) parts.push(btoa(String.fromCharCode.apply(null, bytes.subarray(i, i + 24576))));
+    return parts.join('');
+  }
+
+  var TrackerExport = {
+    dayTable: dayTable,
+    toCsv: toCsv,
+    sheetsOf: sheetsOf,
+    toXlsx: toXlsx,
+    base64: base64
+  };
+
+  root.TrackerExport = TrackerExport;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = TrackerExport;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/**
+ * The charts outside the page: as pictures (.png) and as a report to print or save as a PDF.
+ *
+ * `what` is the one of core/export.js, plus { period, today, compact, mode, highlight, focus, wholeYears }: how the
+ * charts are shown in the page. `focus` is the symptom with its own chart, or null.
+ */
+(function (root) {
+  'use strict';
+
+  var Analytics = root.TrackerAnalytics;
+  var Charts = root.TrackerCharts;
+  var Seed = root.TrackerSeed;
+  var I18n = root.TrackerI18n;
+  var tr = I18n.tr;
+  var trn = I18n.trn;
+
+  function esc(text) {
+    return String(text === null || text === undefined ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function num(v, decimals) {
+    return I18n.decimal(Number(v).toFixed(decimals));
+  }
+
+  function shortNumber(v) {
+    return I18n.decimal(Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
+  }
+
+  function moodLegend() {
+    return Seed.MOOD_LEVELS.map(function (l) { return { color: l.color, text: tr(l.label) }; });
+  }
+
+  /* ================= THE CHARTS ================= */
+
+  /**
+   * Every chart that has something to show in the period.
+   * @returns {Array<{id: string, title: string, note: string, svg: string, legend: Array<{color: string, text: string}>, narrow: boolean}>}
+   */
+  function charts(what) {
+    var dates = what.dates;
+    var compact = what.compact;
+    var out = [];
+    function add(id, title, note, svg, legend, narrow) {
+      out.push({ id: id, title: title, note: note || '', svg: svg, legend: legend || [], narrow: Boolean(narrow) });
+    }
+
+    var timeline = Analytics.computeMoodTimeline(dates, what.coreMap, what.logMap, what.highlight ? what.highlight.item_id : '');
+    if (timeline.hasEnoughData) {
+      var isMarked = what.highlight && timeline.highlightedCount > 0;
+      add('mood', tr('Mood chart'), tr('Average') + ' ' + num(timeline.avgMood, 2) + '/5',
+        Charts.renderMoodTimelineSvg(timeline.points, what.mode, isMarked ? what.highlight.name : '', compact),
+        moodLegend().concat(isMarked
+          ? [{ color: what.mode === 'bar' ? 'var(--text)' : 'var(--accent)', ring: true, text: tr('Days with {name}', { name: what.highlight.name }) }]
+          : []));
+    }
+
+    var counts = Analytics.computeMoodCounts(dates, what.coreMap);
+    if (counts.hasEnoughData) {
+      add('count', tr('Mood count'), '', Charts.renderMoodArcSvg(counts.levels, counts.total), counts.levels.map(function (l) {
+        var mood = Seed.MOOD_BY_VALUE[l.value];
+        return { color: mood.color, text: tr(mood.label) + ': ' + l.count + ' (' + l.pct + '%)' };
+      }), true);
+    }
+
+    var weekday = Analytics.computeWeekdayMoods(dates, what.coreMap);
+    if (weekday.hasEnoughData) add('weekday', tr('Average mood by weekday'), '', Charts.renderWeekdayBarsSvg(weekday.weekdays, weekday.bestDow), [], true);
+
+    // Alone, a year is shown whole. Among the others it keeps to the period, which must be long enough to make sense.
+    var rated = {};
+    (what.wholeYears ? Object.keys(what.coreMap) : dates.length > 60 ? dates : []).forEach(function (d) {
+      var core = what.coreMap[d];
+      if (!core || !Seed.MOOD_BY_VALUE[core.mood]) return;
+      var year = d.slice(0, 4);
+      if (!rated[year]) rated[year] = {};
+      rated[year][d] = core;
+    });
+    var years = Object.keys(rated).sort().reverse();
+    years.forEach(function (year) {
+      if (!what.wholeYears && years.length > 1 && Object.keys(rated[year]).length < 15) return; // almost all gray
+      add('year:' + year, tr('Year in color: {year}', { year: year }), trn(Object.keys(rated[year]).length, '{n} day', '{n} days'), Charts.renderYearSvg(Number(year), rated[year], compact), moodLegend());
+    });
+
+    Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
+      if (r.id === 'mood' || r.count < 2) return;
+      add('num:' + r.id, r.name, tr('Average') + ' ' + shortNumber(r.avg) + r.unit + ' · ' + tr('From {min} to {max}', { min: shortNumber(r.min) + r.unit, max: shortNumber(r.max) + r.unit }),
+        Charts.renderNumberTrendSvg(r.series, r.unit, compact));
+    });
+
+    var done = habits(what).filter(function (a) { return a.count > 0; });
+    if (done.length > 0) {
+      add('habits', tr('Habits'), tr('Days each one was done'), Charts.renderBarsSvg(done.map(function (a) {
+        return { name: a.name, pct: a.pct, text: trn(a.count, '{n} day', '{n} days') + ' · ' + a.pct + '%' };
+      }), 'var(--accent)', compact));
+    }
+
+    if (what.symptoms) {
+      var found = symptoms(what).breakdown.filter(function (b) { return b.daysCount > 0; });
+      if (found.length > 0) {
+        add('symptoms', tr('Symptoms'), tr('Days each one was there'), Charts.renderBarsSvg(found.map(function (b) {
+          return { name: (b.parent_id ? '↳ ' : '') + b.name, pct: b.pct, text: trn(b.daysCount, '{n} day', '{n} days') + ' · ' + b.pct + '%' };
+        }), 'var(--mood-2)', compact));
+      }
+      if (what.focus && found.some(function (b) { return b.item_id === what.focus.item_id; })) {
+        add('focus', what.focus.name, '', Charts.renderFocusTimelineSvg(what.focus.item_id, dates, what.coreMap, what.logMap, compact, Analytics.scaleMax(what.focus)), [
+          { color: 'var(--accent)', text: tr('Hours of sleep') },
+          { color: 'var(--mood-2)', text: Charts.groupSize(dates.length) > 1 ? tr('How often there was {name}', { name: what.focus.name }) : tr('Days with {name}', { name: what.focus.name }) }
+        ]);
+      }
+    }
+    return out;
+  }
+
+  function habits(what) {
+    return Analytics.computeActivitiesGoalsAndStreaks(what.dates, what.today, what.configItems, what.coreMap, what.logMap, what.includeHidden).activities
+      .slice().sort(function (a, b) { return b.pct - a.pct || b.count - a.count; });
+  }
+
+  function symptoms(what) {
+    return Analytics.computeSymptomsReport(what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
+  }
+
+  /* ================= PICTURES ================= */
+
+  var FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  var pen = null;
+
+  function textWidth(text, size, weight) {
+    if (!pen) pen = document.createElement('canvas').getContext('2d');
+    pen.font = weight + ' ' + size + 'px ' + FONT;
+    return pen.measureText(text).width;
+  }
+
+  function wrap(text, size, weight, width) {
+    var lines = [''];
+    text.split(' ').forEach(function (word) {
+      var longer = (lines[lines.length - 1] + ' ' + word).trim();
+      if (lines[lines.length - 1] === '' || textWidth(longer, size, weight) <= width) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    });
+    return lines;
+  }
+
+  /** The colors of the light theme, whatever the page shows: a picture goes on white pages and in chats. */
+  function withLightColors(svg) {
+    var probe = document.createElement('div');
+    probe.setAttribute('data-theme', 'light');
+    document.body.appendChild(probe);
+    var style = getComputedStyle(probe);
+    var out = svg.replace(/var\((--[\w-]+)\)/g, function (whole, name) { return style.getPropertyValue(name).trim() || '#000000'; });
+    document.body.removeChild(probe);
+    return out;
+  }
+
+  /**
+   * One or more charts under each other, with title, period and legend: it must make sense away from the page.
+   * @returns {{svg: string, width: number, height: number}}
+   */
+  function poster(list, period, compact) {
+    var width = compact ? 390 : 760;
+    var pad = compact ? 22 : 36;
+    var inner = width - 2 * pad;
+    var y = pad;
+    var out = [];
+
+    function write(text, size, weight, color) {
+      wrap(text, size, weight, inner).forEach(function (line) {
+        y += size;
+        out.push('<text x="' + pad + '" y="' + y.toFixed(1) + '" font-size="' + size + '" font-weight="' + weight + '" fill="' + color + '">' + esc(line) + '</text>');
+        y += Math.round(size * 0.35);
+      });
+    }
+
+    function legend(items) {
+      var x = pad;
+      var size = compact ? 12 : 13;
+      y += 12;
+      items.forEach(function (l) {
+        var long = 16 + textWidth(l.text, size, 400);
+        if (x > pad && x + long > width - pad) {
+          x = pad;
+          y += size + 9;
+        }
+        out.push(l.ring
+          ? '<circle cx="' + (x + 5) + '" cy="' + (y + size / 2) + '" r="4.5" fill="none" stroke="' + l.color + '" stroke-width="2"/>'
+          : '<circle cx="' + (x + 5) + '" cy="' + (y + size / 2) + '" r="5" fill="' + l.color + '"/>');
+        out.push('<text x="' + (x + 15) + '" y="' + (y + size - 1.5).toFixed(1) + '" font-size="' + size + '" fill="var(--text-muted)">' + esc(l.text) + '</text>');
+        x += long + 16;
+      });
+      y += size;
+    }
+
+    function draw(chart) {
+      var box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(chart.svg);
+      var w = chart.narrow ? Math.min(inner, Number(box[1]) * (compact ? 1 : 1.35)) : inner;
+      var h = w * Number(box[2]) / Number(box[1]);
+      y += 14;
+      out.push(chart.svg.replace('<svg ', '<svg x="' + ((width - w) / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" '));
+      y += h;
+      if (chart.legend.length > 0) legend(chart.legend);
+    }
+
+    var isOne = list.length === 1;
+    write(isOne ? list[0].title : tr('Habits and mood'), compact ? 20 : 25, 700, 'var(--text)');
+    if (isOne) {
+      write([/^year:/.test(list[0].id) ? '' : period, list[0].note].filter(Boolean).join(' · '), compact ? 13 : 14.5, 400, 'var(--text-muted)');
+      draw(list[0]);
+    } else {
+      write(period, compact ? 13 : 14.5, 400, 'var(--text-muted)');
+      list.forEach(function (chart) {
+        y += compact ? 20 : 26;
+        out.push('<line x1="' + pad + '" y1="' + y + '" x2="' + (width - pad) + '" y2="' + y + '" stroke="var(--border)"/>');
+        y += compact ? 16 : 20;
+        write(chart.title, compact ? 16 : 18, 700, 'var(--text)');
+        if (chart.note) write(chart.note, compact ? 12.5 : 13.5, 400, 'var(--text-muted)');
+        draw(chart);
+      });
+    }
+    var height = Math.ceil(y + pad);
+    return {
+      width: width,
+      height: height,
+      svg: withLightColors('<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '" font-family="' + FONT + '">' +
+        '<rect width="' + width + '" height="' + height + '" fill="#ffffff"/>' + out.join('') + '</svg>')
+    };
+  }
+
+  var MOST_PIXELS = 16000000; // a phone draws nothing at all beyond this
+
+  /** @returns {Promise<Blob>} */
+  function toPng(picture) {
+    return new Promise(function (resolve, reject) {
+      var scale = Math.min(picture.width < 500 ? 3 : 2, Math.sqrt(MOST_PIXELS / (picture.width * picture.height)));
+      var image = new Image();
+      image.onload = function () {
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.floor(picture.width * scale);
+        canvas.height = Math.floor(picture.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('No picture'));
+        }, 'image/png');
+      };
+      image.onerror = function () { reject(new Error('No picture')); };
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(picture.svg);
+    });
+  }
+
+  /* ================= REPORT ================= */
+
+  function table(heads, rows, className) {
+    return '<table class="print-table' + (className ? ' ' + className : '') + '"><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (row) { return '<tr>' + row.map(function (cell) { return '<td>' + cell + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  }
+
+  function figure(chart) {
+    return '<figure class="print-chart' + (chart.narrow ? ' narrow' : '') + '"><figcaption><strong>' + esc(chart.title) + '</strong>' + (chart.note ? '<span>' + esc(chart.note) + '</span>' : '') + '</figcaption>' +
+      chart.svg +
+      (chart.legend.length > 0
+        ? '<div class="print-legend">' + chart.legend.map(function (l) {
+            return '<span><i class="' + (l.ring ? 'ring' : '') + '" style="' + (l.ring ? 'border-color:' : 'background:') + l.color + '"></i>' + esc(l.text) + '</span>';
+          }).join('') + '</div>'
+        : '') + '</figure>';
+  }
+
+  function section(title, note, body) {
+    return body ? '<section class="print-section"><h2>' + title + '</h2>' + (note ? '<p class="print-note">' + note + '</p>' : '') + body + '</section>' : '';
+  }
+
+  function levelText(item, level) {
+    return item.input_type === 'boolean' ? '✓' : I18n.decimal(level) + '/' + Analytics.scaleMax(item);
+  }
+
+  /** What goes with better and worse days: only what is unlikely to be chance. */
+  function linksTable(what) {
+    var factors = Analytics.computeImpacts({
+      dates: what.dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0,
+      configItems: what.configItems, coreMap: what.coreMap, logMap: what.logMap, includeHidden: what.includeHidden
+    }).factors.filter(function (f) {
+      return f.isClear && !f.lowSample && f.isImprovement !== null && (what.symptoms || f.category !== 'symptoms');
+    });
+    if (factors.length === 0) return '';
+    return table([tr('Factor'), tr('Mood with it'), tr('Mood without it'), tr('Difference')], factors.slice(0, 12).map(function (f) {
+      return [
+        esc(f.label), num(f.meanWith, 1) + ' <small>(' + trn(f.nWith, '{n} day', '{n} days') + ')</small>',
+        num(f.meanWithout, 1) + ' <small>(' + trn(f.nWithout, '{n} day', '{n} days') + ')</small>',
+        '<strong class="' + (f.isImprovement ? 'good' : 'bad') + '">' + (f.deltaAbs > 0 ? '+' : '−') + num(Math.abs(f.deltaAbs), 1) + '</strong>'
+      ];
+    }));
+  }
+
+  function monthsTable(what) {
+    var report = Analytics.computeNumbersReport(what.dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden);
+    if (what.dates.length <= 62) return ''; // pieces of two months say nothing
+    var shown = report.rows.slice(0, 7); // more do not fit on a sheet
+    return table([tr('Month')].concat(shown.map(function (r) { return esc(r.name); })), report.months.map(function (ym) {
+      return [esc(Analytics.monthName(Number(ym.slice(5, 7))) + ' ' + ym.slice(0, 4))].concat(shown.map(function (r) {
+        return r.byMonth[ym] ? shortNumber(r.byMonth[ym].avg) + r.unit : '—';
+      }));
+    }));
+  }
+
+  var MOST_EPISODES = 40; // about a page: a report is for reading, all of them are in the spreadsheet
+
+  function episodesTable(what) {
+    if (!what.focus) return '';
+    var found = Analytics.computeFocusReport(what.focus.item_id, what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden).episodesLog || [];
+    if (found.length === 0) return '';
+    return table([tr('Date'), tr('Intensity'), tr('When'), tr('Sleep'), what.notes ? tr('Notes and details') : tr('Details')], found.slice(0, MOST_EPISODES).map(function (ep) {
+      var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
+      return [
+        '<span class="print-date">' + esc(Analytics.dayText(ep.date)) + '</span>', levelText(what.focus, ep.level), when ? esc(tr(when.label)) : '—',
+        ep.sleepHours !== null ? I18n.decimal(ep.sleepHours) + 'h' : '—',
+        esc((what.notes ? [ep.context] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
+      ];
+    })) + (found.length > MOST_EPISODES
+      ? '<p class="print-note">' + tr('The latest {n} of {total}. All of them are in the spreadsheet.', { n: MOST_EPISODES, total: found.length }) + '</p>'
+      : '');
+  }
+
+  /** The page to print. It reads without colors too, and on paper of any size. */
+  function reportHtml(what) {
+    var dates = what.dates;
+    var list = charts(Object.assign({}, what, { compact: false, wholeYears: false }));
+    var byId = {};
+    list.forEach(function (c) { byId[c.id] = c; });
+    var pick = function (ids) { return ids.map(function (id) { return byId[id] ? figure(byId[id]) : ''; }).join(''); };
+    var logged = dates.filter(function (d) { return Analytics.isCheckinDay(d, what.coreMap, what.logMap); }).length;
+    var mood = Analytics.computeMoodCounts(dates, what.coreMap);
+    var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap);
+    var done = habits(what);
+    var sym = what.symptoms ? symptoms(what) : null;
+    var found = sym ? sym.breakdown.filter(function (b) { return b.daysCount > 0; }) : [];
+    function box(label, value) {
+      return '<div><span>' + label + '</span><strong>' + value + '</strong></div>';
+    }
+
+    var numbers = list.filter(function (c) { return c.id.indexOf('num:') === 0; }).map(figure).join('');
+    var notes = !what.notes ? [] : dates.filter(function (d) { return what.coreMap[d] && what.coreMap[d].note; });
+    return (
+      '<header class="print-head"><h1>' + tr('Habits and mood') + '</h1>' +
+      '<p>' + esc(what.period) + '</p></header>' +
+      '<div class="print-boxes">' +
+      box(tr('Days logged'), logged + ' <small>' + tr('of {total}', { total: dates.length }) + '</small>') +
+      box(tr('Average mood'), mood.avgMood ? num(mood.avgMood, 1) + ' <small>/ 5</small>' : '—') +
+      box(tr('Average sleep'), sleep.avgSleep ? num(sleep.avgSleep, 1) + ' <small>h</small>' : '—') +
+      (found.length > 0 ? box(tr('Symptom-free days'), sym.symptomFreeDays + ' <small>(' + sym.symptomFreePct + '%)</small>') : '') +
+      '</div>' +
+      section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +
+      section(tr('Habits'), '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Most days in a row')], done.map(function (a) {
+        return [esc(a.name), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', a.maxStreak];
+      }), 'with-bars')) +
+      section(tr('Sleep and other numbers'), '', numbers) +
+      section(tr('What goes with better or worse days'), tr('Average mood on days with and without each one. It shows what goes together, not what causes what.'), linksTable(what)) +
+      (found.length > 0
+        ? section(tr('Symptoms'), '', table([tr('Symptom'), tr('Days'), '%', '', tr('Average intensity')], found.map(function (b) {
+            return [esc((b.parent_id ? '↳ ' : '') + b.name), b.daysCount, b.pct + '%', '<i class="print-bar warm"><i style="width:' + b.pct + '%"></i></i>',
+              b.item.input_type === 'boolean' ? '—' : num(b.avgIntensity, 1) + ' / ' + Analytics.scaleMax(b.item)];
+          }), 'with-bars') + pick(['focus']) + episodesTable(what))
+        : '') +
+      section(tr('Month by month'), tr('Average of the days that have a value'), monthsTable(what)) +
+      section(tr('Notes'), '', notes.length === 0 ? '' : '<dl class="print-notes">' + notes.map(function (d) {
+        return '<div><dt>' + esc(Analytics.dayText(d)) + '</dt><dd>' + esc(what.coreMap[d].note) + '</dd></div>';
+      }).join('') + '</dl>') +
+      '<p class="print-foot">Habit Tracker · ' + tr('Generated on {date}', { date: esc(Analytics.dayText(what.today)) }) + '</p>'
+    );
+  }
+
+  root.TrackerExporter = { charts: charts, poster: poster, toPng: toPng, reportHtml: reportHtml };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
   </script>
@@ -9417,6 +10720,8 @@ globalThis.TRACKER_SYNC = true;
   var Auto = root.TrackerAuto;
   var Charts = root.TrackerCharts;
   var StorageApi = root.TrackerStorage;
+  var Exports = root.TrackerExport;
+  var Exporter = root.TrackerExporter;
   var I18n = root.TrackerI18n;
   var tr = I18n.tr;
   var trn = I18n.trn;
@@ -9474,6 +10779,8 @@ globalThis.TRACKER_SYNC = true;
     itemMenu: '',
     restoring: null,
     resetting: false,
+    exporting: null,
+    exportChoices: null,
     picker: null,
     phoneStep: false,
     previousTab: 'today',
@@ -10007,38 +11314,51 @@ globalThis.TRACKER_SYNC = true;
 
   /* ================= NEW VERSIONS ================= */
 
-  /** In the Android app, once a day: a page in the browser is always the latest. */
+  var UPDATE_EVERY = 3600000;
+  var updateLooked = 0;
+
+  /**
+   * By itself every hour that the page is in use. The app asks where it is published; the page on the web, which can
+   * stay open for days, asks its own address. A copy of the page kept elsewhere has nobody to ask.
+   */
   function lookForUpdate(now) {
-    if (!phone || !phone.update) return;
-    if (!now && prefs.updateLooked === state.today) {
-      // Found earlier today, and the app was closed in the meantime.
-      if (!state.update && prefs.updateFound) onUpdate('new', prefs.updateFound);
+    var isWeb = !phone && state.mode === 'local' && root.TRACKER_PAGE && location.href.indexOf(root.TRACKER_PAGE) === 0;
+    if (phone ? !phone.update : !isWeb) return;
+    if (!now && Date.now() - updateLooked < UPDATE_EVERY) return;
+    updateLooked = Date.now();
+    state.update = { what: 'looking', byHand: Boolean(now), version: (state.update || {}).version };
+    if (phone) {
+      phone.update(false);
       return;
     }
-    prefs.updateLooked = state.today;
-    adapter.savePrefs(prefs);
-    state.update = { what: 'looking', byHand: Boolean(now) };
-    phone.update(false);
+    fetch(root.TRACKER_PAGE + 'version.txt', { cache: 'no-store' }).then(function (res) { return res.ok ? res.text() : ''; }).then(function (text) {
+      onUpdate(Analytics.isNewerVersion(text.trim(), root.TRACKER_VERSION) ? 'new' : 'none', text.trim());
+    }).catch(function () { onUpdate('offline', ''); });
   }
 
   function onUpdate(what, text) {
     var before = state.update || {};
+    if (before.what === 'working' && what === 'new') return; // already on its way
     if (what === 'new' && text === root.TRACKER_VERSION) what = 'none'; // just installed
-    if (what === 'new' || what === 'none') {
-      prefs.updateFound = what === 'new' ? text : '';
-      adapter.savePrefs(prefs);
-    }
     // Only who asked is told that there is nothing new, or no network.
     if (!before.byHand && before.what === 'looking' && what !== 'new') what = '';
-    state.update = { what: what, text: text, version: what === 'new' ? text : before.version, byHand: before.byHand };
-    if (!state.loading) keepDraft(render);
+    state.update = { what: what, text: text, version: what === 'new' ? text : what === 'none' ? '' : before.version, byHand: before.byHand };
+    if (!state.loading && (what || before.version)) keepDraft(render);
+  }
+
+  /** The notification that tells of a new version without opening the app. */
+  function renderUpdateNotice(info) {
+    var u = info && info.updates;
+    if (!u) return '';
+    return '<label class="setting-row"><span><strong>' + tr('Tell me with a notification') + '</strong><small>' + tr('Also when the app is closed, once for each version') + '</small></span>' +
+      '<input type="checkbox" class="switch" role="switch" id="pref-updates"' + (u.on && !u.blocked ? ' checked' : '') + ' /></label>';
   }
 
   function renderUpdateButton() {
     var what = (state.update || {}).what;
     var busy = what === 'looking' || what === 'working';
     return state.update && state.update.version
-      ? '<button type="button" class="btn btn-sm btn-primary" data-action="update-install"' + (busy ? ' disabled' : '') + '>' + tr('Update') + '</button>'
+      ? '<button type="button" class="btn btn-sm btn-primary" data-action="update-install"' + (busy ? ' disabled' : '') + '>' + (phone ? tr('Update') : tr('Reload')) + '</button>'
       : '<button type="button" class="btn btn-sm" data-action="update-look"' + (busy ? ' disabled' : '') + '>' + tr('Check now') + '</button>';
   }
 
@@ -10050,7 +11370,7 @@ globalThis.TRACKER_SYNC = true;
     if (u.what === 'failed') return tr('Not installed.') + ' ' + esc(u.text || '');
     if (u.version) return tr('Version {version} is ready. Your days stay where they are.', { version: esc(u.version) });
     if (u.what === 'none') return tr('You have the latest version.');
-    return tr('The app looks for a new version once a day.');
+    return tr('The app looks for new versions by itself.');
   }
 
   function renderUpdateBanner() {
@@ -10185,8 +11505,8 @@ globalThis.TRACKER_SYNC = true;
     return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
   }
 
-  function chartWrap(svg) {
-    return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div></div>';
+  function chartWrap(svg, id) {
+    return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div>' + exportButton(id) + '</div></div>';
   }
 
   /** Shows the first `max` rows; the others behind a button. */
@@ -10828,6 +12148,7 @@ globalThis.TRACKER_SYNC = true;
     if (Analytics.findNotes(state.dailyCore, '').length > 0) tabs.push(['notes', tr('Notes')]);
     if (!tabs.some(function (t) { return t[0] === state.statsSubtab; })) state.statsSubtab = 'overview';
 
+    var hasHidden = state.configItems.some(function (v) { return !v.active; });
     var headerHtml =
       '<section class="card stats-head' + (state.statsMoreOpen ? ' more-open' : '') + '">' +
       '<div class="toolbar-row" style="margin-bottom:10px;">' +
@@ -10837,15 +12158,12 @@ globalThis.TRACKER_SYNC = true;
         ['7d', tr('Last 7 days')], ['month', tr('Month') + ': ' + monthYear(state.gridMonthYM)], ['30d', tr('Last 30 days')],
         ['90d', tr('Last 90 days')], ['year', tr('This year')], ['all', tr('All history')]
       ], state.statsPeriod) + '</select>' +
-      '<button type="button" class="btn btn-sm phone-only" data-action="stats-more" aria-expanded="' + state.statsMoreOpen + '">' + tr('More') + '</button>' +
-      (state.configItems.some(function (v) { return !v.active; })
+      (hasHidden ? '<button type="button" class="btn btn-sm phone-only" data-action="stats-more" aria-expanded="' + state.statsMoreOpen + '">' + tr('More') + '</button>' : '') +
+      (hasHidden
         ? '<label class="toggle-label stats-extra"><input type="checkbox" id="stats-include-hidden"' + (state.statsIncludeHidden ? ' checked' : '') + '/> ' + tr('Include hidden items') + '</label>'
         : '') +
       '</div>' +
-      '<div class="toolbar-group stats-extra">' +
-      '<button type="button" class="btn btn-sm" data-action="export-csv">CSV</button>' +
-      '<button type="button" class="btn btn-sm btn-primary" data-action="print-report">' + tr('Print / PDF') + '</button>' +
-      '</div>' +
+      '<button type="button" class="btn btn-sm stats-export" data-action="export-open">' + EXPORT_ICON + '<span>' + tr('Export') + '</span></button>' +
       '</div>' +
       '<div class="subtabs-row">' +
       tabs.map(function (t) {
@@ -10887,7 +12205,7 @@ globalThis.TRACKER_SYNC = true;
         '<div class="card-subtitle">' + esc(range.label) + ' · ' + trn(r.count, '{n} day', '{n} days') + '</div></div>' +
         '<div class="number-now"><strong>' + formatNumber(r.avg) + unit + '</strong><small>' +
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: formatNumber(Math.abs(diff)) + unit })) + '</small></div></div>' +
-        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone())) : '') +
+        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone()), 'num:' + r.id) : '') +
         '<div class="card-subtitle">' + tr('From {min} to {max}', { min: formatNumber(r.min) + unit, max: formatNumber(r.max) + unit }) + '</div>' +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
@@ -11078,7 +12396,7 @@ globalThis.TRACKER_SYNC = true;
       '<section class="card">' +
       '<div class="card-header"><div><h3 class="card-title">' + name + '</h3><div class="card-subtitle">' + esc(range.label) + ' · ' + tr('When it shows up and what goes with it') + '</div></div>' + picker + '</div>' +
       kpis +
-      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus))) +
+      chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus)), 'focus') +
       '<div class="card-subtitle" style="margin-top:6px;">' + (Charts.groupSize(range.dates.length) > 1
         ? tr('Line = hours of sleep · Orange bars = how often there was {name}', { name: name })
         : tr('Line = hours of sleep · Orange bars = days with {name}', { name: name })) + '</div>' +
@@ -11127,7 +12445,7 @@ globalThis.TRACKER_SYNC = true;
       '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="1" aria-label="' + tr('Next year') + '"' + (year >= thisYear ? ' disabled' : '') + '>›</button>' +
       '</div></div>' +
       '<div class="tip-area"><div class="year-grid" role="img" aria-label="' + tr('Mood in {year}: {n} days logged', { year: year, n: count }) + '">' + rows + '</div>' +
-      (count > 0 ? '<div class="chart-tip hint" aria-live="polite">' + tr('Tap a colored day to read it') + '</div>' : '<div class="chart-tip"></div>') + '</div>' +
+      (count > 0 ? '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap a colored day to read it') + '</div>' + exportButton('year:' + year) + '</div>' : '<div class="chart-tip"></div>') + '</div>' +
       '<div class="year-legend">' + Seed.MOOD_LEVELS.map(function (l) {
         return '<span><i style="background:' + l.color + '"></i>' + esc(tr(l.label)) + '</span>';
       }).join('') + '</div>' +
@@ -11193,7 +12511,7 @@ globalThis.TRACKER_SYNC = true;
     // 1. Mood over time
     var timelineContent = !timeline.hasEnoughData
       ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
-      : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone())) +
+      : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone()), 'mood') +
         (highlightItem && timeline.highlightedCount > 0
           ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({n} days): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
               name: esc(highlightItem.name),
@@ -11238,7 +12556,7 @@ globalThis.TRACKER_SYNC = true;
           );
         }).join('') +
         '</div>' +
-        '</div>';
+        '</div><div class="chart-foot">' + exportButton('count') + '</div>';
 
     // 3. Average mood Mon-Sun
     var weekdayContent = !weekday.hasEnoughData
@@ -11249,7 +12567,7 @@ globalThis.TRACKER_SYNC = true;
         (weekday.worstDow && weekday.bestDow && weekday.worstDow.dowIndex !== weekday.bestDow.dowIndex
           ? ' · ' + tr('Lowest') + ': <strong>' + esc(tr(weekday.worstDow.label)) + '</strong> (' + num(weekday.worstDow.avg, 2) + ')'
           : '') +
-        '</div>';
+        '</div>' + '<div class="chart-foot">' + exportButton('weekday') + '</div>';
 
     // 4. Mood stability (0-100)
     var stabilityContent = !stability.hasEnoughData
@@ -11777,8 +13095,11 @@ globalThis.TRACKER_SYNC = true;
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-      '<button type="button" class="btn" data-action="export-csv">' + tr('Export for a spreadsheet (CSV)') + '</button>' +
       '</div>');
+
+    var exports = !hasAnyDay() ? '' : settingsCard(tr('Export'),
+      '<div class="card-subtitle">' + tr('A report to print, the charts as pictures, or every day in a spreadsheet.') + '</div>' +
+      '<div class="toolbar-group"><button type="button" class="btn" data-action="export-all">' + tr('Choose what to export') + '</button></div>');
 
     var older = settingsCard(tr('Bring in older data'),
       '<div class="card-subtitle">' + (phone || state.mode === 'gas'
@@ -11813,8 +13134,8 @@ globalThis.TRACKER_SYNC = true;
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + backup + look + older +
-      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton())) : '') +
+      '<div class="settings-list">' + reminder + sync + backup + exports + look + older +
+      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info)) : '') +
       (rows.length > 0 ? settingsCard(tr('Demo and reset'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
@@ -12208,6 +13529,8 @@ globalThis.TRACKER_SYNC = true;
     state.itemMenu = '';
     state.restoring = null;
     state.resetting = false;
+    if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
+    state.exporting = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
@@ -12364,6 +13687,10 @@ globalThis.TRACKER_SYNC = true;
       renderResetChoice(rootEl);
       return;
     }
+    if (state.exporting) {
+      renderExport(rootEl);
+      return;
+    }
     if (state.scalePick) {
       renderScalePad(rootEl);
       return;
@@ -12419,11 +13746,14 @@ globalThis.TRACKER_SYNC = true;
     if (m.isNew || !isPhone()) document.getElementById('m-name').focus();
   }
 
-  /* ================= EXPORT & PRINT ================= */
+  /* ================= EXPORT ================= */
+
+  /** `content`: a text, or the bytes of a file. */
   function downloadFile(filename, content, mimeType) {
     if (phone) {
       // The app asks where to save and answers with TrackerPage.saved().
-      phone.saveFile(filename, mimeType, content);
+      var isText = typeof content === 'string';
+      phone.saveFile(filename, mimeType, isText ? content : Exports.base64(content), !isText);
       return;
     }
     var blob = new Blob([content], { type: mimeType });
@@ -12437,108 +13767,232 @@ globalThis.TRACKER_SYNC = true;
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function buildFullCsv() {
-    var activeItems = Analytics.orderWithChildrenGrouped(
-      Analytics.getFilteredItems(state.configItems, { includeHidden: true })
-    ).filter(function (v) { return v.item_id !== 'met_screen'; });
+  var EXPORT_TYPES = {
+    picture: ['png', 'image/png'],
+    sheet: ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    csv: ['csv', 'text/csv']
+  };
 
-    var wasTracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
-    var allDatesSet = {};
-    Object.keys(state.coreMap).forEach(function (d) { allDatesSet[d] = true; });
-    Object.keys(state.logMap).forEach(function (d) { allDatesSet[d] = true; });
-    var dates = Object.keys(allDatesSet).sort();
-
-    var header = ['date', 'mood', 'sleep_hours', 'sleep_source', 'screen_hours', 'symptom_time', 'symptom_context', 'note']
-      .concat(activeItems.map(function (v) { return v.name; }));
-
-    function csvEsc(val) {
-      var s = String(val === null || val === undefined ? '' : val);
-      // Excel would run text starting with these characters as a formula.
-      if (typeof val === 'string' && /^[=+\-@\t]/.test(s)) s = "'" + s;
-      if (s.indexOf('"') !== -1 || s.indexOf(',') !== -1 || s.indexOf('\n') !== -1) {
-        return '"' + s.replace(/"/g, '""') + '"';
-      }
-      return s;
-    }
-
-    var lines = [header.map(csvEsc).join(',')];
-    dates.forEach(function (d) {
-      var c = state.coreMap[d] || {};
-      var l = state.logMap[d] || {};
-      var when = activeItems.filter(function (v) { return v.block === 'symptoms' && l[v.item_id] > 0 && Analytics.symptomTime(c, v.item_id); })
-        .map(function (v) { return v.name + ': ' + Analytics.symptomTime(c, v.item_id); }).join('; ');
-      var row = [d, c.mood, c.sleep_hours, c.sleep_source, c.screen_hours, when, c.symptom_context, c.note]
-        .concat(activeItems.map(function (v) {
-          if (l[v.item_id]) return Math.max(0, l[v.item_id]);
-          if (v.input_type === 'number') return ''; // no reading is not a zero
-          // Empty = day not logged or item not tracked yet; 0 = no.
-          return Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(v.item_id, d) ? 0 : '';
-        }));
-      lines.push(row.map(csvEsc).join(','));
+  /** `format`: report, picture, sheet or csv. `chart`: the id of one chart, or nothing for all of them. */
+  function openExport(format, period, chart) {
+    state.exporting = Object.assign({ symptoms: true, notes: true }, state.exportChoices, {
+      format: format, period: period, chart: chart || 'all', hidden: state.statsIncludeHidden, from: '', to: '', file: null, url: '', done: ''
     });
-
-    return '\uFEFF' + lines.join('\n');
+    renderModal();
   }
 
-  function preparePrintReport() {
-    var allDataDates = Object.keys(state.coreMap).concat(Object.keys(state.logMap));
-    var range = Analytics.resolveDateRange(state.statsPeriod, state.today, state.gridMonthYM, allDataDates);
-    var mood = Analytics.computeMoodCounts(range.dates, state.coreMap);
-    var sleep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap);
-    var focus = getFocusSymptom();
-    var foc = focus && Analytics.computeFocusReport(focus.item_id, range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
-    var sym = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+  /** What the choices of the dialog mean: the days, and how the charts look. */
+  function exportWhat() {
+    var x = state.exporting;
+    var range = x.period === 'custom' && x.from && x.to
+      ? Analytics.customDateRange(x.from, x.to)
+      : Analytics.resolveDateRange(x.period, state.today, state.gridMonthYM, Object.keys(Object.assign({}, state.coreMap, state.logMap)));
+    var dates = range.dates.filter(function (d) { return d <= state.today; });
+    var isOne = x.format === 'picture' && x.chart !== 'all';
+    return {
+      dates: dates,
+      period: dates.length > 0 ? Analytics.customDateRange(dates[0], dates[dates.length - 1]).label : range.label,
+      today: state.today,
+      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap,
+      includeHidden: x.hidden,
+      symptoms: isOne || x.symptoms,
+      notes: x.notes,
+      compact: isPhone(),
+      mode: state.moodChartMode,
+      highlight: isOne && state.highlightId ? getItemById(state.highlightId) : null,
+      focus: getFocusSymptom(),
+      wholeYears: isOne
+    };
+  }
 
-    var act = Analytics.computeActivitiesGoalsAndStreaks(range.dates, state.today, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
-    var timeline = Analytics.computeMoodTimeline(range.dates, state.coreMap, state.logMap, '');
+  /** "Umore più alto" → umore-piu-alto */
+  function fileWords(text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chart';
+  }
 
-    var area = document.getElementById('print-report-area');
-    if (!area) return;
-    area.innerHTML =
-      '<h1>' + tr('Habit tracker report') + '</h1>' +
-      '<p>' + tr('Period') + ': <strong>' + esc(range.label) + '</strong> (' + esc(range.startDate) + ' → ' + esc(range.endDate) + ') · ' + tr('Generated on {date}', { date: esc(state.today) }) + '</p>' +
+  function exportName(what, extension) {
+    var x = state.exporting;
+    var first = what.dates[0];
+    var last = what.dates[what.dates.length - 1];
+    var one = x.format === 'picture' && x.chart !== 'all' ? '-' + fileWords(x.title) : '';
+    return 'habit-tracker' + (state.demo ? '-demo' : '') + one +
+      (/^year:/.test(x.chart) && one ? '' : '_' + first + (last === first ? '' : '_' + last)) + (extension ? '.' + extension : '');
+  }
 
-      '<div class="print-section">' +
-      '<h2>' + tr('Summary') + '</h2>' +
-      '<p>' + tr('Days logged') + ': <strong>' + sym.compiledCount + '</strong> · ' + tr('Average mood') + ': <strong>' + (mood.avgMood ? num(mood.avgMood, 2) + '/5' : '—') +
-      '</strong> · ' + tr('Average sleep') + ': <strong>' + (sleep.avgSleep ? num(sleep.avgSleep, 2) + 'h' : '—') +
-      '</strong> · ' + tr('Symptom-free days') + ': <strong>' + sym.symptomFreeDays + ' (' + sym.symptomFreePct + '%)</strong></p>' +
-      '</div>' +
+  /** Whether this browser can hand a file of this kind to other apps. The Android app always can. */
+  function canShare(format) {
+    if (!EXPORT_TYPES[format]) return false;
+    if (phone) return Boolean(phone.shareFile);
+    if (state.mode === 'gas' || !navigator.canShare) return false; // not from inside a page of Google
+    try {
+      return navigator.canShare({ files: [new File(['x'], 'x.' + EXPORT_TYPES[format][0], { type: EXPORT_TYPES[format][1] })] });
+    } catch (e) {
+      return false;
+    }
+  }
 
-      '<div class="print-section"><h2>' + tr('Mood over time') + '</h2>' +
-      Charts.renderMoodTimelineSvg(timeline.points, 'line', '') + '</div>' +
-      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderNumberTrendSvg(sleep.series.map(function (s) { return { date: s.date, value: s.hours }; }), 'h') + '</div>' +
+  function renderExport(rootEl) {
+    var x = state.exporting;
+    var active = document.activeElement;
+    var wasIn = active && rootEl.contains(active) ? (active.id ? '#' + CSS.escape(active.id) : active.getAttribute('data-format') ? '[data-format="' + active.getAttribute('data-format') + '"]' : '') : '';
+    var scrolled = rootEl.querySelector('.export-body') ? rootEl.querySelector('.export-body').scrollTop : 0;
 
-      '<div class="print-section"><h2>' + tr('Habits') + '</h2>' +
-      '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th></tr></thead><tbody>' +
-      act.activities.map(function (a) {
-        return '<tr><td>' + esc(a.name) + '</td><td>' + a.count + '</td><td>' + a.pct + '%</td></tr>';
-      }).join('') +
-      '</tbody></table></div>' +
+    var formats = [
+      ['report', tr('Report'), 'PDF', tr('Charts and tables, to print or show to someone')],
+      ['picture', tr('Picture'), 'PNG', tr('One chart or all of them, to send')],
+      ['sheet', tr('Spreadsheet'), 'Excel', tr('Every day in a table, also for Google Sheets')],
+      ['csv', tr('Raw data'), 'CSV', tr('For other programs')]
+    ];
+    var what = exportWhat();
+    var hasDays = what.dates.some(function (d) { return state.coreMap[d] || state.logMap[d]; });
+    var list = x.format === 'picture' ? Exporter.charts(Object.assign({}, what, { symptoms: true, wholeYears: true })) : [];
+    if (x.chart !== 'all' && x.format === 'picture' && !list.some(function (c) { return c.id === x.chart; })) {
+      if (list.length === 0) hasDays = false;
+      else {
+        x.chart = 'all';
+        what = exportWhat();
+      }
+    }
+    var isOne = x.format === 'picture' && x.chart !== 'all';
+    var isYear = isOne && /^year:/.test(x.chart);
 
-      (foc && foc.episodesLog.length > 0
-        ? '<div class="print-section">' +
-          '<h2>' + esc(focus.name) + ' (' + tr('{n} days of {total}', { n: foc.episodeCount, total: foc.compiledCount }) + ')</h2>' +
-          '<p>' + tr('Most frequent time of day') + ': <strong>' + (foc.peakTimeOfDay ? esc(tr(foc.peakTimeOfDay.label)) : '—') + '</strong></p>' +
-          '<table class="print-table"><thead><tr><th>' + tr('Date') + '</th><th>' + tr('Intensity') + '</th><th>' + tr('When') + '</th><th>' + tr('Sleep') + '</th><th>' + tr('Notes and details') + '</th></tr></thead><tbody>' +
-          foc.episodesLog.map(function (ep) {
-            return '<tr><td>' + esc(ep.date) + '</td><td>' + (isScale(focus) ? ep.level + '/' + Analytics.scaleMax(focus) : tr('Yes')) + '</td><td>' + esc(timeLabel(ep.time)) + '</td><td>' + (ep.sleepHours !== null ? ep.sleepHours + 'h' : '—') + '</td><td>' + esc([ep.context].concat(ep.themes, ep.note ? [ep.note] : []).filter(Boolean).join(' · ')) + '</td></tr>';
-          }).join('') +
-          '</tbody></table></div>'
+    function tick(name, label, note) {
+      return '<label class="export-tick"><input type="checkbox" data-export="' + name + '" id="export-' + name + '"' + (x[name] ? ' checked' : '') + ' /><span>' + label + (note ? '<small>' + note + '</small>' : '') + '</span></label>';
+    }
+    var ticks = isOne ? '' :
+      (state.configItems.some(function (v) { return v.block === 'symptoms' && (v.active || itemHasData(v.item_id)); }) ? tick('symptoms', tr('Symptoms')) : '') +
+      (x.format !== 'picture' && Analytics.findNotes(state.dailyCore, '').length > 0 ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
+      (state.configItems.some(function (v) { return !v.active; }) ? tick('hidden', tr('Hidden items')) : '');
+
+    var count = !hasDays ? 0 : what.dates.filter(function (d) { return state.coreMap[d] || state.logMap[d]; }).length;
+    var about = !hasDays ? tr('Nothing logged in this period.')
+      : x.format === 'report' ? tr('A window for printing opens: to get a file, choose “Save as PDF” there.')
+      : x.format === 'sheet' ? trn(count, '{n} day. Four sheets: days, items, months and a guide to the numbers.', '{n} days. Four sheets: days, items, months and a guide to the numbers.')
+      : x.format === 'csv' ? trn(count, '{n} day, one line each. To open it in Excel, choose the spreadsheet.', '{n} days, one line each. To open them in Excel, choose the spreadsheet.')
+      : '';
+
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card export-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header keep-row"><h3 class="card-title" id="modal-title">' + tr('Export') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<div class="export-body">' +
+      '<div class="export-formats" role="group" aria-label="' + tr('Format') + '">' + formats.map(function (f) {
+        return '<button type="button" class="export-format" data-action="export-format" data-format="' + f[0] + '" aria-pressed="' + (x.format === f[0]) + '"><strong>' + f[1] + ' <span>' + f[2] + '</span></strong><small>' + f[3] + '</small></button>';
+      }).join('') + '</div>' +
+      (list.length > 0
+        ? '<div class="form-field"><label for="export-chart">' + tr('Chart') + '</label><select class="select-input" id="export-chart" data-export="chart">' +
+          options([['all', tr('All together')]].concat(list.map(function (c) { return [esc(c.id), c.title]; })), x.chart) + '</select></div>'
         : '') +
+      (isYear ? '' :
+        '<div class="form-field"><label for="export-period">' + tr('Period') + '</label><select class="select-input" id="export-period" data-export="period">' +
+        options([
+          ['7d', tr('Last 7 days')], ['month', capitalize(monthYear(state.gridMonthYM))], ['30d', tr('Last 30 days')], ['90d', tr('Last 90 days')],
+          ['year', tr('This year')], ['all', tr('All history')], ['custom', tr('From one day to another…')]
+        ], x.period) + '</select></div>' +
+        (x.period === 'custom'
+          ? '<div class="export-dates">' + [['from', tr('From')], ['to', tr('To')]].map(function (d) {
+              return '<div class="form-field"><label for="export-' + d[0] + '">' + d[1] + '</label><input type="date" class="text-input" id="export-' + d[0] + '" data-export="' + d[0] + '" max="' + state.today + '" value="' + esc(x[d[0]]) + '" /></div>';
+            }).join('') + '</div>'
+          : '')) +
+      (ticks ? '<div class="export-ticks" role="group" aria-label="' + tr('Include') + '"><strong>' + tr('Include') + '</strong>' + ticks + '</div>' : '') +
+      (x.format === 'picture' && hasDays ? '<div class="export-preview" id="export-preview"><span>' + tr('Drawing…') + '</span></div>' : '') +
+      (about ? '<p class="card-subtitle">' + about + '</p>' : '') +
+      '</div>' +
+      '<div class="export-foot"><div class="card-subtitle" id="export-done" role="status">' + esc(x.done) + '</div><div class="toolbar-group modal-actions">' +
+      (canShare(x.format) ? '<button type="button" class="btn" data-action="export-share"' + (hasDays && x.format !== 'picture' ? '' : ' disabled') + '>' + tr('Send') + '</button>' : '') +
+      '<button type="button" class="btn btn-solid" data-action="export-save"' + (hasDays && x.format !== 'picture' ? '' : ' disabled') + '>' +
+      (x.format === 'report' ? tr('Print or save as PDF') : tr('Save')) + '</button>' +
+      '</div></div></div></div>';
 
-      '<div class="print-section">' +
-      '<h2>' + tr('Symptom details') + '</h2>' +
-      '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th><th>' + tr('Average intensity') + '</th></tr></thead><tbody>' +
-      sym.breakdown.filter(function (b) { return b.daysCount > 0; }).map(function (b) {
-        return '<tr><td>' + esc((b.parent_id ? '↳ ' : '') + b.name) + '</td><td>' + b.daysCount + '</td><td>' + b.pct + '%</td><td>' + formatIntensity(b) + '</td></tr>';
-      }).join('') +
-      '</tbody></table>' +
-      '</div>';
-
-    if (phone) phone.print();
-    else window.print();
+    rootEl.querySelector('.export-body').scrollTop = scrolled;
+    (wasIn && rootEl.querySelector(wasIn) || rootEl.querySelector('[data-format="' + x.format + '"]')).focus({ preventScroll: true });
+    if (x.format === 'picture' && hasDays) drawPicture(what);
   }
+
+  /** Made before it is asked for: a browser lets a page send a file only right after a tap. */
+  function drawPicture(what) {
+    var x = state.exporting;
+    var turn = x.turn = (x.turn || 0) + 1;
+    var isStill = function () { return state.exporting === x && x.turn === turn; };
+    x.file = null;
+    setTimeout(function () {
+      if (!isStill()) return;
+      var list = Exporter.charts(what).filter(function (c) { return x.chart === 'all' || c.id === x.chart; });
+      x.title = list.length > 0 ? list[0].title : '';
+      var picture = list.length > 0 ? Exporter.poster(list, what.period, what.compact) : null;
+      (picture ? Exporter.toPng(picture) : Promise.reject(new Error('Nothing to draw'))).then(function (blob) {
+        return blob.arrayBuffer().then(function (buffer) {
+          if (!isStill()) return;
+          x.file = new Uint8Array(buffer);
+          if (x.url) URL.revokeObjectURL(x.url);
+          x.url = URL.createObjectURL(blob);
+          document.getElementById('export-preview').innerHTML = '<img src="' + x.url + '" alt="' + esc(list.map(function (c) { return c.title; }).join(', ')) + '" />';
+          Array.prototype.forEach.call(document.querySelectorAll('.export-foot button'), function (b) { b.disabled = false; });
+        });
+      }).catch(function () {
+        if (isStill()) document.getElementById('export-preview').innerHTML = '<span>' + (picture ? tr('The picture could not be made.') : tr('More data is needed to draw a chart.')) + '</span>';
+      });
+    }, 30);
+  }
+
+  function setExport(name, value) {
+    var x = state.exporting;
+    if (name === 'period' && value === 'custom') {
+      var before = exportWhat().dates;
+      x.from = before[0] || state.today;
+      x.to = before[before.length - 1] || state.today;
+    }
+    x[name] = value;
+    x.done = '';
+    state.exportChoices = { symptoms: x.symptoms, notes: x.notes };
+    renderModal();
+  }
+
+  function saveExport(share) {
+    var x = state.exporting;
+    var what = exportWhat();
+    if (x.format === 'report') {
+      printReport(what, exportName(what));
+      return;
+    }
+    var type = EXPORT_TYPES[x.format];
+    var name = exportName(what, type[0]);
+    var content = x.format === 'picture' ? x.file
+      : x.format === 'sheet' ? Exports.toXlsx(what, what.period, state.today)
+      : new TextEncoder().encode(Exports.toCsv(what));
+    if (!share) {
+      downloadFile(name, content, type[1]);
+      if (!phone) document.getElementById('export-done').textContent = '✓ ' + tr('Downloaded: {name}', { name: name });
+    } else if (phone) {
+      phone.shareFile(name, type[1], Exports.base64(content));
+    } else {
+      navigator.share({ files: [new File([content], name, { type: type[1] })] }).catch(function (err) {
+        // Closed without choosing: nothing to say. Anything else: at least the file is there.
+        if (err.name !== 'AbortError') downloadFile(name, content, type[1]);
+      });
+    }
+  }
+
+  /** The name of the page is the one suggested for the file. */
+  function printReport(what, name) {
+    document.getElementById('print-report-area').innerHTML = Exporter.reportHtml(what);
+    if (phone) {
+      phone.print(name);
+      return;
+    }
+    var title = document.title;
+    document.title = name;
+    window.addEventListener('afterprint', function () { document.title = title; }, { once: true });
+    window.print();
+  }
+
+  /** Under a chart: opens the export with that chart ready. */
+  function exportButton(chart) {
+    return '<button type="button" class="chart-export" data-action="export-chart" data-chart="' + esc(chart) + '" title="' + tr('Save or send this chart') + '" aria-label="' + tr('Save or send this chart') + '">' + EXPORT_ICON + '</button>';
+  }
+
+  var EXPORT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
 
   /* ================= RENDER & EVENT DELEGATION ================= */
 
@@ -12637,7 +14091,7 @@ globalThis.TRACKER_SYNC = true;
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting) closeModal();
+    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -12994,7 +14448,11 @@ globalThis.TRACKER_SYNC = true;
       render();
     } else if (action === 'update-install') {
       commitTyping();
-      phone.update(true);
+      if (phone) phone.update(true);
+      else {
+        adapter.flush();
+        location.reload();
+      }
     } else if (action === 'update-later') {
       prefs.updateLater = state.update.version;
       adapter.savePrefs(prefs);
@@ -13004,10 +14462,16 @@ globalThis.TRACKER_SYNC = true;
       prefs.backupLater = state.today;
       adapter.savePrefs(prefs);
       render();
-    } else if (action === 'export-csv') {
-      downloadFile('tracker_export_' + state.today + '.csv', buildFullCsv(), 'text/csv;charset=utf-8');
-    } else if (action === 'print-report') {
-      preparePrintReport();
+    } else if (action === 'export-open') {
+      openExport('report', state.statsPeriod);
+    } else if (action === 'export-all') {
+      openExport('sheet', 'all');
+    } else if (action === 'export-chart') {
+      openExport('picture', state.statsPeriod, el.getAttribute('data-chart'));
+    } else if (action === 'export-format') {
+      setExport('format', el.getAttribute('data-format'));
+    } else if (action === 'export-save' || action === 'export-share') {
+      saveExport(action === 'export-share');
     } else if (action === 'load-demo') {
       state.picker = null;
       state.activeTab = 'today';
@@ -13167,7 +14631,7 @@ globalThis.TRACKER_SYNC = true;
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick && !state.itemMenu && !state.restoring && !state.resetting) return;
+      if (!state.modalItem && !state.scalePick && !state.itemMenu && !state.restoring && !state.resetting && !state.exporting) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -13261,7 +14725,10 @@ globalThis.TRACKER_SYNC = true;
 
     function onChange(e) {
       var id = e.target.id;
-      if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
+      if (e.target.hasAttribute('data-export')) {
+        // Empty while a date is being written.
+        if (e.target.type !== 'date' || e.target.value) setExport(e.target.getAttribute('data-export'), e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+      } else if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
         commitNumber(e.target);
       } else if (id === 'today-date-picker' && e.target.value) {
         var picked = e.target.value > state.today ? state.today : e.target.value;
@@ -13317,6 +14784,9 @@ globalThis.TRACKER_SYNC = true;
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
         if (phone) phone.setReminder(rings, ringsAt);
         share('reminder', (rings ? 'on ' : 'off ') + ringsAt);
+        render();
+      } else if (id === 'pref-updates') {
+        phone.tellUpdates(e.target.checked);
         render();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
@@ -13623,6 +15093,7 @@ globalThis.TRACKER_SYNC = true;
         return;
       }
       refreshToday(true);
+      if (!phone && !state.loading) lookForUpdate(); // the app calls resume()
       if (cloud) cloud.wake();
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
@@ -13641,7 +15112,10 @@ globalThis.TRACKER_SYNC = true;
       if (state.activeTab === 'month') render();
       else if (state.activeTab === 'today' && state.shownColumns !== homeColumns()) keepDraft(render);
     });
-    setInterval(function () { refreshToday(); }, 60000);
+    setInterval(function () {
+      refreshToday();
+      if (!state.loading && document.visibilityState === 'visible') lookForUpdate();
+    }, 60000);
 
     // First the copy saved on this device, then fresh data.
     var cached = adapter.getCachedBootstrap();

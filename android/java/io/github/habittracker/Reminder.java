@@ -24,6 +24,8 @@ public final class Reminder extends BroadcastReceiver {
         if (SHOW.equals(intent.getAction())) show(context);
         schedule(context, missedToday(new Store(context)));
         UsageJob.schedule(context);
+        UpdateJob.schedule(context);
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) UpdateJob.clear(context); // it is the new version
     }
 
     /** The phone was off, or its clock jumped, at the time of the reminder. */

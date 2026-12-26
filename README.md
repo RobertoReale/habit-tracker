@@ -12,6 +12,10 @@ A simple habit tracker: pick what you want to follow, tick it off every day, and
 | :---: | :---: |
 | <img src="docs/month.png" alt="Month grid on a PC" width="440"> | <img src="docs/numbers.png" alt="Monthly averages and charts of sleep and resting heart rate" width="440"> |
 
+| Export | A report |
+| :---: | :---: |
+| <img src="docs/export.png" alt="Choosing a report, a picture, a spreadsheet or raw data" width="260"> | <img src="docs/report.png" alt="First page of a report with charts and habits" width="440"> |
+
 *Every screenshot uses the built-in demo or sample values: no real data.*
 
 ## What you can track
@@ -31,12 +35,13 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 
 - **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Symptoms can be a plain tick or an intensity scale, 0–3 or 0–10, each with its time of day, and can have details, such as what it was about. Tap the name of a habit to edit, hide or delete it.
 - **Month**: the whole month on one page, with sleep and mood lined up with the days.
-- **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports. Can be printed to PDF.
+- **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports.
 - **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
 - **Notes**: all in one list, with search.
+- **Export**: a report to print or save as a PDF, any chart (or all of them) as a picture, every day in an Excel spreadsheet, or a CSV. You choose the period and whether notes and symptoms are included, and on a phone you can send the file straight to another app.
 - **Items**: add, rename, reorder, hide or delete items. Hiding keeps the days already logged, deleting removes them too.
-- **Settings**: language, colors, reminder, backup and restore, CSV export, older nights from Fitbit, hours from the Online Time Diary browser extension.
+- **Settings**: language, colors, reminder, backup and restore, older nights from Fitbit, hours from the Online Time Diary browser extension.
 
 ## Choose how to use it
 
@@ -68,7 +73,7 @@ For Android 14 or later. It adds a daily reminder, silent on the days you have a
 - With the sync, the copy goes straight from your device to your Google Drive, in a folder that only this app can open.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
-- The Android app uses the internet for the sync, if you turn it on, and once a day to ask GitHub whether there is a new version, without sending anything about you. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
+- The Android app uses the internet for the sync, if you turn it on, and a few times a day to ask GitHub whether there is a new version, without sending anything about you. A new version is told in the app and with a notification, which you can turn off. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
 - Browser data and backup files are **not encrypted**: anyone using your device can read them.
 
 ## Limits

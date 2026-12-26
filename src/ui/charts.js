@@ -660,7 +660,49 @@
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';
   }
 
+  /** One square per day of the year, colored by mood: a row for each month. */
+  function renderYearSvg(year, coreMap, compact) {
+    var width = compact ? 330 : 660;
+    var left = 34;
+    var step = (width - left) / 31;
+    var side = step - (compact ? 1.4 : 3);
+    var row = Math.max(step, 13.5); // room for the names of the months
+    var Seed = root.TrackerSeed;
+    var out = [];
+    root.TrackerAnalytics.MONTH_NAMES.forEach(function (_, m) {
+      out.push('<text x="0" y="' + (m * row + (row - step + side) / 2 + 4).toFixed(1) + '" fill="var(--text-dim)" font-size="11">' + esc(root.TrackerAnalytics.monthShort(m + 1)) + '</text>');
+      for (var d = 1; d <= new Date(year, m + 1, 0).getDate(); d++) {
+        var ymd = year + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        var mood = Seed.MOOD_BY_VALUE[(coreMap[ymd] || {}).mood];
+        out.push('<rect x="' + (left + (d - 1) * step).toFixed(1) + '" y="' + (m * row).toFixed(1) + '" width="' + side.toFixed(1) + '" height="' + (row - step + side).toFixed(1) +
+          '" rx="' + (compact ? 1.5 : 3) + '" fill="' + (mood ? mood.color : 'var(--border)') + '"/>');
+      }
+    });
+    return '<svg viewBox="0 0 ' + width + ' ' + (12 * row).toFixed(1) + '">' + out.join('') + '</svg>';
+  }
+
+  /**
+   * One line for each row, with its name above it.
+   * @param {Array<{name: string, pct: number, text: string}>} rows
+   */
+  function renderBarsSvg(rows, color, compact) {
+    var width = compact ? 330 : 660;
+    var most = compact ? 34 : 74;
+    var step = 34;
+    return '<svg viewBox="0 0 ' + width + ' ' + (rows.length * step) + '">' + rows.map(function (r, i) {
+      var y = i * step;
+      var name = r.name.length > most ? r.name.slice(0, most - 1).trim() + '…' : r.name;
+      var fill = Math.max(0, Math.min(100, r.pct)) / 100 * width;
+      return '<text x="0" y="' + (y + 13) + '" fill="var(--text)" font-size="12.5" font-weight="600">' + esc(name) + '</text>' +
+        '<text x="' + width + '" y="' + (y + 13) + '" text-anchor="end" fill="var(--text-muted)" font-size="12">' + esc(r.text) + '</text>' +
+        '<rect x="0" y="' + (y + 19) + '" width="' + width + '" height="7" rx="3.5" fill="var(--border)"/>' +
+        (fill > 0 ? '<rect x="0" y="' + (y + 19) + '" width="' + Math.max(7, fill).toFixed(1) + '" height="7" rx="3.5" fill="' + color + '"/>' : '');
+    }).join('') + '</svg>';
+  }
+
   var TrackerCharts = {
+    renderYearSvg: renderYearSvg,
+    renderBarsSvg: renderBarsSvg,
     groupSize: groupSize,
     renderSymptomTrendSvg: renderSymptomTrendSvg,
     renderMoodFaceSvg: renderMoodFaceSvg,
