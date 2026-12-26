@@ -12,7 +12,7 @@ a { color: #0c5f59; }
 </head>
 <body>
 <h1>Privacy</h1>
-<p>Habit Tracker is a free, open source habit tracker: a web page and an Android app. It has no server of its own, no ads and no tracking. <strong>Nobody but you receives your data, including the people who write it.</strong></p>
+<p>Habit Tracker is a free, open source habit tracker: a web page and an Android app. It has no ads and no tracking, and no server that receives your days. <strong>Nobody but you receives your data, including the people who write it.</strong></p>
 
 <h2>Where your days are</h2>
 <ul>
@@ -25,7 +25,8 @@ a { color: #0c5f59; }
 <ul>
 <li>The access asked is only <code>drive.appdata</code>: the app can read and write its own file, and cannot see anything else in your Drive.</li>
 <li>The copy goes straight from your device to Google. It is not sent to, or shared with, anyone else, and is used only to show you your days.</li>
-<li>In the browser, nothing is asked of Google until you press the sync button. From then on that browser remembers the access, which lasts one hour, and your email address, only to show it and to renew the access without asking you every time. While the page is open it asks Google Drive every few seconds whether the copy has changed. <strong>Stop syncing</strong> deletes the access and the address from that browser.</li>
+<li>In the browser, nothing is asked of Google until you press the sync button. From then on that browser remembers the access, which lasts one hour, your email address, only to show it, and a key to renew the access without asking you every time. While the page is open it asks Google Drive every few seconds whether the copy has changed. <strong>Stop syncing</strong> deletes the access, the key and the address from that browser.</li>
+<li>In the browser, a small function of this project, hosted by Cloudflare, asks Google for the access when you sign in and about once an hour. Only the code of the sign-in, the key and the access itself pass through it, never your days, your items or your email address. It saves and logs nothing: the key stays in your browser, locked so that only that function can use it. Cloudflare handles the connection, so it sees your IP address, as <a href="https://www.cloudflare.com/privacypolicy/">its privacy policy</a> explains. The Android app does not use this function.</li>
 <li><strong>Stop syncing</strong> in the settings leaves the copy in Google. To delete it, choose <strong>Start again from zero → Delete everywhere</strong>: moods, notes, items and values are erased, and what remains is only your settings and a list of what was deleted (dates and codes of the items, without their content), so that your other devices delete it too. The sync stays on. To remove the file itself, press <strong>Stop syncing</strong> on every device, then in Google Drive open <strong>Settings → Manage apps → Habit Tracker → Options → Delete hidden app data</strong>. You can take the access back at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
 </ul>
 

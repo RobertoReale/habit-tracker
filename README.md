@@ -64,7 +64,7 @@ For Android 14 or later. It adds a daily reminder, silent on the days you have a
 
 ## Privacy
 
-- The project has no server, uses no external libraries and does no tracking. The details are in the [privacy page](https://robertoreale.github.io/habit-tracker/privacy.html).
+- No server receives your days, and the project uses no external libraries and does no tracking. In the browser, a [small function](server/README.md) only renews the access to Google. The details are in the [privacy page](https://robertoreale.github.io/habit-tracker/privacy.html).
 - With the sync, the copy goes straight from your device to your Google Drive, in a folder that only this app can open.
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
