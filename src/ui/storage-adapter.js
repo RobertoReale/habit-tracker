@@ -550,6 +550,8 @@
         var db = readJson(LOCAL_DB_KEY, null);
         return isValidDb(db) ? db : newDb();
       },
+      /** False when there is nothing here, or a file that can no longer be read. */
+      hasDays: function () { return isValidDb(readJson(LOCAL_DB_KEY, null)); },
       writeDays: function (db) {
         var unsaved = memoryStore[LOCAL_DB_KEY];
         if (writeJson(LOCAL_DB_KEY, db)) return true;

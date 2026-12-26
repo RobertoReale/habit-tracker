@@ -36,10 +36,11 @@ function personalExtra(customConfig) {
 
 /**
  * The sync with Google Drive appears once "googleClientId" is in package.json. That code is public, it only
- * says which app is asking.
+ * says which app is asking. "accessServer" is the address of server/worker.mjs, or empty.
  */
 function googleJs() {
   return "globalThis.TRACKER_GOOGLE_CLIENT = '" + pkg.googleClientId + "';\n" +
+    "globalThis.TRACKER_ACCESS_SERVER = '" + pkg.accessServer + "';\n" +
     "globalThis.TRACKER_PAGE = '" + pkg.homepage + "';\n" +
     'globalThis.TRACKER_SYNC = ' + Boolean(pkg.googleClientId) + ';\n';
 }

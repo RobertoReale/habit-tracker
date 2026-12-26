@@ -310,7 +310,7 @@
       for (var xi = 0; xi < points.length; xi += step) {
         var dtStr = shortDate(points[xi].date);
         xLabels.push(
-          '<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 8) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">' + esc(dtStr) + '</text>'
+          '<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 8) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(dtStr) + '</text>'
         );
       }
     }
@@ -401,7 +401,7 @@
       var gy = padT + plotH - ((m - 1) / 4) * plotH;
       grid.push(
         '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + gy.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="10" y="' + (gy + 3.5).toFixed(1) + '" fill="var(--text-dim)" font-size="10">' + m + '</text>'
+        '<text x="10" y="' + (gy + 3.5).toFixed(1) + '" fill="var(--text-dim)" font-size="11">' + m + '</text>'
       );
     }
 
@@ -421,7 +421,7 @@
       return (
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + col + '">' +
         '<title>' + esc(tr('{day}: average {avg} ({n} days)', { day: tr(w.label), avg: decimal(w.avg.toFixed(2)), n: w.count })) + '</title></rect>' +
-        '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">' + decimal(w.avg.toFixed(1)) + (isBest ? ' ★' : '') + '</text>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">' + decimal(w.avg.toFixed(1)) + (isBest ? ' ★' : '') + '</text>' +
         label
       );
     });
@@ -472,7 +472,7 @@
       var y = yFor(h);
       grid.push(
         '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="4" y="' + (y + 3.5).toFixed(1) + '" fill="var(--text-dim)" font-size="10">' + h + 'h</text>'
+        '<text x="4" y="' + (y + 3.5).toFixed(1) + '" fill="var(--text-dim)" font-size="11">' + h + 'h</text>'
       );
     }
     var y75 = yFor(7.5);
@@ -510,7 +510,7 @@
       var step = Math.max(1, Math.ceil(series.length / (compact ? 5 : 6)));
       for (var xi = 0; xi < series.length; xi += step) {
         var lbl = shortDate(series[xi].date);
-        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10">' + esc(lbl) + '</text>');
+        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(lbl) + '</text>');
       }
     }
 
@@ -538,9 +538,9 @@
 
     var grid = [
       '<line x1="' + padL + '" y1="' + yForSleep(6).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yForSleep(6).toFixed(1) + '" stroke="var(--border)" stroke-dasharray="3 3"/>',
-      '<text x="4" y="' + (yForSleep(6) + 3).toFixed(1) + '" fill="var(--text-dim)" font-size="10">6h</text>',
+      '<text x="4" y="' + (yForSleep(6) + 3).toFixed(1) + '" fill="var(--text-dim)" font-size="11">6h</text>',
       '<line x1="' + padL + '" y1="' + yForSleep(8).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yForSleep(8).toFixed(1) + '" stroke="var(--border)" stroke-dasharray="3 3"/>',
-      '<text x="4" y="' + (yForSleep(8) + 3).toFixed(1) + '" fill="var(--text-dim)" font-size="10">8h</text>'
+      '<text x="4" y="' + (yForSleep(8) + 3).toFixed(1) + '" fill="var(--text-dim)" font-size="11">8h</text>'
     ];
 
     var segs = [];
@@ -590,7 +590,7 @@
       var step = Math.max(1, Math.ceil(dates.length / (compact ? 5 : 6)));
       for (var xi = 0; xi < dates.length; xi += step) {
         var lbl = shortDate(dates[xi]);
-        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10">' + esc(lbl) + '</text>');
+        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(lbl) + '</text>');
       }
     }
 
@@ -680,7 +680,7 @@
     for (var line = low; line <= top + step / 2; line += step) {
       out.push(
         '<line x1="' + padL + '" y1="' + yFor(line).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(line).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="' + (padL - 6) + '" y="' + (yFor(line) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="10">' + text(line) + '</text>'
+        '<text x="' + (padL - 6) + '" y="' + (yFor(line) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11">' + text(line) + '</text>'
       );
     }
     if (points.length > 1) {
@@ -694,7 +694,7 @@
     });
     var every = Math.max(1, Math.ceil(series.length / (compact ? 5 : 6)));
     for (var x = 0; x < series.length; x += every) {
-      out.push('<text x="' + xFor(x).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10">' + esc(shortDate(series[x].date)) + '</text>');
+      out.push('<text x="' + xFor(x).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(shortDate(series[x].date)) + '</text>');
     }
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';
   }

@@ -3,8 +3,9 @@
  * that Drive reserves to the app: the user does not see it among the others, and no other app can open it.
  *
  * There are two ways to reach Google: the Android app asks the phone for the access (DriveCopy.java); in the
- * browser it is the Google sign-in window, whose code is loaded only when the user asks to sync. After that the
- * page renews the access by itself, through google.html.
+ * browser it is the Google sign-in, after which the page renews the access by itself. With a server for the access
+ * (server/, `accessServer` in package.json) it does so the way Google recommends; without one, or when it does not
+ * answer, through google.html, as long as the user is signed in to Google in that browser.
  *
  * Google cannot call a page that has no server, so while the page is in front it asks every few seconds whether
  * the file has changed: a very small question, and the file is read only when the answer is yes.
@@ -27,6 +28,7 @@
   var LOOK_SLOW_MS = 10000; // the same, when nothing has changed for a while
   var ACTIVE_MS = 600000;
   var RETRY_MS = 30000;
+  var PATIENCE_MS = 60000; // for one answer: a connection may die without telling anybody
 
   /** `code`: signin (the user has to do something), offline, setup, or '' for the rest. */
   function failure(code, message) {
@@ -80,11 +82,14 @@
    *   store        { read(key), write(key, value), remove(key) }
    *   mayLeave()   the page can go to Google and back without disturbing the user
    *   beforeLeaving()  it is about to
+   * @param {string} [server] the address of server/worker.mjs
    */
-  function browserLink(clientId, host) {
+  function browserLink(clientId, host, server) {
     var fileId = ''; // looked for at every reading, so a duplicate does not last
     var mark = ''; // of the content last read or written here
+    var turn = 0; // of the reading or writing on its way: one given up on may still end, and its mark is an old one
     var renewing = null;
+    var back = null; // the sign-in to finish, when the page has just come back from Google
 
     /**
      * What this browser remembers of the access, the same for all its tabs:
@@ -93,6 +98,8 @@
      *   relay          google.html is known to Google: seen working
      *   asked          the code sent with the last trip to Google, to recognise the answer
      *   stuck          that trip was useless: only a click can help
+     *   key            the lasting permission, locked by the server: only the server can use it
+     *   serverFailed   when the sign-in through the server did not work: for a day the window of Google is used
      */
     function access() { return host.store.read(ACCESS_KEY) || {}; }
 
@@ -110,12 +117,35 @@
       return Boolean(a.token) && a.until > Date.now();
     }
 
-    /** The address where Google answers at once, without showing anything: with the access, or with a refusal. */
-    function quietAddress(code) {
+    function googleAddress(what, code) {
       var email = access().email;
-      return 'https://accounts.google.com/o/oauth2/v2/auth?response_type=token&prompt=none&client_id=' + encodeURIComponent(clientId) +
+      return 'https://accounts.google.com/o/oauth2/v2/auth?' + what + '&client_id=' + encodeURIComponent(clientId) +
         '&scope=' + encodeURIComponent(SCOPE) + '&redirect_uri=' + encodeURIComponent(new URL('google.html', root.location.href).href) +
         '&state=' + code + (email ? '&login_hint=' + encodeURIComponent(email) : '');
+    }
+
+    /** The address where Google answers at once, without showing anything: with the access, or with a refusal. */
+    function quietAddress(code) {
+      return googleAddress('response_type=token&prompt=none', code);
+    }
+
+    /** `ask` is { code } or { key }, see server/worker.mjs. */
+    function askServer(ask) {
+      // As plain text the browser sends it at once, without asking the server for permission first.
+      return fetch(server, { method: 'POST', body: JSON.stringify(ask), headers: { 'Content-Type': 'text/plain' } }).then(function (res) {
+        return res.json().then(function (got) {
+          if (!res.ok || !got.access_token) throw failure(got.error === 'signin' ? 'signin' : '', 'The server for the access does not answer.');
+          keepToken(got);
+          if (got.key) remember({ key: got.key });
+        });
+      });
+    }
+
+    /** So a page without a network is not sent to an address that cannot open. */
+    function reachGoogle() {
+      return fetch('https://accounts.google.com/', { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }).catch(function () {
+        throw failure('offline');
+      });
     }
 
     function randomCode() {
@@ -161,7 +191,7 @@
       var a = access();
       if (!a.relay || a.stuck || !host.mayLeave()) return false;
       var code = randomCode();
-      remember({ asked: code, stuck: true }); // no longer stuck when the access arrives
+      remember({ asked: code, stuck: true, signingIn: false }); // no longer stuck when the access arrives
       host.beforeLeaving();
       root.location.assign(quietAddress(code));
       return true;
@@ -171,14 +201,30 @@
       var answer = host.store.read(ANSWER_KEY);
       if (!answer) return;
       host.store.remove(ANSWER_KEY);
-      if (access().asked && answer.state === access().asked && answer.access_token) keepToken(answer);
+      if (!access().asked || answer.state !== access().asked) return;
+      if (answer.access_token) keepToken(answer);
+      else if (access().signingIn) back = answer.code ? signedIn(answer.code) : Promise.reject(failure('signin', answer.error));
+      remember({ asked: '', signingIn: false });
+      if (back) back.catch(function () {}); // told when connect() asks for it
+    }
+
+    function signedIn(code) {
+      return askServer({ code: code }).then(whoIsIt, function (err) {
+        remember({ serverFailed: Date.now() });
+        throw err;
+      });
     }
 
     function renew() {
       if (!renewing) {
-        renewing = askInFrame().catch(function (err) {
-          if (askWithPage()) return new Promise(function () {}); // the page is about to go
-          throw err;
+        renewing = (server && access().key ? askServer({ key: access().key }).catch(function (err) {
+          if (err.code === 'signin') remember({ key: '' }); // no longer valid
+          return askInFrame();
+        }) : askInFrame()).catch(function (err) {
+          return reachGoogle().then(function () {
+            if (askWithPage()) return new Promise(function () {}); // the page is about to go
+            throw err;
+          });
         });
         renewing.then(forget, forget);
       }
@@ -201,8 +247,34 @@
       });
     }
 
-    /** Opens the window of Google, so it must follow a click. */
+    /** After a click. With the server the whole page goes to Google and back, and signIn() is asked again there. */
     function signIn() {
+      if (back) {
+        var answer = back;
+        back = null;
+        return answer;
+      }
+      if (!server || Date.now() - (access().serverFailed || 0) < 86400000) return signInWindow();
+      return reachGoogle().then(function () {
+        var code = randomCode();
+        remember({ asked: code, signingIn: true });
+        host.beforeLeaving();
+        root.location.assign(googleAddress('response_type=code&access_type=offline&prompt=consent', code));
+        return new Promise(function () {}); // the page is about to go
+      });
+    }
+
+    /** Only to show it, and to renew without questions. */
+    function whoIsIt() {
+      return call(ABOUT + '?fields=user(emailAddress)').then(function (text) {
+        var email = JSON.parse(text).user.emailAddress || '';
+        remember({ email: email });
+        return email;
+      }).catch(function () { return access().email || ''; });
+    }
+
+    /** The window of Google, whose code is loaded only now. */
+    function signInWindow() {
       return loadGoogle().then(function () {
         return new Promise(function (resolve, reject) {
           root.google.accounts.oauth2.initTokenClient({
@@ -217,13 +289,7 @@
             error_callback: function (err) { reject(failure('signin', err && err.message)); }
           }).requestAccessToken(Object.assign({ prompt: '' }, access().email ? { login_hint: access().email } : {}));
         });
-      }).then(function () {
-        return call(ABOUT + '?fields=user(emailAddress)').then(function (text) {
-          var email = JSON.parse(text).user.emailAddress || '';
-          remember({ email: email });
-          return email;
-        }).catch(function () { return access().email || ''; }); // only to show it, and to renew without questions
-      });
+      }).then(whoIsIt);
     }
 
     function call(url, options, isRetry) {
@@ -250,12 +316,12 @@
     }
 
     /** The oldest one, if two devices created it at the same moment: so all of them choose the same. */
-    function findFile() {
+    function findFile(mine) {
       return call(FILES + '?spaces=appDataFolder&orderBy=createdTime&pageSize=1&fields=files(id,' + MARK + ')&q=' + encodeURIComponent("name='" + FILE_NAME + "' and trashed=false"))
         .then(function (text) {
           var found = JSON.parse(text).files[0];
           fileId = found ? found.id : '';
-          mark = found ? markOf(found) : ''; // before the content: a change in between is seen at the next look
+          if (mine === turn) mark = found ? markOf(found) : ''; // before the content: a change in between is seen at the next look
           link.where = fileId;
           return fileId;
         });
@@ -266,6 +332,7 @@
     var link = {
       where: '',
       connect: signIn,
+      isBack: function () { return Boolean(back); },
       disconnect: function () {
         host.store.remove(ACCESS_KEY);
         fileId = '';
@@ -277,20 +344,21 @@
         return call(FILES + '/' + fileId + '?fields=' + MARK).then(function (text) { return markOf(JSON.parse(text)) !== mark; });
       },
       read: function () {
-        return findFile().then(function (id) { return id ? call(FILES + '/' + id + '?alt=media') : ''; });
+        return findFile(++turn).then(function (id) { return id ? call(FILES + '/' + id + '?alt=media') : ''; });
       },
       write: function (text) {
-        return Promise.resolve(fileId || findFile()).then(function (id) {
+        var mine = ++turn;
+        return Promise.resolve(fileId || findFile(mine)).then(function (id) {
           if (id) return id;
           return call(FILES + '?fields=id', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'] })
-          }).then(findFile);
+          }).then(function () { return findFile(mine); });
         }).then(function (id) {
           return call(UPLOAD + '/' + id + '?uploadType=media&fields=' + MARK, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text });
         }).then(function (text) {
-          mark = markOf(JSON.parse(text));
+          if (mine === turn) mark = markOf(JSON.parse(text));
         });
       }
     };
@@ -306,6 +374,7 @@
    *   readDays()     the days of this device, with the settings that follow the user
    *   takeSettings(settings)  the same settings, as they are now on all the devices
    *   writeDays(db)  → false if they cannot be saved
+   *   hasDays()      false if they are missing or can no longer be read
    *   isEmpty()      nothing logged here yet
    *   isBusy()       not now: the user is choosing the items, typing or answering a question
    *   isVisible()    the page is in front
@@ -326,6 +395,26 @@
     var beat = null;
     var round = 0; // changes when the user stops: what is still on its way is dropped
 
+    /** An answer, or a failure after a while: without it, one lost answer would stop the sync until the next start. */
+    function patiently(answer) {
+      return new Promise(function (resolve, reject) {
+        var limit = setTimeout(function () { reject(failure('offline')); }, PATIENCE_MS);
+        answer.then(resolve, reject).then(function () { clearTimeout(limit); });
+      });
+    }
+
+    /**
+     * Days that vanished or can no longer be read were not deleted by the user: they come back from the last ones
+     * seen, before anybody takes the empty list for the true one.
+     */
+    function recover() {
+      var seen = saved.on && !saved.first && !host.hasDays() && host.store.read(SEEN_KEY);
+      if (!seen || !Sync.hasContent(seen)) return;
+      var db = Sync.inflate(seen);
+      delete db.settings;
+      host.writeDays(db);
+    }
+
     function save() {
       if (saved.on) host.store.write(STATE_KEY, saved);
       else host.store.remove(STATE_KEY);
@@ -335,6 +424,7 @@
     /** What changed here since the last time, with its time. Also offline, so the times are true. */
     function look() {
       dirty = false;
+      recover();
       var seen = host.store.read(SEEN_KEY) || {};
       var now = Sync.stamp(seen, Sync.flatten(host.readDays(), host.originalName), Date.now());
       host.store.write(SEEN_KEY, now);
@@ -351,13 +441,14 @@
       }
       if (running) {
         again = true;
+        if (!saved.first) look(); // the times of the changes stay true, even if the answer takes long
         return running;
       }
       clearTimeout(timer);
       var mine = round;
       asked = Date.now();
       if (!saved.first) look();
-      running = link.read().then(function (text) {
+      running = patiently(link.read()).then(function (text) {
         if (mine !== round) return null;
         var theirs = Sync.decode(text);
         if (saved.where && link.where && saved.where !== link.where) {
@@ -384,7 +475,13 @@
         }
         delete saved.first;
         save();
-        return Sync.encode(all) === Sync.encode(theirs) ? null : link.write(Sync.encode(all));
+        if (Sync.encode(all) === Sync.encode(theirs)) return null;
+        // Another device may have written since the reading: then its changes are read first.
+        return patiently(text ? link.changed() : Promise.resolve(false)).then(function (isNew) {
+          if (mine !== round) return null;
+          if (isNew) again = true;
+          else return patiently(link.write(Sync.encode(all)));
+        });
       }).then(function () {
         if (mine !== round) return;
         if (link.where) saved.where = link.where; // the file may have been created just now
@@ -423,7 +520,7 @@
     function lookThere() {
       if (!saved.on || running || !host.isVisible()) return Promise.resolve();
       if (problem) return Date.now() - asked > RETRY_MS ? sync() : Promise.resolve();
-      return link.changed().then(function (isNew) {
+      return patiently(link.changed()).then(function (isNew) {
         if (isNew) return sync();
       }, function (err) {
         if (!saved.on || running || (err.code !== 'signin' && err.code !== 'offline')) return; // the next one may go well
@@ -432,6 +529,8 @@
         host.onStatus();
       });
     }
+
+    recover();
 
     return {
       status: function () {
@@ -458,7 +557,7 @@
         var mine = ++round;
         clearTimeout(timer);
         // A write on its way must not arrive after this one.
-        running = Promise.resolve(running).then(function () { return link.read(); }).then(function (text) {
+        running = Promise.resolve(running).then(function () { return patiently(link.read()); }).then(function (text) {
           var theirs = {};
           try {
             theirs = Sync.decode(text);
@@ -466,7 +565,7 @@
             // not readable: starting again is the way out
           }
           var all = Sync.replace(Sync.merge(look(), theirs), Sync.flatten(db, host.originalName), Date.now());
-          return link.write(Sync.encode(all)).then(function () {
+          return patiently(link.write(Sync.encode(all))).then(function () {
             if (mine !== round) return;
             host.store.write(SEEN_KEY, all);
             if (link.where) saved.where = link.where;
@@ -522,7 +621,9 @@
         active = Date.now();
         if (saved.on && (problem || Date.now() - asked > 2000)) sync();
       },
-      answer: link.answer
+      answer: link.answer,
+      /** The page has just come back from the sign-in of Google: connect() finishes it. */
+      isBack: function () { return Boolean(link.isBack) && link.isBack(); }
     };
   }
 

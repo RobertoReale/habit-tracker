@@ -865,3 +865,12 @@ test('Two sets of data put together: a deleted automatic value stays deleted, an
   all = analytics.mergeBackups(set('scale_0_3', gone), set('scale_0_10', {}, 8));
   assert.deepEqual(all.dailyLog.map(function (l) { return l.value; }), [70, 3]);
 });
+
+test('Each symptom has its own time of day; the one for the whole day of older versions counts for all', function () {
+  var core = { symptom_time: 'sym_a=morning sym_ab=night' };
+  assert.deepEqual(['sym_a', 'sym_ab', 'sym_b'].map(function (id) { return analytics.symptomTime(core, id); }), ['morning', 'night', '']);
+  assert.equal(analytics.symptomTime({ symptom_time: 'evening' }, 'sym_b'), 'evening');
+  assert.equal(analytics.symptomTime({ symptom_time: 'whenever' }, 'sym_b'), '');
+  assert.equal(analytics.withSymptomTime({ symptom_time: 'evening' }, 'sym_a', 'night', ['sym_a', 'sym_b']), 'sym_a=night sym_b=evening');
+  assert.equal(analytics.withSymptomTime(core, 'sym_a', '', ['sym_a', 'sym_ab']), 'sym_ab=night');
+});

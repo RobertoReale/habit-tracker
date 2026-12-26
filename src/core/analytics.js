@@ -25,6 +25,27 @@
     { key: 'night', label: 'Night' }
   ];
 
+  /**
+   * When each symptom of a day was: "sym_a=morning sym_b=night". The older versions kept one moment for the
+   * whole day ("morning"), which counts for all its symptoms.
+   */
+  function symptomTime(core, itemId) {
+    var text = String((core && core.symptom_time) || '').trim().toLowerCase();
+    var pairs = text.indexOf('=') === -1 ? null : text.split(/\s+/);
+    var moment = pairs
+      ? pairs.reduce(function (found, p) { return p.indexOf(String(itemId).toLowerCase() + '=') === 0 ? p.split('=')[1] : found; }, '')
+      : text;
+    return TIMES_OF_DAY.some(function (t) { return t.key === moment; }) ? moment : '';
+  }
+
+  /** The text with this moment for this symptom ('' for none), of all those of the day: the others stay as they are. */
+  function withSymptomTime(core, itemId, moment, allIds) {
+    return allIds.map(function (id) {
+      var m = id === itemId ? moment : symptomTime(core, id);
+      return m ? id + '=' + m : '';
+    }).filter(Boolean).join(' ');
+  }
+
   // How far back the values sent by the phone app may go.
   var PHONE_DAYS = 14;
 
@@ -1615,8 +1636,8 @@
         intensitySum += level;
         intensityCount++;
 
-        var mom = core.symptom_time ? String(core.symptom_time).toLowerCase().trim() : '';
-        if (momentCounts.hasOwnProperty(mom)) {
+        var mom = symptomTime(core, symptomId);
+        if (mom) {
           momentCounts[mom]++;
           recordedTimeCount++;
         }
@@ -1863,7 +1884,7 @@
       return {
         date: d,
         level: Number(dayLog[symptomId] || 0),
-        time: core.symptom_time ? String(core.symptom_time) : '',
+        time: symptomTime(core, symptomId),
         context: core.symptom_context ? String(core.symptom_context) : '',
         mood: hasValue(core.mood) ? Number(core.mood) : null,
         sleepHours: hasValue(core.sleep_hours) ? Number(core.sleep_hours) : null,
@@ -2412,6 +2433,8 @@
     monthShort: monthShort,
     WEEKDAY_SHORT: WEEKDAY_SHORT,
     TIMES_OF_DAY: TIMES_OF_DAY,
+    symptomTime: symptomTime,
+    withSymptomTime: withSymptomTime,
     hasValue: hasValue,
     parseYMD: parseYMD,
     formatYMD: formatYMD,

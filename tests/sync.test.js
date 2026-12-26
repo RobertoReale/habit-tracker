@@ -64,7 +64,7 @@ function createDevice(drive, db) {
   }
   /** Runs the timer that asks Google every few seconds. */
   device.tick = async function () {
-    var i = timers.findIndex(function (t) { return t && t.ms >= 3000; });
+    var i = timers.findIndex(function (t) { return t && t.ms >= 3000 && t.ms <= 10000; });
     var timer = timers[i];
     timers[i] = null;
     timer.run();
@@ -86,9 +86,11 @@ function createDevice(drive, db) {
     readDays: function () { return Object.assign(plain(device.db), { settings: plain(device.settings) }); },
     takeSettings: function (settings) { Object.assign(device.settings, plain(settings)); },
     isVisible: function () { return device.visible; },
+    hasDays: function () { return !device.lost; },
     writeDays: function (next) {
       if (device.full) return false;
       device.db = plain(next);
+      device.lost = false;
       return true;
     },
     isEmpty: function () { return device.db.dailyCore.length + device.db.dailyLog.length === 0; },
@@ -144,7 +146,8 @@ test('A file that is not understood is an error, never an empty one', function (
   var odd = Sync.decode(JSON.stringify({ format: 'habit-tracker-sync', version: 1, data: {
     'day|2026-12-01|mood': [5, 3], 'day|2026-12-01|other': [5, 3], 'item|"><b>': [5, item('x')], 'log|x|a': [5, 1], 'log|2026-12-01|a': ['5', 1], 'day|2026-12-02|mood': [5, {}]
   } }));
-  assert.deepEqual(Object.keys(odd), ['day|2026-12-01|mood']);
+  assert.deepEqual(Object.keys(odd), ['day|2026-12-01|mood', 'day|2026-12-01|other']);
+  assert.equal(Sync.inflate(odd).dailyCore[0].other, undefined, 'kept for the newer versions, not used');
 });
 
 test('A new device takes what is in Google instead of adding the list it started with', async function () {
@@ -573,6 +576,11 @@ function createBrowser(answers, options) {
     addEventListener: function (type, cb) { listeners.push(cb); },
     removeEventListener: function (type, cb) { listeners = listeners.filter(function (l) { return l !== cb; }); },
     fetch: function (url, o) {
+      if (url === 'https://accounts.google.com/') return options && options.unreachable ? Promise.reject(new Error('no network')) : Promise.resolve({});
+      if (url === 'https://server.example/') {
+        var said = options.server(JSON.parse(o.body));
+        return Promise.resolve({ ok: said.status === 200, json: function () { return Promise.resolve(said.body); } });
+      }
       out.calls.push(o.headers.Authorization);
       var status = out.refuse > 0 ? (out.refuse--, 401) : 200;
       return Promise.resolve({ status: status, ok: status === 200, text: function () { return Promise.resolve('{"files":[]}'); } });
@@ -608,7 +616,7 @@ function createBrowser(answers, options) {
       },
       mayLeave: function () { return !(options && options.busy); },
       beforeLeaving: function () {}
-    });
+    }, options && options.server ? 'https://server.example/' : '');
     return out;
   };
   out.access = function () { return JSON.parse(files.tracker_google_access_v1 || '{}'); };
@@ -671,6 +679,113 @@ test('The page never goes to Google when its address there is not registered, or
   var busy = createBrowser([{ error: 'interaction_required' }], { busy: true });
   await assert.rejects(busy.link.read(), function (err) { return err.code === 'signin'; });
   assert.equal(busy.trips.length, 0);
+});
+
+test('What a newer version added travels through a device that does not know it', function () {
+  var file = JSON.stringify({ format: 'habit-tracker-sync', version: 1, data: {
+    'item|a': [5000, Object.assign(plain(item('a')), { item_id: undefined, icon: 'sun' })],
+    'day|2026-12-20|mood': [5000, 4],
+    'day|2026-12-20|energy': [5000, 3],
+    'photo|2026-12-20|x': [5000, { url: 'y' }]
+  } });
+  var state = Sync.decode(file);
+  var db = Sync.inflate(state);
+  assert.equal(db.dailyCore[0].energy, undefined);
+  db.configItems[0].name = 'New name';
+  db.dailyCore = [];
+  var next = Sync.stamp(state, Sync.flatten(db), 9000);
+  assert.deepEqual(next['day|2026-12-20|mood'], [9000, null]);
+  assert.deepEqual(next['day|2026-12-20|energy'], [5000, 3]);
+  assert.deepEqual(next['photo|2026-12-20|x'], [5000, { url: 'y' }]);
+  assert.equal(next['item|a'][1].name, 'New name');
+  assert.equal(next['item|a'][1].icon, 'sun');
+  assert.deepEqual(Sync.decode(Sync.encode(next)), next);
+  assert.equal(Sync.replace(next, {}, 9500)['photo|2026-12-20|x'][1], null, 'starting again deletes it too');
+});
+
+test('Days that can no longer be read come back, instead of being deleted everywhere', async function () {
+  var drive = createDrive();
+  var phone = createDevice(drive);
+  phone.set('2026-12-20', { mood: 4, note: 'kept' });
+  await phone.cloud.connect();
+  var before = drive.text;
+  phone.db = emptyDb();
+  phone.lost = true;
+  drive.online = false;
+  await phone.cloud.sync();
+  assert.equal(phone.get('2026-12-20').note, 'kept');
+  drive.online = true;
+  await phone.cloud.sync();
+  assert.equal(drive.text, before);
+});
+
+test('A file changed since the reading is read again, not written over', async function () {
+  var drive = createDrive();
+  var phone = createDevice(drive);
+  var pc = createDevice(drive);
+  await phone.cloud.connect();
+  await pc.cloud.connect();
+  pc.set('2026-12-20', { mood: 2 });
+  phone.set('2026-12-20', { note: 'mine' });
+  var read = pc.link.read;
+  pc.link.read = function () {
+    pc.link.read = read;
+    return read().then(function (text) { return phone.cloud.sync().then(function () { return text; }); });
+  };
+  var written = [];
+  var write = pc.link.write;
+  pc.link.write = function (text) { written.push(text); return write(text); };
+  await pc.cloud.sync();
+  assert.equal(written.length, 1);
+  assert.match(written[0], /mine/);
+});
+
+test('With the server the access is renewed through it; without an answer from it, as before', async function () {
+  var asked = [];
+  var answer = { status: 200, body: { access_token: 'new', expires_in: 3599 } };
+  var start = { tracker_google_access_v1: JSON.stringify({ key: 'locked' }) };
+  var b = createBrowser([{ access_token: 'frame' }], { busy: true, files: start, server: function (ask) { asked.push(ask); return answer; } });
+  await b.link.read();
+  assert.deepEqual(asked, [{ key: 'locked' }]);
+  assert.equal(b.calls[0], 'Bearer new');
+  assert.equal(b.frames.length, 0);
+
+  b.now += 3600000;
+  answer = { status: 502, body: { error: 'google' } };
+  await b.link.read();
+  assert.equal(b.frames.length, 1);
+  assert.equal(b.access().key, 'locked', 'the next time it may work');
+
+  b.now += 3600000;
+  answer = { status: 400, body: { error: 'signin' } };
+  await assert.rejects(b.link.read(), function (err) { return err.code === 'signin'; });
+  assert.equal(b.access().key, '');
+});
+
+test('The sign-in with the server goes to Google and back, and an answer nobody asked for is not taken', async function () {
+  var asked = [];
+  var b = createBrowser([], { server: function (ask) { asked.push(ask); return { status: 200, body: { access_token: 'one', expires_in: 3599, key: 'locked' } }; } });
+  b.link.connect(); // the page is about to go: no answer
+  for (var i = 0; i < 10; i++) await new Promise(setImmediate);
+  var url = b.trips[0].searchParams;
+  assert.deepEqual([url.get('response_type'), url.get('access_type'), url.get('prompt')], ['code', 'offline', 'consent']);
+
+  b.files.tracker_google_answer_v1 = JSON.stringify({ code: 'evil', state: 'x' });
+  assert.equal(b.open().link.isBack(), false);
+  assert.equal(asked.length, 0);
+  b.files.tracker_google_answer_v1 = JSON.stringify({ code: 'good', state: url.get('state') });
+  assert.equal(b.open().link.isBack(), true);
+  await b.link.connect();
+  assert.deepEqual(asked, [{ code: 'good' }]);
+  assert.equal(b.access().key, 'locked');
+  assert.equal(b.link.isBack(), false);
+  assert.equal(b.open().link.isBack(), false, 'only once');
+});
+
+test('Without a network the page does not leave for Google', async function () {
+  var b = createBrowser([null], { files: { tracker_google_access_v1: JSON.stringify({ relay: true }) }, unreachable: true });
+  await assert.rejects(b.link.read(), function (err) { return err.code === 'offline'; });
+  assert.equal(b.trips.length, 0);
 });
 
 test('Many random changes on three devices, often offline or at the same moment, end up the same everywhere', async function () {

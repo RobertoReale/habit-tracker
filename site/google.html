@@ -10,11 +10,13 @@
 </head>
 <body>
 <script>
-// Google sends the access here when the tracker renews it without a click (see browserLink in src/ui/cloud.js).
-// It is after the "#", so it does not reach any server, and it is taken out of the address at once.
+// Google sends its answer here (see browserLink in src/ui/cloud.js): the access, after the "#" so it does not reach
+// any server, or after a sign-in a code, of no use without the secret of server/. It leaves the address at once.
 (function () {
   var answer = {};
-  new URLSearchParams(location.hash.slice(1)).forEach(function (value, key) { answer[key] = value; });
+  [location.search, location.hash].forEach(function (part) {
+    new URLSearchParams(part.slice(1)).forEach(function (value, key) { answer[key] = value; });
+  });
   history.replaceState(null, '', location.pathname);
   if (window.parent !== window) {
     window.parent.postMessage({ trackerGoogle: answer }, location.origin);

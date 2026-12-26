@@ -22,6 +22,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The copy of the days in the user's Google Drive, in the folder reserved to this app: it cannot see any other
@@ -158,7 +159,15 @@ final class DriveCopy {
         AccountManagerFuture<Bundle> asked = ask
             ? accounts.getAuthToken(who, ACCESS, null, activity, null, null)
             : accounts.getAuthToken(who, ACCESS, null, false, null, null);
-        String token = asked.getResult().getString(AccountManager.KEY_AUTHTOKEN);
+        long start = System.nanoTime();
+        String token;
+        try {
+            token = (ask ? asked.getResult() : asked.getResult(TIMEOUT, TimeUnit.MILLISECONDS)).getString(AccountManager.KEY_AUTHTOKEN);
+        } catch (OperationCanceledException e) {
+            // Android gives the same error when the time is up: then it is the network, not the user who has to sign in.
+            if (!ask && System.nanoTime() - start > TimeUnit.MILLISECONDS.toNanos(TIMEOUT - 500)) throw new IOException(e);
+            throw e;
+        }
         if (token == null) throw new OperationCanceledException();
         return token;
     }

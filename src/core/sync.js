@@ -4,6 +4,8 @@
  *
  * Every value has a key and the time it changed: { key: [time, value] }, where a null value was deleted. One that
  * nobody typed is [time, value, 1]. The settings (`pref|…`) are never deleted: a device without one leaves it alone.
+ * What a newer version may add, and this one does not know, travels along untouched: the devices are not all updated
+ * on the same day.
  * Putting two of these together keeps the newest of each key, so the order in which the devices write, or a
  * write lost because two of them wrote at the same moment, does not matter: the next time they agree again.
  *
@@ -105,6 +107,18 @@
     return key.indexOf('pref|') === 0;
   }
 
+  /** Something this version reads and writes. The rest comes from a newer one. */
+  function isKnown(key) {
+    var parts = key.split('|');
+    if (parts[0] === 'day') return parts[2] === 'sleep' || parts[2] === 'calm' || CORE_FIELDS.indexOf(parts[2]) !== -1;
+    return ['item', 'pref', 'log', 'auto', 'typed'].indexOf(parts[0]) !== -1;
+  }
+
+  /** An item with also the fields that only a newer version knows. */
+  function withOldFields(old, value) {
+    return old && old[1] && typeof old[1] === 'object' && !Array.isArray(old[1]) && typeof value === 'object' ? Object.assign({}, old[1], value) : value;
+  }
+
   /** The state with what changed in the days since then. The state given is not touched. */
   function stamp(state, flat, now) {
     var isFirst = Object.keys(state).length === 0;
@@ -113,14 +127,15 @@
       var old = state[key];
       var time = flat[key].time;
       var isAuto = time === AUTOMATIC;
-      if (old && same(old[1], flat[key].value) && (isAuto || !old[2])) return;
+      var value = key.indexOf('item|') === 0 ? withOldFields(old, flat[key].value) : flat[key].value;
+      if (old && same(old[1], value) && (isAuto || !old[2])) return;
       if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
-      out[key] = entry(time, flat[key].value, isAuto);
+      out[key] = entry(time, value, isAuto);
     });
     Object.keys(state).forEach(function (key) {
-      if (!flat[key] && state[key][1] !== null && !isSetting(key)) out[key] = [Math.max(now, state[key][0] + 1), null];
+      if (!flat[key] && state[key][1] !== null && !isSetting(key) && isKnown(key)) out[key] = [Math.max(now, state[key][0] + 1), null];
     });
     return out;
   }
@@ -158,6 +173,9 @@
   /** The state with only these days, for all the devices: they win over everything known so far. The settings stay. */
   function replace(state, flat, now) {
     var out = stamp(state, {}, now);
+    Object.keys(out).forEach(function (key) {
+      if (!isKnown(key) && out[key][1] !== null) out[key] = [Math.max(now, out[key][0] + 1), null];
+    });
     Object.keys(flat).forEach(function (key) {
       out[key] = entry(out[key] ? Math.max(now, out[key][0] + 1) : now, flat[key].value, flat[key].time === AUTOMATIC);
     });
@@ -183,7 +201,7 @@
     Object.keys(state).sort().forEach(function (key) {
       var time = state[key][0];
       var value = state[key][1];
-      if (value === null) return;
+      if (value === null || !isKnown(key)) return;
       var parts = key.split('|');
       var isAuto = Boolean(state[key][2]);
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
@@ -243,6 +261,7 @@
     if (!Array.isArray(entry) || (entry.length !== 2 && !(entry.length === 3 && entry[2] === 1)) || typeof entry[0] !== 'number' || !(entry[0] > 0 && entry[0] < 8e15)) return false;
     var value = entry[1];
     if (/^pref\|\w+$/.test(key)) return value !== undefined;
+    if (!isKnown(key)) return /^[\w-]+(\|[^|]+)*$/.test(key);
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
     var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
@@ -274,7 +293,7 @@
 
   /** Something to show: at least one item or one day. */
   function hasContent(state) {
-    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key); });
+    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key) && isKnown(key); });
   }
 
   var TrackerSync = {
