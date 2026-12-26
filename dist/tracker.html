@@ -1375,6 +1375,14 @@ a {
   flex-wrap: wrap;
 }
 
+.impact-name,
+.kpi-label,
+.kpi-sub,
+.card-title,
+.sym-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
 .impact-name {
   font-weight: 700;
   font-size: 13.5px;
@@ -3023,8 +3031,8 @@ button.habit-name:hover > span {
     background: var(--surface-2);
   }
   .stats-head .subtab-btn {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 0 auto;
+    white-space: nowrap;
     padding: 4px 6px;
     border-color: transparent;
     border-radius: 9px;
@@ -3231,7 +3239,21 @@ button.habit-name:hover > span {
   }
 }
 
+@media (max-width: 430px) {
+  .stats-head .subtab-btn {
+    padding: 4px 3px;
+    font-size: 12px;
+  }
+}
+
 @media (max-width: 350px) {
+  .stats-head .subtabs-row {
+    gap: 1px;
+  }
+  .stats-head .subtab-btn {
+    padding: 4px 1px;
+    font-size: 11px;
+  }
   .mood-row {
     gap: 5px;
   }
@@ -3251,9 +3273,6 @@ button.habit-name:hover > span {
   .sym-table tr {
     grid-template-columns: minmax(0, 1fr) 60px 20px 36px;
     gap: 6px;
-  }
-  .sym-table td {
-    overflow-wrap: anywhere;
   }
 }
 
@@ -3363,7 +3382,7 @@ button.habit-name:hover > span {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.7.0';
+    globalThis.TRACKER_VERSION = '1.7.1';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -3681,7 +3700,7 @@ globalThis.TRACKER_SYNC = true;
     'Average of the days that have a value': 'Media dei giorni che hanno un valore',
     'From {min} to {max}': 'Da {min} a {max}',
     'from {date}': 'dal {date}',
-    'average of the week': 'media della settimana',
+    'average of {n} days': 'media di {n} giorni',
     'No sleep or other numbers in this period.': 'Né sonno né altri numeri in questo periodo.',
     'With more or less sleep': 'Dormendo di più o di meno',
     'Nights': 'Notti',
@@ -3707,7 +3726,9 @@ globalThis.TRACKER_SYNC = true;
     'Nothing clear yet in this period.': 'Ancora niente di chiaro in questo periodo.',
     'When things go better': 'Quando va meglio',
     'When things go worse': 'Quando va peggio',
-    'Little data or no difference': 'Pochi dati o nessuna differenza',
+    'Could be chance': 'Può essere un caso',
+    'Line = hours of sleep · Orange bars = how often there was {name}': 'Linea = ore di sonno · Barre arancioni = quanto spesso c’era {name}',
+    'Little data, or no clear difference': 'Pochi dati o nessuna differenza chiara',
     'Little data': 'Pochi dati',
     'last night': 'stanotte',
     'Last night': 'Stanotte',
@@ -3722,7 +3743,6 @@ globalThis.TRACKER_SYNC = true;
     'intensity': 'intensità',
     'Never present': 'Mai presenti',
     'Linked to more or fewer symptoms': 'Legati a più o meno sintomi',
-    'At least 3 days with and 3 without the same factor are needed.': 'Servono almeno 3 giorni con e 3 senza lo stesso fattore.',
     'fewer symptoms': 'meno sintomi',
     'more symptoms': 'più sintomi',
     'symptom total {a} with, {b} without ({x}/{y} days)': 'totale dei sintomi {a} con, {b} senza ({x}/{y} giorni)',
@@ -4019,6 +4039,11 @@ globalThis.TRACKER_SYNC = true;
     'Resting heart rate': 'Battito a riposo',
     'Good workout, quiet evening.': 'Buon allenamento, serata tranquilla.',
     'Finished a chapter.': 'Finito un capitolo.',
+    'Tired at first, better after the gym.': 'Stanco all’inizio, meglio dopo l’allenamento.',
+    'Walked home instead of taking the bus.': 'A casa a piedi invece che in autobus.',
+    'Started a new book.': 'Iniziato un libro nuovo.',
+    'Got a lot done this morning.': 'Mattina molto produttiva.',
+    'Coffee with an old friend.': 'Un caffè con un vecchio amico.',
     'Long walk in the park.': 'Lunga passeggiata al parco.',
     'Dinner with friends.': 'Cena con gli amici.',
     'Busy day at work.': 'Giornata piena al lavoro.',
@@ -4243,8 +4268,8 @@ globalThis.TRACKER_SYNC = true;
     return found ? found.name : '';
   }
 
-  /** Everything that can be picked: the items in `base` plus the suggestions it lacks. */
-  function withSuggestions(base) {
+  /** Everything that can be picked: the items in `base` plus the suggestions it lacks; `isPublic` leaves out a list of your own. */
+  function withSuggestions(base, isPublic) {
     var out = base.map(function (v) { return Object.assign({}, v); });
     var known = {};
     out.forEach(function (v) {
@@ -4252,7 +4277,7 @@ globalThis.TRACKER_SYNC = true;
       known[v.name.toLowerCase()] = true;
     });
     // By id and by name, so a renamed or hand-written item does not show up twice.
-    INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).forEach(function (v) {
+    (isPublic ? [] : INITIAL_CONFIG_ITEMS).concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).forEach(function (v) {
       if (known[v.item_id] || known[v.name.toLowerCase()]) return;
       if (v.parent_id && !known[v.parent_id]) return;
       known[v.item_id] = true;
@@ -4308,76 +4333,95 @@ globalThis.TRACKER_SYNC = true;
     };
   }
 
+  // The sample days: how often each habit is done, how much it lifts the mood, and what may be noted that day.
+  var DEMO_HABITS = {
+    hab_exercise: { chance: 0.45, lift: 0.6, notes: ['Good workout, quiet evening.', 'Tired at first, better after the gym.'] },
+    hab_water: { chance: 0.8, lift: 0.05 },
+    hab_food: { chance: 0.65, lift: 0.1 },
+    hab_walk: { chance: 0.6, lift: 0.3, notes: ['Long walk in the park.', 'Walked home instead of taking the bus.'] },
+    hab_read: { chance: 0.6, lift: 0.1, notes: ['Finished a chapter.', 'Started a new book.'] },
+    hab_work: { chance: 0.85, weekend: 0.1, lift: 0, notes: ['Busy day at work.', 'Got a lot done this morning.'] },
+    hab_friends: { chance: 0.15, weekend: 0.65, lift: 0.4, notes: ['Dinner with friends.', 'Coffee with an old friend.'] },
+    hab_clean: { chance: 0.15, weekend: 0.6, lift: 0 }
+  };
+  var DEMO_TIMES = { sym_headache: 'afternoon', sym_fatigue: 'morning', sym_back: 'evening' };
+
   /**
-   * Generates a realistic demo dataset (30 days by default) for whatever items are in the initial
-   * list. Sleep and the habits of the day move the mood; the mood moves the symptoms.
+   * Generates a believable demo dataset (30 days by default). Sleep, a walk and exercise go with better days and fewer
+   * symptoms. It always uses the default items, never a list of your own: the demo is what you show to others.
    */
   function generateDemoDataset(anchorDateStr, days) {
     var totalDays = typeof days === 'number' && days > 0 ? days : 30;
     var anchor = anchorDateStr || formatYMDLocal(new Date());
-    var rand = mulberry32(20261223);
+    var rand = mulberry32(20261273); // chosen so that no good habit seems to do harm, whatever day of the week it is
     var updatedAt = new Date().toISOString();
     var dailyCore = [];
     var dailyLog = [];
-
-    var habits = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'habits'; });
-    var symptoms = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'symptoms'; });
-    var metrics = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'metrics' && v.item_id !== 'met_screen'; });
-    var notes = [
-      'Good workout, quiet evening.',
-      'Finished a chapter.',
-      'Long walk in the park.',
-      'Dinner with friends.',
-      'Busy day at work.'
-    ];
-    // A number that usually comes from a watch, to show its chart; not in a list of your own.
-    var extra = INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS && withSuggestions([]).filter(function (v) { return v.item_id === 'met_heart'; })
-      .map(function (v) { return Object.assign(v, { active: true }); })[0];
-    var contexts = ['Long day at the desk', 'Short night', 'Skipped lunch'];
+    var notesUsed = {};
+    // A number that usually comes from a watch, to show its chart.
+    var heart = SUGGESTED_ITEMS.filter(function (v) { return v.item_id === 'met_heart'; })[0];
+    var items = DEFAULT_CONFIG_ITEMS.concat([heart]).map(function (v) { return Object.assign({}, v); });
 
     for (var idx = 0; idx < totalDays; idx++) {
       var ymd = addDaysLocal(anchor, idx - totalDays + 1);
+      var weekday = parseYMDLocal(ymd).getDay();
+      var isWeekend = weekday === 0 || weekday === 6;
       var isLast = idx === totalDays - 1;
       var goodStretch = idx >= totalDays - 6 && !isLast;
       var sleep = goodStretch ? 7.5 + rand() : idx % 7 === 2 ? 5.25 + rand() * 0.6 : 6.25 + rand() * 2;
       sleep = Math.round(sleep * 4) / 4;
 
       var log = {};
-      var boost = 0;
-      habits.forEach(function (h, i) {
-        // Items with a weekly goal are done less often, but help the mood more.
-        var goal = Number(h.weekly_goal) || 0;
-        var chance = goal ? goal / 7 + 0.05 : 0.45 + ((i * 37) % 40) / 100;
-        var done = rand() < chance + (sleep >= 7 ? 0.1 : -0.1);
-        if (done) boost += goal ? 0.7 : 0.6 / habits.length;
-        log[h.item_id] = done ? (h.input_type === 'scale_0_3' ? 1 + Math.floor(rand() * 3) : 1) : isLast ? 0 : -1;
+      var lift = 0;
+      Object.keys(DEMO_HABITS).forEach(function (id) {
+        var h = DEMO_HABITS[id];
+        var chance = isWeekend && h.weekend !== undefined ? h.weekend : h.chance;
+        var done = rand() < chance + (sleep >= 7 ? 0.05 : -0.05);
+        if (done) lift += h.lift;
+        log[id] = done ? 1 : isLast ? 0 : -1; // today is not over: what is not done is still empty
       });
 
-      var score = 2.6 + (sleep >= 7.5 ? 0.8 : sleep >= 6.5 ? 0.3 : -0.7) + boost + (rand() - 0.5) * 0.8;
+      var score = 2.5 + (sleep >= 7.5 ? 0.9 : sleep >= 6.5 ? 0.4 : -0.6) + lift + (rand() - 0.5) * 0.9;
       if (goodStretch) score = Math.max(score, 4);
       var moodToday = Math.max(1, Math.min(5, Math.round(score)));
+      var screen = Math.round((0.75 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0) - (log.hab_walk > 0 ? 0.25 : 0)) * 4) / 4;
 
-      var load = (5 - moodToday) * 0.35 + (sleep < 6.5 ? 0.5 : 0);
-      var hasSymptom = false;
-      symptoms.forEach(function (s, i) {
-        if (s.parent_id && !log[s.parent_id]) return;
-        if (rand() > load * (0.5 - (i % 4) * 0.08)) return;
-        hasSymptom = true;
-        log[s.item_id] = s.input_type === 'scale_0_3' ? Math.max(1, Math.min(3, Math.round(load * (0.7 + rand())))) : 1;
+      var risk = {
+        sym_headache: (sleep < 6.5 ? 0.5 : 0.08) + (screen > 2 ? 0.2 : 0) - (log.hab_walk > 0 ? 0.08 : 0),
+        sym_fatigue: (sleep < 6.5 ? 0.65 : 0.12) - (log.hab_exercise > 0 ? 0.1 : 0),
+        sym_back: log.hab_exercise > 0 || log.hab_walk > 0 ? 0.06 : 0.4
+      };
+      var times = [];
+      Object.keys(risk).forEach(function (id) {
+        var isThere = rand() < risk[id] - lift * 0.08;
+        var strength = 1 + Math.floor(rand() * (sleep < 6.5 ? 3 : 2));
+        var time = rand() < 0.7 ? DEMO_TIMES[id] : TIMES_OF_DAY[Math.floor(rand() * 3)].key;
+        if (!isThere) return;
+        log[id] = strength;
+        times.push(id + '=' + time);
       });
-      metrics.forEach(function (m) { log[m.item_id] = 1 + Math.floor(rand() * 4); });
-      if (extra) log.met_heart = Math.round(66 - moodToday - (sleep - 7) * 2 + rand() * 4);
+      log.met_heart = Math.round(65 - (sleep - 7) * 2 - (log.hab_exercise > 0 ? 2 : 0) + rand() * 4);
+
+      // Every few days a note, about something done that day and not the same twice until they are over.
+      var note = '';
+      if (idx % 4 === 0 && !isLast) {
+        var possible = [];
+        Object.keys(DEMO_HABITS).forEach(function (id) { if (log[id] > 0) possible = possible.concat(DEMO_HABITS[id].notes || []); });
+        possible.sort(function (a, b) { return (notesUsed[a] || 0) - (notesUsed[b] || 0); });
+        note = possible[0] || '';
+        notesUsed[note] = idx + 1;
+      }
 
       dailyCore.push({
         date: ymd,
         mood: moodToday,
         sleep_hours: sleep,
-        sleep_source: idx % 5 === 0 ? 'fitbit_import' : 'manual',
-        screen_hours: Math.round((0.5 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0)) * 4) / 4,
-        note: idx % 4 === 0 ? translate(notes[idx % notes.length]) : '',
-        no_symptoms_confirmed: !hasSymptom,
-        symptom_time: hasSymptom ? TIMES_OF_DAY[Math.floor(rand() * 4)].key : '',
-        symptom_context: hasSymptom ? translate(contexts[idx % contexts.length]) : '',
+        sleep_source: 'manual',
+        screen_hours: screen,
+        note: translate(note),
+        no_symptoms_confirmed: times.length === 0,
+        symptom_time: times.join(' '),
+        symptom_context: times.length > 0 && idx % 2 === 0 ? translate(sleep < 6.5 ? 'Short night' : log.hab_work > 0 ? 'Long day at the desk' : 'Skipped lunch') : '',
         updated_at: updatedAt
       });
       Object.keys(log).forEach(function (id) {
@@ -4385,7 +4429,7 @@ globalThis.TRACKER_SYNC = true;
       });
     }
 
-    return { configItems: cloneInitialConfigItems().concat(extra ? [extra] : []), dailyCore: dailyCore, dailyLog: dailyLog };
+    return { configItems: items.map(function (v) { return Object.assign(v, { active: true }); }), dailyCore: dailyCore, dailyLog: dailyLog };
   }
 
   var TrackerSeed = {
@@ -4654,6 +4698,19 @@ globalThis.TRACKER_SYNC = true;
       var m = id === itemId ? moment : symptomTime(core, id);
       return m ? id + '=' + m : '';
     }).filter(Boolean).join(' ');
+  }
+
+  /**
+   * Whether a difference between two groups of days is more than chance: at least twice its standard error.
+   * With about twenty comparisons at a time, a small difference on few days would often look like a link.
+   * @param {number} spread the variance of the values inside the two groups
+   */
+  function isClearDifference(difference, spread, nA, nB) {
+    return Math.abs(difference) > 0 && Math.abs(difference) >= 2 * Math.sqrt(spread * (1 / nA + 1 / nB));
+  }
+
+  function isDoubtful(factor) {
+    return factor.lowSample || !factor.isClear;
   }
 
   // How far back the values sent by the phone app may go.
@@ -5674,7 +5731,7 @@ globalThis.TRACKER_SYNC = true;
           var median = recorded.length % 2 ? recorded[mid] : (recorded[mid - 1] + recorded[mid]) / 2;
           predictors.push({
             id: item.item_id,
-            label: item.name + ' > ' + Math.round(median * 100) / 100,
+            label: item.name + ' > ' + decimal(Math.round(median * 100) / 100),
             category: 'metrics',
             evalDay: function (d) {
               var v = Number((logMap[d] && logMap[d][item.item_id]) || 0);
@@ -5734,6 +5791,7 @@ globalThis.TRACKER_SYNC = true;
       var nWith = 0;
       var sumWithout = 0;
       var nWithout = 0;
+      var squares = 0;
 
       for (var dIdx = 0; dIdx < dates.length; dIdx++) {
         var dIn = dates[dIdx];
@@ -5742,6 +5800,7 @@ globalThis.TRACKER_SYNC = true;
         if (outVal === null) continue;
         var flag = pred.evalDay(dIn);
         if (flag === null) continue;
+        squares += outVal * outVal;
         if (flag) {
           sumWith += outVal;
           nWith++;
@@ -5756,6 +5815,7 @@ globalThis.TRACKER_SYNC = true;
       var meanWith = sumWith / nWith;
       var meanWithout = sumWithout / nWithout;
       var deltaAbs = meanWith - meanWithout;
+      var spread = Math.max(0, squares - nWith * meanWith * meanWith - nWithout * meanWithout * meanWithout) / Math.max(1, nWith + nWithout - 2);
 
       // With a baseline close to zero the percentage would explode: the share of the scale is
       // used for sorting only, and the interface shows points.
@@ -5791,13 +5851,14 @@ globalThis.TRACKER_SYNC = true;
         pctIsMeaningful: pctIsMeaningful,
         orientedEffectPct: orientedEffectPct,
         isImprovement: isImprovement,
-        lowSample: nWith < 3 || nWithout < 3
+        lowSample: nWith < 3 || nWithout < 3,
+        isClear: isClearDifference(deltaAbs, spread, nWith, nWithout)
       });
     }
 
     // Comparisons with little data go last: the most extreme, but also the least reliable.
     results.sort(function (a, b) {
-      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
       var diff = Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
       if (Math.abs(diff) > 0.01) return diff;
       return Math.abs(b.deltaAbs) - Math.abs(a.deltaAbs);
@@ -6013,7 +6074,7 @@ globalThis.TRACKER_SYNC = true;
     });
 
     var combinedFactors = impHab.factors.concat(impSleep.factors, impScreen.factors).filter(function (f) {
-      return !f.lowSample && f.isImprovement !== null;
+      return !f.lowSample && f.isClear && f.isImprovement !== null;
     });
     combinedFactors.sort(function (a, b) {
       return Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
@@ -6391,6 +6452,7 @@ globalThis.TRACKER_SYNC = true;
         if (diffPct <= 0) continue;
 
         var totalPresent = epTrue + calmTrue;
+        var share = totalPresent / (epValid + calmValid);
 
         triggerFactors.push({
           id: rf.id,
@@ -6403,12 +6465,13 @@ globalThis.TRACKER_SYNC = true;
           pctInEpisodes: pctInEpisodes,
           pctInCalm: pctInCalm,
           diffPct: diffPct,
-          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3
+          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3,
+          isClear: isClearDifference(epTrue / epValid - calmTrue / calmValid, share * (1 - share), epValid, calmValid)
         });
       }
 
       triggerFactors.sort(function (a, b) {
-        if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+        if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
         if (b.diffPct !== a.diffPct) return b.diffPct - a.diffPct;
         return b.pctInEpisodes - a.pctInEpisodes;
       });
@@ -6457,13 +6520,14 @@ globalThis.TRACKER_SYNC = true;
           orientedEffectPct: f.orientedEffectPct,
           nWith: f.nWith,
           nWithout: f.nWithout,
-          lowSample: f.lowSample
+          lowSample: f.lowSample,
+          isClear: f.isClear
         });
       }
     }
 
     protectiveFactors.sort(function (a, b) {
-      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
       return b.orientedEffectPct - a.orientedEffectPct;
     });
 
@@ -7122,6 +7186,47 @@ globalThis.TRACKER_SYNC = true;
     return root.TrackerI18n.decimal(value);
   }
 
+  /** How many days each point of a chart covers: in a long period one for each day would be an unreadable block. */
+  function groupSize(days) {
+    return days <= 92 ? 1 : days <= 400 ? 7 : 30;
+  }
+
+  /** The days in groups of groupSize(), each with its place on the axis. */
+  function inGroups(days) {
+    var size = groupSize(days.length);
+    var out = [];
+    for (var i = 0; i < days.length; i += size) {
+      out.push({ at: Math.min(days.length - 1, i + (size - 1) / 2), days: days.slice(i, i + size) });
+    }
+    return out;
+  }
+
+  function average(values) {
+    return values.length > 0 ? values.reduce(function (sum, v) { return sum + v; }, 0) / values.length : null;
+  }
+
+  /** "2026-12-23", or "from 2026-12-23" for a group. */
+  function whenText(ymd, size) {
+    return size > 1 ? tr('from {date}', { date: ymd }) : ymd;
+  }
+
+  function averageText(size) {
+    return size > 1 ? ' (' + tr('average of {n} days', { n: size }) + ')' : '';
+  }
+
+  /** The dates under a chart, with the year when there is more than one. */
+  function dateLabels(dates, xFor, y, compact) {
+    var step = Math.max(1, Math.ceil(dates.length / (compact ? 5 : 6)));
+    var out = '';
+    for (var i = 0; i < dates.length; i += step) {
+      var text = dates.length > 400
+        ? root.TrackerAnalytics.monthShort(Number(dates[i].slice(5, 7))) + ' ' + dates[i].slice(0, 4)
+        : shortDate(dates[i]);
+      out += '<text x="' + xFor(i).toFixed(1) + '" y="' + y + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(text) + '</text>';
+    }
+    return out;
+  }
+
   function renderMoodFaceSvg(level, size) {
     var sz = size || 28;
     var Seed = root.TrackerSeed;
@@ -7323,7 +7428,8 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /**
-   * Mood over time (line or bars, with an optional highlighted activity/symptom).
+   * Mood over time (line or bars, with an optional highlighted activity/symptom). In a group of days the highlight
+   * means at least half of them.
    * `compact`: narrow drawing for phones, so labels stay readable.
    */
   function renderMoodTimelineSvg(points, mode, highlightLabel, compact) {
@@ -7331,7 +7437,9 @@ globalThis.TRACKER_SYNC = true;
     var height = compact ? 190 : 210;
     var padL = compact ? 24 : 34;
     var padR = compact ? 10 : 16;
-    var dotR = compact && points.length > 45 ? 1.8 : compact ? 3.2 : 3.8;
+    var groups = inGroups(points);
+    var size = groupSize(points.length);
+    var dotR = compact && groups.length > 45 ? 1.8 : compact ? 3.2 : 3.8;
     var padT = 18;
     var padB = 30;
     var plotW = width - padL - padR;
@@ -7360,16 +7468,24 @@ globalThis.TRACKER_SYNC = true;
     var segments = [];
     var curSeg = [];
     var nodes = [];
-    var barW = Math.max(compact ? 1 : 4, Math.min(18, (plotW / Math.max(1, points.length)) * 0.65));
+    var barW = Math.max(compact ? 1 : 4, Math.min(18, (plotW / Math.max(1, groups.length)) * 0.65));
 
-    for (var i = 0; i < points.length; i++) {
-      var pt = points[i];
-      var cx = xFor(i);
+    for (var i = 0; i < groups.length; i++) {
+      var rated = groups[i].days.filter(function (p) { return p.mood !== null; });
+      var marked = rated.filter(function (p) { return p.highlighted; }).length;
+      var pt = {
+        date: groups[i].days[0].date,
+        mood: average(rated.map(function (p) { return p.mood; })),
+        highlighted: marked > 0 && marked * 2 >= rated.length
+      };
+      var cx = xFor(groups[i].at);
       if (pt.mood !== null) {
         var cy = yFor(pt.mood);
         var mMeta = Seed && Seed.MOOD_BY_VALUE ? Seed.MOOD_BY_VALUE[Math.round(pt.mood)] : null;
         var col = mMeta ? mMeta.color : 'var(--mood-3)';
-        var tip = pt.date + ': ' + (mMeta ? tr(mMeta.label) : pt.mood) + (pt.highlighted ? ' • ' + highlightLabel : '');
+        var tip = whenText(pt.date, size) + ': ' +
+          (size > 1 ? decimal(pt.mood.toFixed(1)) + ' / 5' + averageText(size) : mMeta ? tr(mMeta.label) : pt.mood) +
+          (size > 1 && highlightLabel ? ' • ' + highlightLabel + ': ' + marked + '/' + rated.length : pt.highlighted ? ' • ' + highlightLabel : '');
 
         if (mode === 'bar') {
           var base = yFor(1) + 6;
@@ -7403,24 +7519,12 @@ globalThis.TRACKER_SYNC = true;
         }).join('')
       : '';
 
-    // X axis labels (max 6 ticks)
-    var xLabels = [];
-    if (points.length > 0) {
-      var step = Math.max(1, Math.ceil(points.length / (compact ? 5 : 6)));
-      for (var xi = 0; xi < points.length; xi += step) {
-        var dtStr = shortDate(points[xi].date);
-        xLabels.push(
-          '<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 8) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(dtStr) + '</text>'
-        );
-      }
-    }
-
     return (
       '<svg viewBox="0 0 ' + width + ' ' + height + '">' +
       bg.join('') +
       poly +
       nodes.join('') +
-      xLabels.join('') +
+      dateLabels(points.map(function (p) { return p.date; }), xFor, height - 8, compact) +
       '</svg>'
     );
   }
@@ -7547,76 +7651,10 @@ globalThis.TRACKER_SYNC = true;
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + bars + '</svg>';
   }
 
-  function renderSleepTrendSvg(series, compact) {
-    var width = compact ? 330 : 660;
-    var height = 165;
-    var padL = compact ? 28 : 34;
-    var padR = compact ? 10 : 14;
-    var padT = 16;
-    var padB = 26;
-    var plotW = width - padL - padR;
-    var plotH = height - padT - padB;
-    var maxH = 10;
-
-    function xFor(i) {
-      if (series.length <= 1) return padL + plotW / 2;
-      return padL + (i / (series.length - 1)) * plotW;
-    }
-
-    function yFor(h) {
-      return padT + plotH - (Math.max(0, Math.min(maxH, h)) / maxH) * plotH;
-    }
-
-    var grid = [];
-    for (var h = 0; h <= maxH; h += 2) {
-      var y = yFor(h);
-      grid.push(
-        '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="4" y="' + (y + 3.5).toFixed(1) + '" fill="var(--text-dim)" font-size="11">' + h + 'h</text>'
-      );
-    }
-    var y75 = yFor(7.5);
-    grid.push(
-      '<line x1="' + padL + '" y1="' + y75.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + y75.toFixed(1) + '" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 4"/>'
-    );
-
-    var segs = [];
-    var cur = [];
-    var dots = [];
-    for (var i = 0; i < series.length; i++) {
-      var pt = series[i];
-      if (pt.hours !== null) {
-        var cx = xFor(i);
-        var cy = yFor(pt.hours);
-        cur.push(cx.toFixed(1) + ',' + cy.toFixed(1));
-        var col = pt.hours < 6 ? 'var(--mood-1)' : pt.hours < 7 ? 'var(--warn)' : 'var(--mood-5)';
-        dots.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (series.length > 45 ? 1.8 : 3) : 3.8) + '" fill="' + col + '"><title>' + esc(pt.date + ': ' + pt.hours + 'h') + '</title></circle>'
-        );
-      } else if (cur.length > 0) {
-        segs.push(cur);
-        cur = [];
-      }
-    }
-    if (cur.length > 0) segs.push(cur);
-
-    var poly = segs.map(function (s) {
-      if (s.length < 2) return '';
-      return '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + s.join(' ') + '"/>';
-    }).join('');
-
-    var xLabels = [];
-    if (series.length > 0) {
-      var step = Math.max(1, Math.ceil(series.length / (compact ? 5 : 6)));
-      for (var xi = 0; xi < series.length; xi += step) {
-        var lbl = shortDate(series[xi].date);
-        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(lbl) + '</text>');
-      }
-    }
-
-    return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + grid.join('') + poly + dots.join('') + xLabels.join('') + '</svg>';
-  }
-
+  /**
+   * The days with a symptom (bars, as high as it was strong) and the hours of sleep (line). In a long period a bar
+   * is how often it was there.
+   */
   function renderFocusTimelineSvg(symptomId, dates, coreMap, logMap, compact, max) {
     var width = compact ? 330 : 660;
     var height = 165;
@@ -7647,37 +7685,41 @@ globalThis.TRACKER_SYNC = true;
     var cur = [];
     var markers = [];
 
-    for (var i = 0; i < dates.length; i++) {
-      var d = dates[i];
-      var core = coreMap[d] || {};
-      var dayLog = logMap[d] || {};
-      var cx = xFor(i);
-      var hrs = core.sleep_hours !== '' && core.sleep_hours !== null && core.sleep_hours !== undefined ? Number(core.sleep_hours) : null;
-      var intensity = Number(dayLog[symptomId] || 0);
+    var size = groupSize(dates.length);
+    var groups = inGroups(dates).map(function (g) {
+      var hours = g.days.map(function (d) { return (coreMap[d] || {}).sleep_hours; })
+        .filter(function (h) { return h !== '' && h !== null && h !== undefined && !Number.isNaN(Number(h)); });
+      var levels = g.days.map(function (d) { return Number((logMap[d] || {})[symptomId] || 0); }).filter(function (v) { return v > 0; });
+      return { at: g.at, date: g.days[0], total: g.days.length, sleep: average(hours.map(Number)), times: levels.length, level: levels[0] || 0 };
+    });
+    var most = Math.max.apply(null, groups.map(function (g) { return g.times / g.total; }).concat(0.3));
+    var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, groups.length) * 0.7));
 
-      if (intensity > 0) {
-        var bandH = max === 10
-          ? plotH * (0.2 + 0.08 * Math.min(10, intensity))
+    groups.forEach(function (g) {
+      var cx = xFor(g.at);
+      if (g.times > 0) {
+        var bandH = size > 1 ? plotH * (g.times / g.total) / most
+          : max === 10 ? plotH * (0.2 + 0.08 * Math.min(10, g.level))
           : max === 1 ? plotH * 0.68
-          : intensity >= 3 ? plotH : intensity === 2 ? plotH * 0.68 : plotH * 0.42;
-        var bw = Math.max(compact ? 2 : 5, Math.min(16, plotW / Math.max(1, dates.length) * 0.7));
+          : g.level >= 3 ? plotH : g.level === 2 ? plotH * 0.68 : plotH * 0.42;
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(d + ': ' + (max === 1 ? '✓' : intensity + ' / ' + (max || 3))) + '</title></rect>'
+          '<title>' + esc(whenText(g.date, size) + ': ' + (size > 1 ? tr('{n} days of {total}', { n: g.times, total: g.total }) : max === 1 ? '✓' : g.level + ' / ' + (max || 3))) + '</title></rect>'
         );
       }
 
-      if (hrs !== null && !Number.isNaN(hrs)) {
-        var cy = yForSleep(hrs);
+      if (g.sleep !== null) {
+        var cy = yForSleep(g.sleep);
         cur.push(cx.toFixed(1) + ',' + cy.toFixed(1));
         markers.push(
-          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (dates.length > 45 ? 1.8 : 3) : 3.4) + '" fill="' + (intensity > 0 ? 'var(--mood-2)' : 'var(--mood-5)') + '"><title>' + esc(d + ': ' + hrs + 'h ' + tr('sleep')) + '</title></circle>'
+          '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (groups.length > 45 ? 1.8 : 3) : 3.4) + '" fill="' + (size === 1 && g.times > 0 ? 'var(--mood-2)' : 'var(--mood-5)') + '"><title>' +
+          esc(whenText(g.date, size) + ': ' + decimal(Math.round(g.sleep * 100) / 100) + 'h ' + tr('sleep') + averageText(size)) + '</title></circle>'
         );
       } else if (cur.length > 0) {
         segs.push(cur);
         cur = [];
       }
-    }
+    });
     if (cur.length > 0) segs.push(cur);
 
     var poly = segs.map(function (s) {
@@ -7685,16 +7727,7 @@ globalThis.TRACKER_SYNC = true;
       return '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + s.join(' ') + '"/>';
     }).join('');
 
-    var xLabels = [];
-    if (dates.length > 0) {
-      var step = Math.max(1, Math.ceil(dates.length / (compact ? 5 : 6)));
-      for (var xi = 0; xi < dates.length; xi += step) {
-        var lbl = shortDate(dates[xi]);
-        xLabels.push('<text x="' + xFor(xi).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(lbl) + '</text>');
-      }
-    }
-
-    return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + grid.join('') + markers.join('') + poly + xLabels.join('') + '</svg>';
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + grid.join('') + markers.join('') + poly + dateLabels(dates, xFor, height - 6, compact) + '</svg>';
   }
 
   /**
@@ -7710,18 +7743,19 @@ globalThis.TRACKER_SYNC = true;
     var groups = [];
     for (var i = 0; i < series.length; i += size) {
       var known = series.slice(i, i + size).filter(function (s) { return s.value !== null; });
-      var sum = known.reduce(function (acc, s) { return acc + s.value; }, 0);
-      groups.push({ from: series[i].date, avg: known.length > 0 ? sum / known.length : null });
+      groups.push({ from: series[i].date, avg: average(known.map(function (s) { return s.value; })) });
     }
+    // The average of a group is low even for a frequent symptom: the highest one fills the height.
+    var top = size > 1 ? Math.max.apply(null, groups.map(function (g) { return g.avg || 0; })) : 3 * third;
     var step = width / Math.max(1, groups.length);
     var barW = Math.max(2, Math.min(12, step * 0.7));
     var bars = groups.map(function (g, idx) {
       if (g.avg === null) return '';
-      var h = g.avg > 0 ? Math.max(4, (Math.min(3, g.avg / third) / 3) * (height - 2)) : 1.5;
+      var h = g.avg > 0 ? Math.max(4, Math.min(1, g.avg / top) * (height - 2)) : 1.5;
       var fill = g.avg === 0 ? 'var(--border-strong)' : g.avg > 2 * third ? 'var(--danger)' : g.avg > third ? 'var(--orange)' : 'var(--warn)';
       return '<rect x="' + (idx * step + (step - barW) / 2).toFixed(1) + '" y="' + (height - h).toFixed(1) +
         '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="1" fill="' + fill + '"><title>' +
-        esc((size > 1 ? tr('from {date}', { date: g.from }) : g.from) + ': ' + decimal(g.avg.toFixed(1).replace('.0', ''))) + '</title></rect>';
+        esc(whenText(g.from, size) + ': ' + decimal(g.avg.toFixed(1).replace('.0', ''))) + '</title></rect>';
     }).join('');
     return '<svg class="trend-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' +
       esc(tr('Trend') + ': ' + label) + '">' + bars + '</svg>';
@@ -7736,22 +7770,16 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /**
-   * Any number over time. Long periods are drawn as weekly averages, otherwise the days would be an
-   * unreadable zigzag. The scale starts from zero unless the values are all far from it, as a heart rate is.
+   * Any number over time. Long periods are drawn as averages, see groupSize(). The scale starts from zero unless the values are all far from it, as a heart rate is.
    * @param {Array<{date: string, value: number|null}>} series
    */
   function renderNumberTrendSvg(series, unit, compact) {
-    var size = series.length > 92 ? 7 : 1;
+    var size = groupSize(series.length);
     var points = [];
-    for (var i = 0; i < series.length; i += size) {
-      var some = series.slice(i, i + size).filter(function (p) { return p.value !== null; });
-      if (some.length === 0) continue;
-      points.push({
-        at: Math.min(series.length - 1, i + (size - 1) / 2),
-        date: some[0].date,
-        value: some.reduce(function (sum, p) { return sum + p.value; }, 0) / some.length
-      });
-    }
+    inGroups(series).forEach(function (g) {
+      var some = g.days.filter(function (p) { return p.value !== null; });
+      if (some.length > 0) points.push({ at: g.at, date: some[0].date, value: average(some.map(function (p) { return p.value; })) });
+    });
     var values = points.map(function (p) { return p.value; });
     var top = Math.max.apply(null, values);
     var low = Math.min.apply(null, values);
@@ -7790,16 +7818,14 @@ globalThis.TRACKER_SYNC = true;
     var radius = points.length > 45 ? 1.8 : 3;
     points.forEach(function (p) {
       out.push('<circle cx="' + xFor(p.at).toFixed(1) + '" cy="' + yFor(p.value).toFixed(1) + '" r="' + radius + '" fill="var(--accent)"><title>' +
-        esc(p.date + ': ' + text(p.value) + unit + (size > 1 ? ' (' + tr('average of the week') + ')' : '')) + '</title></circle>');
+        esc(whenText(p.date, size) + ': ' + text(p.value) + unit + averageText(size)) + '</title></circle>');
     });
-    var every = Math.max(1, Math.ceil(series.length / (compact ? 5 : 6)));
-    for (var x = 0; x < series.length; x += every) {
-      out.push('<text x="' + xFor(x).toFixed(1) + '" y="' + (height - 6) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11">' + esc(shortDate(series[x].date)) + '</text>');
-    }
+    out.push(dateLabels(series.map(function (p) { return p.date; }), xFor, height - 6, compact));
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';
   }
 
   var TrackerCharts = {
+    groupSize: groupSize,
     renderSymptomTrendSvg: renderSymptomTrendSvg,
     renderMoodFaceSvg: renderMoodFaceSvg,
     renderGridSleepChartSvg: renderGridSleepChartSvg,
@@ -7808,7 +7834,6 @@ globalThis.TRACKER_SYNC = true;
     renderMoodArcSvg: renderMoodArcSvg,
     renderWeekdayBarsSvg: renderWeekdayBarsSvg,
     renderStabilityWaveSvg: renderStabilityWaveSvg,
-    renderSleepTrendSvg: renderSleepTrendSvg,
     renderNumberTrendSvg: renderNumberTrendSvg,
     renderFocusTimelineSvg: renderFocusTimelineSvg
   };
@@ -9910,9 +9935,14 @@ globalThis.TRACKER_SYNC = true;
     return ymd ? Number(ymd.slice(8, 10)) + ' ' + Analytics.monthShort(Number(ymd.slice(5, 7))) : '';
   }
 
+  /** The headings of a block. Those of a list of your own do not appear in the demo. */
+  function groupsOf(block) {
+    return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
+  }
+
   /** Splits items into the groups of their block; ungrouped ones go last. */
   function splitByGroup(items, block) {
-    var defs = Seed.GROUPS[block] || [];
+    var defs = groupsOf(block);
     var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
     var other = { label: defs.length > 0 ? tr('Other') : '', items: [] };
     items.forEach(function (v) {
@@ -10149,6 +10179,12 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /** Chart plus a line describing the tapped point (phones have no hover). */
+  /** For a comparison that is not to be trusted yet. */
+  function doubtBadge(f) {
+    var text = f.lowSample ? tr('Little data') : !f.isClear ? tr('Could be chance') : '';
+    return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
+  }
+
   function chartWrap(svg) {
     return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div></div>';
   }
@@ -10918,7 +10954,12 @@ globalThis.TRACKER_SYNC = true;
   /** The symptom shown in the Focus tab: the chosen one, or the first in the list. */
   function getFocusSymptom() {
     var list = Analytics.getFilteredItems(state.configItems, { block: 'symptoms', includeHidden: state.statsIncludeHidden, includeChildren: false });
-    return list.filter(function (v) { return v.item_id === state.focusSymptomId; })[0] || list[0] || null;
+    var chosen = list.filter(function (v) { return v.item_id === state.focusSymptomId; })[0];
+    if (chosen) return chosen;
+    var times = {};
+    state.dailyLog.forEach(function (l) { if (l.value > 0) times[l.item_id] = (times[l.item_id] || 0) + 1; });
+    // The one with most to say.
+    return list.reduce(function (best, v) { return !best || (times[v.item_id] || 0) > (times[best.item_id] || 0) ? v : best; }, null);
   }
 
   function renderStatsFocus(range, focus) {
@@ -10976,7 +11017,7 @@ globalThis.TRACKER_SYNC = true;
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(tf.label) + (tf.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(tf.label) + doubtBadge(tf) + '</span>' +
             '<span class="impact-delta bad">+' + tf.diffPct + ' ' + tr('pct. points') + '</span>' +
             '</div>' +
             '<div class="progress-track"><div class="progress-fill danger" style="width:' + tf.pctInEpisodes + '%;"></div></div>' +
@@ -10994,7 +11035,7 @@ globalThis.TRACKER_SYNC = true;
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(pf.label) + ' <span class="pill-badge">' + esc(tr(pf.lagLabel)) + '</span>' + (pf.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(pf.label) + ' <span class="pill-badge">' + esc(tr(pf.lagLabel)) + '</span>' + doubtBadge(pf) + '</span>' +
             '<span class="impact-delta good">' + (pf.pctIsMeaningful ? '−' + Math.abs(pct) + '%' : '−' + num(pf.meanWithout - pf.meanWith, 2) + ' ' + tr('pt')) + '</span>' +
             '</div>' +
             '<div class="progress-track"><div class="progress-fill positive" style="width:' + Math.min(100, Math.abs(pct)) + '%;"></div></div>' +
@@ -11038,7 +11079,9 @@ globalThis.TRACKER_SYNC = true;
       '<div class="card-header"><div><h3 class="card-title">' + name + '</h3><div class="card-subtitle">' + esc(range.label) + ' · ' + tr('When it shows up and what goes with it') + '</div></div>' + picker + '</div>' +
       kpis +
       chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus))) +
-      '<div class="card-subtitle" style="margin-top:6px;">' + tr('Line = hours of sleep · Orange bars = days with {name}', { name: name }) + '</div>' +
+      '<div class="card-subtitle" style="margin-top:6px;">' + (Charts.groupSize(range.dates.length) > 1
+        ? tr('Line = hours of sleep · Orange bars = how often there was {name}', { name: name })
+        : tr('Line = hours of sleep · Orange bars = days with {name}', { name: name })) + '</div>' +
       '</section>' +
 
       '<div class="stats-grid-2">' +
@@ -11364,7 +11407,7 @@ globalThis.TRACKER_SYNC = true;
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(f.label) + (f.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(f.label) + doubtBadge(f) + '</span>' +
             '<span class="impact-delta ' + colorCls + '">' + (f.pctIsMeaningful
               ? esc(signPct) + ' <span style="font-size:11.5px;font-weight:600;color:var(--text-muted);">(' + esc(signAbs) + ' ' + tr('pt') + ')</span>'
               : esc(signAbs) + ' ' + tr('pt')) + '</span>' +
@@ -11383,8 +11426,8 @@ globalThis.TRACKER_SYNC = true;
       return controls + '<section class="card"><div class="empty-chart-box">' + tr('No factor has both days with it and days without it in this period yet.') + '</div></section>';
     }
 
-    var better = res.factors.filter(function (f) { return !f.lowSample && f.isImprovement === true; });
-    var worse = res.factors.filter(function (f) { return !f.lowSample && f.isImprovement === false; });
+    var better = res.factors.filter(function (f) { return !f.lowSample && f.isClear && f.isImprovement === true; });
+    var worse = res.factors.filter(function (f) { return !f.lowSample && f.isClear && f.isImprovement === false; });
     var rest = res.factors.filter(function (f) { return better.indexOf(f) === -1 && worse.indexOf(f) === -1; });
 
     function impactCard(key, title, list, max) {
@@ -11399,7 +11442,7 @@ globalThis.TRACKER_SYNC = true;
       impactCard('better', tr('When things go better'), better, 5) +
       impactCard('worse', tr('When things go worse'), worse, 5) +
       '</div>' +
-      (rest.length > 0 ? impactCard('rest', tr('Little data or no difference'), rest, 0) : '')
+      (rest.length > 0 ? impactCard('rest', tr('Little data, or no clear difference'), rest, 0) : '')
     );
   }
 
@@ -11465,7 +11508,7 @@ globalThis.TRACKER_SYNC = true;
           : '') +
         '<h4 class="sub-heading">' + tr('Linked to more or fewer symptoms') + '</h4>' +
         (symRep.topFactors.length === 0
-          ? '<div class="card-subtitle">' + tr('At least 3 days with and 3 without the same factor are needed.') + '</div>'
+          ? '<div class="card-subtitle">' + tr('Nothing clear yet in this period.') + '</div>'
           : symRep.topFactors.map(function (f) {
               return '<div class="factor-line"><span>' + esc(f.label) + '</span><span class="impact-delta ' +
                 (f.isImprovement ? 'good">' + tr('fewer symptoms') : 'bad">' + tr('more symptoms')) + '</span><span class="card-subtitle">' +
@@ -11702,7 +11745,7 @@ globalThis.TRACKER_SYNC = true;
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
       settingRow('<label for="pref-theme">' + tr('Colors') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
-      (root.TRACKER_INFO_BOX
+      (root.TRACKER_INFO_BOX && !state.demo
         ? '<label class="setting-row"><strong>' + tr('Show the info box') + '</strong><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
         : ''));
 
@@ -11901,7 +11944,7 @@ globalThis.TRACKER_SYNC = true;
   function openPicker(isFirst) {
     // Locally, with no logged days, start again from the latest initial list.
     var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : state.configItems;
-    var items = localizeItems(Seed.withSuggestions(base));
+    var items = localizeItems(Seed.withSuggestions(base, state.demo));
     if (base !== state.configItems) {
       state.configItems.forEach(function (v) {
         if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
@@ -12137,7 +12180,7 @@ globalThis.TRACKER_SYNC = true;
       document.getElementById(id).closest('.form-field').hidden = !visible;
     }
     var group = document.getElementById('m-group');
-    var groups = Seed.GROUPS[block] || [];
+    var groups = groupsOf(block);
     var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
     var parent = document.getElementById('m-parent');
@@ -12464,7 +12507,7 @@ globalThis.TRACKER_SYNC = true;
 
       '<div class="print-section"><h2>' + tr('Mood over time') + '</h2>' +
       Charts.renderMoodTimelineSvg(timeline.points, 'line', '') + '</div>' +
-      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderSleepTrendSvg(sleep.series) + '</div>' +
+      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderNumberTrendSvg(sleep.series.map(function (s) { return { date: s.date, value: s.hours }; }), 'h') + '</div>' +
 
       '<div class="print-section"><h2>' + tr('Habits') + '</h2>' +
       '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th></tr></thead><tbody>' +

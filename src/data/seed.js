@@ -139,8 +139,8 @@
     return found ? found.name : '';
   }
 
-  /** Everything that can be picked: the items in `base` plus the suggestions it lacks. */
-  function withSuggestions(base) {
+  /** Everything that can be picked: the items in `base` plus the suggestions it lacks; `isPublic` leaves out a list of your own. */
+  function withSuggestions(base, isPublic) {
     var out = base.map(function (v) { return Object.assign({}, v); });
     var known = {};
     out.forEach(function (v) {
@@ -148,7 +148,7 @@
       known[v.name.toLowerCase()] = true;
     });
     // By id and by name, so a renamed or hand-written item does not show up twice.
-    INITIAL_CONFIG_ITEMS.concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).forEach(function (v) {
+    (isPublic ? [] : INITIAL_CONFIG_ITEMS).concat(DEFAULT_CONFIG_ITEMS, SUGGESTED_ITEMS).forEach(function (v) {
       if (known[v.item_id] || known[v.name.toLowerCase()]) return;
       if (v.parent_id && !known[v.parent_id]) return;
       known[v.item_id] = true;
@@ -204,76 +204,95 @@
     };
   }
 
+  // The sample days: how often each habit is done, how much it lifts the mood, and what may be noted that day.
+  var DEMO_HABITS = {
+    hab_exercise: { chance: 0.45, lift: 0.6, notes: ['Good workout, quiet evening.', 'Tired at first, better after the gym.'] },
+    hab_water: { chance: 0.8, lift: 0.05 },
+    hab_food: { chance: 0.65, lift: 0.1 },
+    hab_walk: { chance: 0.6, lift: 0.3, notes: ['Long walk in the park.', 'Walked home instead of taking the bus.'] },
+    hab_read: { chance: 0.6, lift: 0.1, notes: ['Finished a chapter.', 'Started a new book.'] },
+    hab_work: { chance: 0.85, weekend: 0.1, lift: 0, notes: ['Busy day at work.', 'Got a lot done this morning.'] },
+    hab_friends: { chance: 0.15, weekend: 0.65, lift: 0.4, notes: ['Dinner with friends.', 'Coffee with an old friend.'] },
+    hab_clean: { chance: 0.15, weekend: 0.6, lift: 0 }
+  };
+  var DEMO_TIMES = { sym_headache: 'afternoon', sym_fatigue: 'morning', sym_back: 'evening' };
+
   /**
-   * Generates a realistic demo dataset (30 days by default) for whatever items are in the initial
-   * list. Sleep and the habits of the day move the mood; the mood moves the symptoms.
+   * Generates a believable demo dataset (30 days by default). Sleep, a walk and exercise go with better days and fewer
+   * symptoms. It always uses the default items, never a list of your own: the demo is what you show to others.
    */
   function generateDemoDataset(anchorDateStr, days) {
     var totalDays = typeof days === 'number' && days > 0 ? days : 30;
     var anchor = anchorDateStr || formatYMDLocal(new Date());
-    var rand = mulberry32(20261223);
+    var rand = mulberry32(20261273); // chosen so that no good habit seems to do harm, whatever day of the week it is
     var updatedAt = new Date().toISOString();
     var dailyCore = [];
     var dailyLog = [];
-
-    var habits = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'habits'; });
-    var symptoms = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'symptoms'; });
-    var metrics = INITIAL_CONFIG_ITEMS.filter(function (v) { return v.block === 'metrics' && v.item_id !== 'met_screen'; });
-    var notes = [
-      'Good workout, quiet evening.',
-      'Finished a chapter.',
-      'Long walk in the park.',
-      'Dinner with friends.',
-      'Busy day at work.'
-    ];
-    // A number that usually comes from a watch, to show its chart; not in a list of your own.
-    var extra = INITIAL_CONFIG_ITEMS === DEFAULT_CONFIG_ITEMS && withSuggestions([]).filter(function (v) { return v.item_id === 'met_heart'; })
-      .map(function (v) { return Object.assign(v, { active: true }); })[0];
-    var contexts = ['Long day at the desk', 'Short night', 'Skipped lunch'];
+    var notesUsed = {};
+    // A number that usually comes from a watch, to show its chart.
+    var heart = SUGGESTED_ITEMS.filter(function (v) { return v.item_id === 'met_heart'; })[0];
+    var items = DEFAULT_CONFIG_ITEMS.concat([heart]).map(function (v) { return Object.assign({}, v); });
 
     for (var idx = 0; idx < totalDays; idx++) {
       var ymd = addDaysLocal(anchor, idx - totalDays + 1);
+      var weekday = parseYMDLocal(ymd).getDay();
+      var isWeekend = weekday === 0 || weekday === 6;
       var isLast = idx === totalDays - 1;
       var goodStretch = idx >= totalDays - 6 && !isLast;
       var sleep = goodStretch ? 7.5 + rand() : idx % 7 === 2 ? 5.25 + rand() * 0.6 : 6.25 + rand() * 2;
       sleep = Math.round(sleep * 4) / 4;
 
       var log = {};
-      var boost = 0;
-      habits.forEach(function (h, i) {
-        // Items with a weekly goal are done less often, but help the mood more.
-        var goal = Number(h.weekly_goal) || 0;
-        var chance = goal ? goal / 7 + 0.05 : 0.45 + ((i * 37) % 40) / 100;
-        var done = rand() < chance + (sleep >= 7 ? 0.1 : -0.1);
-        if (done) boost += goal ? 0.7 : 0.6 / habits.length;
-        log[h.item_id] = done ? (h.input_type === 'scale_0_3' ? 1 + Math.floor(rand() * 3) : 1) : isLast ? 0 : -1;
+      var lift = 0;
+      Object.keys(DEMO_HABITS).forEach(function (id) {
+        var h = DEMO_HABITS[id];
+        var chance = isWeekend && h.weekend !== undefined ? h.weekend : h.chance;
+        var done = rand() < chance + (sleep >= 7 ? 0.05 : -0.05);
+        if (done) lift += h.lift;
+        log[id] = done ? 1 : isLast ? 0 : -1; // today is not over: what is not done is still empty
       });
 
-      var score = 2.6 + (sleep >= 7.5 ? 0.8 : sleep >= 6.5 ? 0.3 : -0.7) + boost + (rand() - 0.5) * 0.8;
+      var score = 2.5 + (sleep >= 7.5 ? 0.9 : sleep >= 6.5 ? 0.4 : -0.6) + lift + (rand() - 0.5) * 0.9;
       if (goodStretch) score = Math.max(score, 4);
       var moodToday = Math.max(1, Math.min(5, Math.round(score)));
+      var screen = Math.round((0.75 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0) - (log.hab_walk > 0 ? 0.25 : 0)) * 4) / 4;
 
-      var load = (5 - moodToday) * 0.35 + (sleep < 6.5 ? 0.5 : 0);
-      var hasSymptom = false;
-      symptoms.forEach(function (s, i) {
-        if (s.parent_id && !log[s.parent_id]) return;
-        if (rand() > load * (0.5 - (i % 4) * 0.08)) return;
-        hasSymptom = true;
-        log[s.item_id] = s.input_type === 'scale_0_3' ? Math.max(1, Math.min(3, Math.round(load * (0.7 + rand())))) : 1;
+      var risk = {
+        sym_headache: (sleep < 6.5 ? 0.5 : 0.08) + (screen > 2 ? 0.2 : 0) - (log.hab_walk > 0 ? 0.08 : 0),
+        sym_fatigue: (sleep < 6.5 ? 0.65 : 0.12) - (log.hab_exercise > 0 ? 0.1 : 0),
+        sym_back: log.hab_exercise > 0 || log.hab_walk > 0 ? 0.06 : 0.4
+      };
+      var times = [];
+      Object.keys(risk).forEach(function (id) {
+        var isThere = rand() < risk[id] - lift * 0.08;
+        var strength = 1 + Math.floor(rand() * (sleep < 6.5 ? 3 : 2));
+        var time = rand() < 0.7 ? DEMO_TIMES[id] : TIMES_OF_DAY[Math.floor(rand() * 3)].key;
+        if (!isThere) return;
+        log[id] = strength;
+        times.push(id + '=' + time);
       });
-      metrics.forEach(function (m) { log[m.item_id] = 1 + Math.floor(rand() * 4); });
-      if (extra) log.met_heart = Math.round(66 - moodToday - (sleep - 7) * 2 + rand() * 4);
+      log.met_heart = Math.round(65 - (sleep - 7) * 2 - (log.hab_exercise > 0 ? 2 : 0) + rand() * 4);
+
+      // Every few days a note, about something done that day and not the same twice until they are over.
+      var note = '';
+      if (idx % 4 === 0 && !isLast) {
+        var possible = [];
+        Object.keys(DEMO_HABITS).forEach(function (id) { if (log[id] > 0) possible = possible.concat(DEMO_HABITS[id].notes || []); });
+        possible.sort(function (a, b) { return (notesUsed[a] || 0) - (notesUsed[b] || 0); });
+        note = possible[0] || '';
+        notesUsed[note] = idx + 1;
+      }
 
       dailyCore.push({
         date: ymd,
         mood: moodToday,
         sleep_hours: sleep,
-        sleep_source: idx % 5 === 0 ? 'fitbit_import' : 'manual',
-        screen_hours: Math.round((0.5 + rand() * 1.5 + (sleep < 6.5 ? 1 : 0)) * 4) / 4,
-        note: idx % 4 === 0 ? translate(notes[idx % notes.length]) : '',
-        no_symptoms_confirmed: !hasSymptom,
-        symptom_time: hasSymptom ? TIMES_OF_DAY[Math.floor(rand() * 4)].key : '',
-        symptom_context: hasSymptom ? translate(contexts[idx % contexts.length]) : '',
+        sleep_source: 'manual',
+        screen_hours: screen,
+        note: translate(note),
+        no_symptoms_confirmed: times.length === 0,
+        symptom_time: times.join(' '),
+        symptom_context: times.length > 0 && idx % 2 === 0 ? translate(sleep < 6.5 ? 'Short night' : log.hab_work > 0 ? 'Long day at the desk' : 'Skipped lunch') : '',
         updated_at: updatedAt
       });
       Object.keys(log).forEach(function (id) {
@@ -281,7 +300,7 @@
       });
     }
 
-    return { configItems: cloneInitialConfigItems().concat(extra ? [extra] : []), dailyCore: dailyCore, dailyLog: dailyLog };
+    return { configItems: items.map(function (v) { return Object.assign(v, { active: true }); }), dailyCore: dailyCore, dailyLog: dailyLog };
   }
 
   var TrackerSeed = {

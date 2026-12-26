@@ -46,6 +46,19 @@
     }).filter(Boolean).join(' ');
   }
 
+  /**
+   * Whether a difference between two groups of days is more than chance: at least twice its standard error.
+   * With about twenty comparisons at a time, a small difference on few days would often look like a link.
+   * @param {number} spread the variance of the values inside the two groups
+   */
+  function isClearDifference(difference, spread, nA, nB) {
+    return Math.abs(difference) > 0 && Math.abs(difference) >= 2 * Math.sqrt(spread * (1 / nA + 1 / nB));
+  }
+
+  function isDoubtful(factor) {
+    return factor.lowSample || !factor.isClear;
+  }
+
   // How far back the values sent by the phone app may go.
   var PHONE_DAYS = 14;
 
@@ -1064,7 +1077,7 @@
           var median = recorded.length % 2 ? recorded[mid] : (recorded[mid - 1] + recorded[mid]) / 2;
           predictors.push({
             id: item.item_id,
-            label: item.name + ' > ' + Math.round(median * 100) / 100,
+            label: item.name + ' > ' + decimal(Math.round(median * 100) / 100),
             category: 'metrics',
             evalDay: function (d) {
               var v = Number((logMap[d] && logMap[d][item.item_id]) || 0);
@@ -1124,6 +1137,7 @@
       var nWith = 0;
       var sumWithout = 0;
       var nWithout = 0;
+      var squares = 0;
 
       for (var dIdx = 0; dIdx < dates.length; dIdx++) {
         var dIn = dates[dIdx];
@@ -1132,6 +1146,7 @@
         if (outVal === null) continue;
         var flag = pred.evalDay(dIn);
         if (flag === null) continue;
+        squares += outVal * outVal;
         if (flag) {
           sumWith += outVal;
           nWith++;
@@ -1146,6 +1161,7 @@
       var meanWith = sumWith / nWith;
       var meanWithout = sumWithout / nWithout;
       var deltaAbs = meanWith - meanWithout;
+      var spread = Math.max(0, squares - nWith * meanWith * meanWith - nWithout * meanWithout * meanWithout) / Math.max(1, nWith + nWithout - 2);
 
       // With a baseline close to zero the percentage would explode: the share of the scale is
       // used for sorting only, and the interface shows points.
@@ -1181,13 +1197,14 @@
         pctIsMeaningful: pctIsMeaningful,
         orientedEffectPct: orientedEffectPct,
         isImprovement: isImprovement,
-        lowSample: nWith < 3 || nWithout < 3
+        lowSample: nWith < 3 || nWithout < 3,
+        isClear: isClearDifference(deltaAbs, spread, nWith, nWithout)
       });
     }
 
     // Comparisons with little data go last: the most extreme, but also the least reliable.
     results.sort(function (a, b) {
-      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
       var diff = Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
       if (Math.abs(diff) > 0.01) return diff;
       return Math.abs(b.deltaAbs) - Math.abs(a.deltaAbs);
@@ -1403,7 +1420,7 @@
     });
 
     var combinedFactors = impHab.factors.concat(impSleep.factors, impScreen.factors).filter(function (f) {
-      return !f.lowSample && f.isImprovement !== null;
+      return !f.lowSample && f.isClear && f.isImprovement !== null;
     });
     combinedFactors.sort(function (a, b) {
       return Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
@@ -1781,6 +1798,7 @@
         if (diffPct <= 0) continue;
 
         var totalPresent = epTrue + calmTrue;
+        var share = totalPresent / (epValid + calmValid);
 
         triggerFactors.push({
           id: rf.id,
@@ -1793,12 +1811,13 @@
           pctInEpisodes: pctInEpisodes,
           pctInCalm: pctInCalm,
           diffPct: diffPct,
-          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3
+          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3,
+          isClear: isClearDifference(epTrue / epValid - calmTrue / calmValid, share * (1 - share), epValid, calmValid)
         });
       }
 
       triggerFactors.sort(function (a, b) {
-        if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+        if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
         if (b.diffPct !== a.diffPct) return b.diffPct - a.diffPct;
         return b.pctInEpisodes - a.pctInEpisodes;
       });
@@ -1847,13 +1866,14 @@
           orientedEffectPct: f.orientedEffectPct,
           nWith: f.nWith,
           nWithout: f.nWithout,
-          lowSample: f.lowSample
+          lowSample: f.lowSample,
+          isClear: f.isClear
         });
       }
     }
 
     protectiveFactors.sort(function (a, b) {
-      if (a.lowSample !== b.lowSample) return a.lowSample ? 1 : -1;
+      if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
       return b.orientedEffectPct - a.orientedEffectPct;
     });
 

@@ -1363,6 +1363,14 @@ a {
   flex-wrap: wrap;
 }
 
+.impact-name,
+.kpi-label,
+.kpi-sub,
+.card-title,
+.sym-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
 .impact-name {
   font-weight: 700;
   font-size: 13.5px;
@@ -3011,8 +3019,8 @@ button.habit-name:hover > span {
     background: var(--surface-2);
   }
   .stats-head .subtab-btn {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 0 auto;
+    white-space: nowrap;
     padding: 4px 6px;
     border-color: transparent;
     border-radius: 9px;
@@ -3219,7 +3227,21 @@ button.habit-name:hover > span {
   }
 }
 
+@media (max-width: 430px) {
+  .stats-head .subtab-btn {
+    padding: 4px 3px;
+    font-size: 12px;
+  }
+}
+
 @media (max-width: 350px) {
+  .stats-head .subtabs-row {
+    gap: 1px;
+  }
+  .stats-head .subtab-btn {
+    padding: 4px 1px;
+    font-size: 11px;
+  }
   .mood-row {
     gap: 5px;
   }
@@ -3239,9 +3261,6 @@ button.habit-name:hover > span {
   .sym-table tr {
     grid-template-columns: minmax(0, 1fr) 60px 20px 36px;
     gap: 6px;
-  }
-  .sym-table td {
-    overflow-wrap: anywhere;
   }
 }
 

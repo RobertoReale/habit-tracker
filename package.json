@@ -1,6 +1,6 @@
 {
   "name": "habit-tracker",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "homepage": "https://robertoreale.github.io/habit-tracker/",
   "googleClientId": "15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com",
   "accessServer": "https://habit-tracker.habit-tracker-application.workers.dev",

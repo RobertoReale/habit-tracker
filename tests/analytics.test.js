@@ -576,6 +576,79 @@ test('SVG charts contain no NaN or undefined', function () {
   });
 });
 
+test('The demo makes sense on every day of the week', () => {
+  for (let i = 0; i < 7; i++) {
+    const today = '2026-12-' + (21 + i);
+    const demo = seed.generateDemoDataset(today, 60);
+    const maps = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+    const dates = Object.keys(maps.coreMap).sort().slice(-30);
+    const mood = analytics.computeImpacts({ dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0, configItems: demo.configItems, coreMap: maps.coreMap, logMap: maps.logMap, includeHidden: false }).factors;
+    const symptoms = analytics.computeSymptomsReport(dates, demo.configItems, maps.coreMap, maps.logMap, false).topFactors;
+    const strange = mood.concat(symptoms).filter((f) => /^hab_(exercise|food|walk|read|friends)$/.test(f.id) && !f.isImprovement && Math.abs(f.orientedEffectPct) > 5);
+    assert.deepEqual(strange.map((f) => f.id), [], today);
+    // A note is about something done that day.
+    demo.dailyCore.filter((c) => /workout|gym/.test(c.note)).forEach((c) => assert.equal(maps.logMap[c.date].hab_exercise, 1));
+    demo.dailyCore.filter((c) => /friend/.test(c.note)).forEach((c) => assert.equal(maps.logMap[c.date].hab_friends, 1));
+  }
+});
+
+test('The demo and its suggestions never show a list of your own', () => {
+  const file = require.resolve('../src/data/seed.js');
+  const own = [Object.assign({}, seed.INITIAL_CONFIG_ITEMS[0], { item_id: 'own_1', name: 'Mine only' })];
+  delete require.cache[file];
+  global.TRACKER_CUSTOM_CONFIG = own;
+  try {
+    const mine = require(file);
+    assert.deepEqual(mine.cloneInitialConfigItems(), own);
+    const names = (list) => list.map((v) => v.name);
+    const shown = mine.generateDemoDataset('2026-12-23', 60).configItems;
+    assert.equal(names(shown).indexOf('Mine only'), -1);
+    assert.deepEqual(names(shown), names(seed.generateDemoDataset('2026-12-23', 60).configItems));
+    assert.equal(names(mine.withSuggestions(shown, true)).indexOf('Mine only'), -1);
+    assert.notEqual(names(mine.withSuggestions([])).indexOf('Mine only'), -1);
+  } finally {
+    delete global.TRACKER_CUSTOM_CONFIG;
+    delete require.cache[file];
+  }
+});
+
+test('A difference that may be chance is not shown as a link', () => {
+  const items = [{ item_id: 'h', name: 'H', block: 'habits', input_type: 'boolean', active: true, polarity: 'positive' }];
+  const run = (days) => {
+    const core = days.map((d, i) => ({ date: '2026-03-' + String(i + 1).padStart(2, '0'), mood: d[1] }));
+    const log = days.map((d, i) => ({ date: core[i].date, item_id: 'h', value: d[0] ? 1 : -1 }));
+    const m = analytics.buildMaps(core, log);
+    return analytics.computeImpacts({ dates: core.map((x) => x.date), factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0, configItems: items, coreMap: m.coreMap, logMap: m.logMap, includeHidden: false })
+      .factors.filter((f) => f.id === 'h')[0];
+  };
+  // 3.75 against 3.5 with moods all over the place, then 4.5 against 2.5.
+  const noise = run([[1, 5], [1, 2], [1, 4], [1, 4], [0, 5], [0, 2], [0, 4], [0, 3]]);
+  assert.equal(noise.lowSample, false);
+  assert.equal(noise.isClear, false);
+  const link = run([[1, 5], [1, 4], [1, 5], [1, 4], [0, 2], [0, 3], [0, 3], [0, 2]]);
+  assert.equal(link.isClear, true);
+});
+
+test('Long periods are drawn in groups of days, with the year', () => {
+  const charts = globalThis.TrackerCharts;
+  const demo = seed.generateDemoDataset('2026-12-23', 1100);
+  const m = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  const dates = Object.keys(m.coreMap).sort();
+  const count = (svg, tag) => svg.split('<' + tag + ' ').length - 1;
+  const points = dates.map((d) => ({ date: d, mood: m.coreMap[d].mood, highlighted: m.logMap[d].hab_exercise > 0 }));
+  for (const svg of [charts.renderMoodTimelineSvg(points, 'line', '', true), charts.renderFocusTimelineSvg('sym_headache', dates, m.coreMap, m.logMap, true, 3)]) {
+    assert.ok(count(svg, 'circle') < 60, 'points: ' + count(svg, 'circle'));
+    assert.match(svg, /2024<\/text>/);
+    assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
+  }
+  assert.ok(count(charts.renderMoodTimelineSvg(points.slice(-30), 'line', '', true), 'circle') >= 30);
+  // Nothing logged, or one day only.
+  for (const list of [[], [dates[0]], dates.slice(0, 100)]) {
+    assert.doesNotMatch(charts.renderFocusTimelineSvg('sym_headache', list, {}, {}, true, 3), /NaN|undefined|Infinity/);
+    assert.doesNotMatch(charts.renderMoodTimelineSvg(list.map((d) => ({ date: d, mood: null, highlighted: false })), 'bar', 'x', true), /NaN|undefined|Infinity/);
+  }
+});
+
 test('Suggestions create no duplicates and stay off', () => {
   const base = seed.cloneInitialConfigItems();
   base[1].name = 'Stress';

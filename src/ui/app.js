@@ -524,9 +524,14 @@
     return ymd ? Number(ymd.slice(8, 10)) + ' ' + Analytics.monthShort(Number(ymd.slice(5, 7))) : '';
   }
 
+  /** The headings of a block. Those of a list of your own do not appear in the demo. */
+  function groupsOf(block) {
+    return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
+  }
+
   /** Splits items into the groups of their block; ungrouped ones go last. */
   function splitByGroup(items, block) {
-    var defs = Seed.GROUPS[block] || [];
+    var defs = groupsOf(block);
     var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
     var other = { label: defs.length > 0 ? tr('Other') : '', items: [] };
     items.forEach(function (v) {
@@ -763,6 +768,12 @@
   }
 
   /** Chart plus a line describing the tapped point (phones have no hover). */
+  /** For a comparison that is not to be trusted yet. */
+  function doubtBadge(f) {
+    var text = f.lowSample ? tr('Little data') : !f.isClear ? tr('Could be chance') : '';
+    return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
+  }
+
   function chartWrap(svg) {
     return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div></div>';
   }
@@ -1532,7 +1543,12 @@
   /** The symptom shown in the Focus tab: the chosen one, or the first in the list. */
   function getFocusSymptom() {
     var list = Analytics.getFilteredItems(state.configItems, { block: 'symptoms', includeHidden: state.statsIncludeHidden, includeChildren: false });
-    return list.filter(function (v) { return v.item_id === state.focusSymptomId; })[0] || list[0] || null;
+    var chosen = list.filter(function (v) { return v.item_id === state.focusSymptomId; })[0];
+    if (chosen) return chosen;
+    var times = {};
+    state.dailyLog.forEach(function (l) { if (l.value > 0) times[l.item_id] = (times[l.item_id] || 0) + 1; });
+    // The one with most to say.
+    return list.reduce(function (best, v) { return !best || (times[v.item_id] || 0) > (times[best.item_id] || 0) ? v : best; }, null);
   }
 
   function renderStatsFocus(range, focus) {
@@ -1590,7 +1606,7 @@
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(tf.label) + (tf.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(tf.label) + doubtBadge(tf) + '</span>' +
             '<span class="impact-delta bad">+' + tf.diffPct + ' ' + tr('pct. points') + '</span>' +
             '</div>' +
             '<div class="progress-track"><div class="progress-fill danger" style="width:' + tf.pctInEpisodes + '%;"></div></div>' +
@@ -1608,7 +1624,7 @@
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(pf.label) + ' <span class="pill-badge">' + esc(tr(pf.lagLabel)) + '</span>' + (pf.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(pf.label) + ' <span class="pill-badge">' + esc(tr(pf.lagLabel)) + '</span>' + doubtBadge(pf) + '</span>' +
             '<span class="impact-delta good">' + (pf.pctIsMeaningful ? '−' + Math.abs(pct) + '%' : '−' + num(pf.meanWithout - pf.meanWith, 2) + ' ' + tr('pt')) + '</span>' +
             '</div>' +
             '<div class="progress-track"><div class="progress-fill positive" style="width:' + Math.min(100, Math.abs(pct)) + '%;"></div></div>' +
@@ -1652,7 +1668,9 @@
       '<div class="card-header"><div><h3 class="card-title">' + name + '</h3><div class="card-subtitle">' + esc(range.label) + ' · ' + tr('When it shows up and what goes with it') + '</div></div>' + picker + '</div>' +
       kpis +
       chartWrap(Charts.renderFocusTimelineSvg(focus.item_id, range.dates, state.coreMap, state.logMap, isPhone(), Analytics.scaleMax(focus))) +
-      '<div class="card-subtitle" style="margin-top:6px;">' + tr('Line = hours of sleep · Orange bars = days with {name}', { name: name }) + '</div>' +
+      '<div class="card-subtitle" style="margin-top:6px;">' + (Charts.groupSize(range.dates.length) > 1
+        ? tr('Line = hours of sleep · Orange bars = how often there was {name}', { name: name })
+        : tr('Line = hours of sleep · Orange bars = days with {name}', { name: name })) + '</div>' +
       '</section>' +
 
       '<div class="stats-grid-2">' +
@@ -1978,7 +1996,7 @@
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
-            '<span class="impact-name">' + esc(f.label) + (f.lowSample ? ' <span class="pill-badge warn">' + tr('Little data') + '</span>' : '') + '</span>' +
+            '<span class="impact-name">' + esc(f.label) + doubtBadge(f) + '</span>' +
             '<span class="impact-delta ' + colorCls + '">' + (f.pctIsMeaningful
               ? esc(signPct) + ' <span style="font-size:11.5px;font-weight:600;color:var(--text-muted);">(' + esc(signAbs) + ' ' + tr('pt') + ')</span>'
               : esc(signAbs) + ' ' + tr('pt')) + '</span>' +
@@ -1997,8 +2015,8 @@
       return controls + '<section class="card"><div class="empty-chart-box">' + tr('No factor has both days with it and days without it in this period yet.') + '</div></section>';
     }
 
-    var better = res.factors.filter(function (f) { return !f.lowSample && f.isImprovement === true; });
-    var worse = res.factors.filter(function (f) { return !f.lowSample && f.isImprovement === false; });
+    var better = res.factors.filter(function (f) { return !f.lowSample && f.isClear && f.isImprovement === true; });
+    var worse = res.factors.filter(function (f) { return !f.lowSample && f.isClear && f.isImprovement === false; });
     var rest = res.factors.filter(function (f) { return better.indexOf(f) === -1 && worse.indexOf(f) === -1; });
 
     function impactCard(key, title, list, max) {
@@ -2013,7 +2031,7 @@
       impactCard('better', tr('When things go better'), better, 5) +
       impactCard('worse', tr('When things go worse'), worse, 5) +
       '</div>' +
-      (rest.length > 0 ? impactCard('rest', tr('Little data or no difference'), rest, 0) : '')
+      (rest.length > 0 ? impactCard('rest', tr('Little data, or no clear difference'), rest, 0) : '')
     );
   }
 
@@ -2079,7 +2097,7 @@
           : '') +
         '<h4 class="sub-heading">' + tr('Linked to more or fewer symptoms') + '</h4>' +
         (symRep.topFactors.length === 0
-          ? '<div class="card-subtitle">' + tr('At least 3 days with and 3 without the same factor are needed.') + '</div>'
+          ? '<div class="card-subtitle">' + tr('Nothing clear yet in this period.') + '</div>'
           : symRep.topFactors.map(function (f) {
               return '<div class="factor-line"><span>' + esc(f.label) + '</span><span class="impact-delta ' +
                 (f.isImprovement ? 'good">' + tr('fewer symptoms') : 'bad">' + tr('more symptoms')) + '</span><span class="card-subtitle">' +
@@ -2316,7 +2334,7 @@
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
       settingRow('<label for="pref-theme">' + tr('Colors') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
-      (root.TRACKER_INFO_BOX
+      (root.TRACKER_INFO_BOX && !state.demo
         ? '<label class="setting-row"><strong>' + tr('Show the info box') + '</strong><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
         : ''));
 
@@ -2515,7 +2533,7 @@
   function openPicker(isFirst) {
     // Locally, with no logged days, start again from the latest initial list.
     var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : state.configItems;
-    var items = localizeItems(Seed.withSuggestions(base));
+    var items = localizeItems(Seed.withSuggestions(base, state.demo));
     if (base !== state.configItems) {
       state.configItems.forEach(function (v) {
         if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
@@ -2751,7 +2769,7 @@
       document.getElementById(id).closest('.form-field').hidden = !visible;
     }
     var group = document.getElementById('m-group');
-    var groups = Seed.GROUPS[block] || [];
+    var groups = groupsOf(block);
     var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
     var parent = document.getElementById('m-parent');
@@ -3078,7 +3096,7 @@
 
       '<div class="print-section"><h2>' + tr('Mood over time') + '</h2>' +
       Charts.renderMoodTimelineSvg(timeline.points, 'line', '') + '</div>' +
-      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderSleepTrendSvg(sleep.series) + '</div>' +
+      '<div class="print-section"><h2>' + tr('Sleep') + '</h2>' + Charts.renderNumberTrendSvg(sleep.series.map(function (s) { return { date: s.date, value: s.hours }; }), 'h') + '</div>' +
 
       '<div class="print-section"><h2>' + tr('Habits') + '</h2>' +
       '<table class="print-table"><thead><tr><th>' + tr('Item') + '</th><th>' + tr('Days') + '</th><th>%</th></tr></thead><tbody>' +

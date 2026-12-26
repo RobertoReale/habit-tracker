@@ -46,7 +46,8 @@ test('Every text of the page has an Italian translation', function () {
     seed.SCALE_0_3_LABELS.negative,
     seed.GROUPS.habits.map(function (g) { return g.label; }),
     seed.STARTER_SETS.map(function (s) { return s.label; }),
-    seed.withSuggestions([]).map(function (v) { return v.name; })
+    seed.withSuggestions([]).map(function (v) { return v.name; }),
+    seed.generateDemoDataset('2026-12-23', 60).dailyCore.map(function (c) { return c.note || c.symptom_context; }).filter(Boolean)
   );
   labels.forEach(function (t) { texts[t] = 'labels'; });
   var missing = Object.keys(texts).filter(function (t) { return !Object.prototype.hasOwnProperty.call(italian, t); });
