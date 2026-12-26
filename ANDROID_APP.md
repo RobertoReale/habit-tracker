@@ -1,6 +1,6 @@
 # The Android app
 
-For Android 14 or later. It works on its own: no account and no server.
+For Android 14 or later. It works on its own: no server, and no account unless you turn on the sync.
 
 ## Install it
 
@@ -49,10 +49,9 @@ The days are saved in the app's private storage, which other apps cannot read. I
 
 To see them on a computer you can:
 
+- **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://robertoreale.github.io/habit-tracker/) on the computer. The copy is in a private space of your Google Drive;
 - **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Backup**), or the other way round;
-- **have the same data everywhere**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
-
-A third way, **Sync with Google**, needs one button on each device. It is ready in the code and not switched on in the releases yet: see [Switch on the sync](#switch-on-the-sync).
+- **keep them in a spreadsheet**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
 
 ## Start again from zero
 
@@ -87,9 +86,9 @@ npm run build:apk
 
 The app is `android/build/habit-tracker.apk`. An app you built cannot update one from the releases, because the signing key is different: uninstall the other first. The first time, your key is created in `personal/`: **keep a copy of `android.keystore` and `android-key-password.txt`**. Without them an update cannot install over the old version.
 
-## Switch on the sync
+## The sync in your own copy
 
-**Sync with Google** works only when Google knows the app, so whoever publishes a copy of this project registers it once, for free:
+**Sync with Google** works in the releases of this project. An app or a page you publish yourself must be registered with Google once, for free:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/) create a project and enable the **Google Drive API**.
 2. In **Google Auth Platform**, fill in **Branding** (name, email, home page, privacy page), choose **External** under **Audience** and press **Publish app**: while it is in testing, the access expires every seven days. Under **Data access** add only the scope `https://www.googleapis.com/auth/drive.appdata`.

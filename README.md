@@ -50,7 +50,7 @@ You can start with one and move later: download a backup in the first and restor
 
 ### Phone and computer together
 
-**Sync with Google** keeps the app and the page in the browser the same through a private file in your own Google Drive: one button on each device, no Sheet to prepare. It is in the code but **not switched on in the releases yet**, because the app must first be registered with Google. Until then, use a backup or the Google Sheet.
+**Sync with Google** keeps the app and [the page](https://robertoreale.github.io/habit-tracker/) in the browser the same through a private file in your own Google Drive: press **⚙ → Sync with Google** on each device, with the same account. No Sheet to prepare. It is new in version 1.4.0: keep a backup during the first days. The page downloaded and opened from a file does not have it.
 
 In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 
@@ -74,7 +74,7 @@ For Android 14 or later. It adds a daily reminder, silent on the days you have a
 ## Limits
 
 - No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
-- Until the sync is switched on, phone and computer show the same data only with the Google Sheet.
+- In the browser Google may ask for a click to go on syncing, after about an hour or when you open the page again.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
 - If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.
