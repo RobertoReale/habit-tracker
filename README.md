@@ -1,22 +1,95 @@
+<div align="center">
+
 # Habit Tracker
 
-A simple habit tracker: pick what you want to follow, tick it off every day, and see how it goes. Free, no account, no ads, no tracking. In English and Italian.
+**Tick off your day in a minute. See, over time, what your better days have in common.**
 
-**[Get the Android app](https://github.com/RobertoReale/habit-tracker/releases/latest)**: install it, pick a starting list, done. Or **[open it in the browser](https://robertoreale.github.io/habit-tracker/)**.
+Free and open source. No account, no ads, no tracking. In English and Italian.
 
-| Start | Today | Settings |
-| :---: | :---: | :---: |
-| <img src="docs/start.png" alt="First run: ready-made lists to choose from" width="260"> | <img src="docs/today.png" alt="Today view on a phone" width="260"> | <img src="docs/settings.png" alt="Settings with reminder, automatic values and language" width="260"> |
+**[Get the Android app](#get-it)** · **[Open it in the browser](https://robertoreale.github.io/habit-tracker/)** · **[Privacy](#privacy)**
 
-| Month | Numbers over time |
-| :---: | :---: |
-| <img src="docs/month.png" alt="Month grid on a PC" width="440"> | <img src="docs/numbers.png" alt="Monthly averages and charts of sleep and resting heart rate" width="440"> |
+<img src="docs/hero.png" alt="Charts and a year in color on the computer, today's habits on the phone" width="100%">
 
-| Export | A report |
-| :---: | :---: |
-| <img src="docs/export.png" alt="Choosing a report, a picture, a spreadsheet or raw data" width="260"> | <img src="docs/report.png" alt="First page of a report with charts and habits" width="440"> |
+</div>
 
-*Every screenshot uses the built-in demo or sample values: no real data.*
+*Every picture uses sample data.*
+
+- ✅ **Quick**: one tap for done, two for not done. The reminder can be answered without opening the app.
+- 📈 **Clear**: streaks, a year in color, monthly averages and what your better days have in common.
+- 📤 **Yours to take away**: a PDF report, pictures of the charts, an Excel spreadsheet or a CSV.
+- 🔄 **On phone and computer**: the same days on both, through your own Google Drive, if you want.
+- ⌚ **Fills itself in**: sleep, steps and resting heart rate from your watch, time in apps from your phone.
+- 🔒 **Private**: your days stay on your device unless you turn the sync on.
+
+## A minute a day
+
+<img src="docs/today.png" alt="Choosing a ready-made list, today's habits, and how the day went" width="100%">
+
+Start from a ready-made list or pick single items, then change them whenever you like. **Today** shows your habits next to the last few days, with mood and sleep right below. Symptoms, numbers and a note are optional, and stay closed until you open them.
+
+- **Your own items**: add, rename, reorder, hide or delete them. Hiding keeps the days already logged, deleting removes them too.
+- **Weekly goals**: "three times a week" counts as well as "every day".
+- **Light or dark**, like your device or as you choose.
+- **Symptoms**: a plain tick or an intensity, each with its time of day and, if you like, what it was about.
+
+## The whole month on one page
+
+<img src="docs/month.png" alt="A month of habits, with sleep and mood lined up with the days" width="100%">
+
+Every habit and every day, with sleep and mood lined up below, so a bad week is easy to spot. Click any cell to correct it.
+
+## See what your better days have in common
+
+<img src="docs/stats.png" alt="A year in color, what goes with better and worse days, averages month by month" width="100%">
+
+- **Your year in color**: one square for each day.
+- **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
+- **Impacts**: how your days go with and without each habit, symptom or amount of sleep. Differences that may be chance, or rest on too few days, are kept apart.
+- **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
+- **Weekly summary** and all your **notes** in one list, with search.
+
+## Take your data anywhere
+
+<img src="docs/export.png" alt="The export window, two pages of a report and the spreadsheet" width="100%">
+
+Press **Export** in Stats, choose the period and what to include.
+
+| | What you get | Good for |
+| :--- | :--- | :--- |
+| **Report** (PDF) | Charts, habits, numbers, symptoms and notes, laid out for paper | Printing it, or showing it to someone |
+| **Picture** (PNG) | One chart, or all of them together | Sending it in a chat |
+| **Spreadsheet** (Excel) | Days, items and months on separate sheets, with a guide to the numbers | Your own calculations, also in Google Sheets |
+| **Raw data** (CSV) | One row for each day | Other programs |
+
+On the phone, **Send** hands the file straight to another app. The small arrow under a chart exports only that one. To move or keep safe everything, there is a separate **backup** you can restore on any device.
+
+Data can come in too: older nights from Fitbit, and the hours of the Online Time Diary browser extension (**⚙**).
+
+## On Android
+
+<img src="docs/android.png" alt="Two notifications to answer, and the settings with reminder and automatic values" width="100%">
+
+- **A reminder you can answer on the spot**: how you are, then one habit at a time. It stays silent on days you have already filled in.
+- **Automatic values**: sleep, steps and resting heart rate from Health Connect, and the time in the apps you choose. They never replace what you typed.
+- **New versions** announce themselves, and install from inside the app.
+
+Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
+
+## Get it
+
+| | How | Where your days are |
+| :--- | :--- | :--- |
+| **Android 14 or later** | [Download the app](https://github.com/RobertoReale/habit-tracker/releases/latest/download/habit-tracker.apk) and open the file. Android asks once to allow installing from your browser | On the phone |
+| **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, but no reminder and no automatic values | In that browser |
+| **Your own Google Sheet** | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) | In a Google Sheet, to read and edit them there too |
+
+Not sure? Press **See an example first** and look around with sample data. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
+
+### The same days on phone and computer
+
+Press **⚙ → Sync with Google** in the app and on the page, with the same account. While both are open, a change on one appears on the other within a few seconds. Language, reminder time and the other settings that make sense on both follow too. The copy is a private file in your own Google Drive. The sync is new: keep a backup during the first days.
+
+In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
 
 ## What you can track
 
@@ -31,42 +104,6 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 | Symptoms (optional) | Headache, Fatigue, Back pain, Stomach ache, Allergy |
 | Numbers (optional) | Screen time, Coffees, Steps, Resting heart rate |
 
-## Features
-
-- **Today**: a grid with your habits and the last few days. One tap marks ✓, another ✗. Mood and sleep are right below; everything else is optional and stays closed until you open it. Symptoms can be a plain tick or an intensity scale, 0–3 or 0–10, each with its time of day, and can have details, such as what it was about. Tap the name of a habit to edit, hide or delete it.
-- **Month**: the whole month on one page, with sleep and mood lined up with the days.
-- **Stats**: mood over time, year in color, streaks, weekly goals, what goes together, weekly reports.
-- **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
-- **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
-- **Notes**: all in one list, with search.
-- **Export**: a report to print or save as a PDF, any chart (or all of them) as a picture, every day in an Excel spreadsheet, or a CSV. You choose the period and whether notes and symptoms are included, and on a phone you can send the file straight to another app.
-- **Items**: add, rename, reorder, hide or delete items. Hiding keeps the days already logged, deleting removes them too.
-- **Settings**: language, colors, reminder, backup and restore, older nights from Fitbit, hours from the Online Time Diary browser extension.
-
-## Choose how to use it
-
-| | Where your days are | Set up |
-| :--- | :--- | :--- |
-| **Android app** | On the phone | Install the `.apk` from the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest) |
-| **Browser** | In that browser | Open [the page](https://robertoreale.github.io/habit-tracker/), or download [`dist/tracker.html`](dist/tracker.html) and double-click it |
-| **Your own Google Sheet** | In a Google Sheet, to read and edit them there too | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) |
-
-You can start with one and move later: download a backup in the first and restore it in the other. If both have days, they can be put together. To look around first, press **See an example first**. To begin again: **⚙ → Demo and reset → Start again from zero**.
-
-### Phone and computer together
-
-**Sync with Google** keeps the app and [the page](https://robertoreale.github.io/habit-tracker/) in the browser the same through a private file in your own Google Drive: press **⚙ → Sync with Google** on each device, with the same account. No Sheet to prepare. While both are open, a change on one appears on the other within a few seconds, and the settings that make sense on both (language, reminder time…) follow too. It is new: keep a backup during the first days. The page downloaded and opened from a file does not have it.
-
-In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
-
-## Android app
-
-For Android 14 or later. It adds a daily reminder, silent on the days you have already filled in, that you can answer without opening the app, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
-
-| Settings of the phone | Daily reminder |
-| :---: | :---: |
-| <img src="docs/android-settings.png" alt="Reminder and permissions in the app" width="260"> | <img src="docs/android-reminder.png" alt="The reminder, answered in the notification" width="260"> |
-
 ## Privacy
 
 - No server receives your days, and the project uses no external libraries and does no tracking. In the browser, a [small function](server/README.md) only renews the access to Google. The details are in the [privacy page](https://robertoreale.github.io/habit-tracker/privacy.html).
@@ -79,6 +116,7 @@ For Android 14 or later. It adds a daily reminder, silent on the days you have a
 ## Limits
 
 - No PIN lock, photos or several moods per day. Reminders and automatic values need the Android app.
+- The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
 - If you restore an item that was hidden for a while, those days count as "not done".
@@ -107,6 +145,9 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 | `android/` | Android app, in Java without libraries: it shows the page of `dist/` packed inside |
 | `dist/` | Ready-to-use files, generated by the build |
 
+<details>
+<summary><b>How it works inside, and how to change it</b></summary>
+
 **Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings.
 
 **Languages.** The texts are in English in the code, inside `tr()`. A translation is a file like [`src/i18n/it.js`](src/i18n/it.js), added to `LANGUAGES` in [`src/core/i18n.js`](src/core/i18n.js) and to the build, plus `android/res/values-xx/`. A test finds missing texts.
@@ -116,6 +157,8 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 **Sync.** [`src/core/sync.js`](src/core/sync.js) keeps the time of each value and puts two copies together by taking the newest of each; [`src/ui/cloud.js`](src/ui/cloud.js) decides when. [`tests/sync-chaos.test.js`](tests/sync-chaos.test.js) runs up to three devices through failing networks, lost and late answers, damaged files and wrong clocks, and checks that they end up with the same days and that nothing the user chose is lost.
 
 **Your own initial list.** Create `personal/items.json` in the same format as `DEFAULT_CONFIG_ITEMS`. `npm run build` will also create `local_preview.html` and `gas/` with your items, and `npm run build:apk -- --custom` an app that starts from them. All of them are ignored by git.
+
+</details>
 
 ## License
 
