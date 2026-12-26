@@ -69,17 +69,38 @@ public final class Reminder extends BroadcastReceiver {
         if (ZonedDateTime.now().isBefore(at(store, day).minusMinutes(5))) day = day.minusDays(1);
         store.setReminded(day);
         if (store.page().isEmpty() && store.logged().equals(day.toString())) return;
+        clear(context); // one left there from the day before would only be changed, without ringing
+        if (store.page().isEmpty() && Questions.ask(context, store, day.toString(), "")) return;
+        notify(context, builder(context)
+            .setContentTitle(context.getString(R.string.reminder_title))
+            .setContentText(context.getString(R.string.reminder_text)));
+    }
+
+    static void clear(Context context) {
+        context.getSystemService(NotificationManager.class).cancel(1);
+    }
+
+    /** What all the notifications of the reminder have in common: they take each other's place, and only the first rings. */
+    static Notification.Builder builder(Context context) {
+        PendingIntent open = PendingIntent.getActivity(context, 0,
+            new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_check)
+            .setContentIntent(open)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            // On a lock screen set to hide what is private: no names of habits.
+            .setPublicVersion(new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_check)
+                .setContentTitle(context.getString(R.string.reminder_title))
+                .setContentText(context.getString(R.string.reminder_text))
+                .build());
+    }
+
+    static void notify(Context context, Notification.Builder what) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(
             new NotificationChannel(CHANNEL, context.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open = PendingIntent.getActivity(context, 0,
-            new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        manager.notify(1, new Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_check)
-            .setContentTitle(context.getString(R.string.reminder_title))
-            .setContentText(context.getString(R.string.reminder_text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build());
+        manager.notify(1, what.build());
     }
 }

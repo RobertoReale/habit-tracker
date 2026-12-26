@@ -140,6 +140,33 @@
     return db;
   }
 
+  /**
+   * The answers given in the notification of the Android app, [{ day, what: 'mood' or an item, value, time }], each
+   * at the time it was given: what was changed later, here or on another device, stays.
+   */
+  function applyAnswers(db, answers) {
+    answers.forEach(function (a) {
+      var iso = new Date(a.time).toISOString();
+      if (a.what === 'mood') {
+        var rec = db.dailyCore.filter(function (c) { return c.date === a.day; })[0];
+        if (!rec) {
+          rec = emptyCore(a.day);
+          db.dailyCore.push(rec);
+        }
+        if (rec.mood && rec.updated_at > iso) return;
+        rec.mood = a.value;
+        if (rec.updated_at < iso) rec.updated_at = iso;
+        return;
+      }
+      if (!db.configItems.some(function (v) { return v.item_id === a.what; })) return; // deleted in the meantime
+      var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
+      if (db.dailyLog.some(isLater)) return;
+      db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
+      db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso });
+    });
+    return db;
+  }
+
   function createStorageAdapter() {
     var Seed = root.TrackerSeed;
     var gasMode = isGasEnvironment();
@@ -185,6 +212,14 @@
       return phoneStore()
         ? 'The phone cannot save: free some space, then try again.'
         : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.';
+    }
+
+    function writeDays(db) {
+      var unsaved = memoryStore[LOCAL_DB_KEY];
+      if (writeJson(LOCAL_DB_KEY, db)) return true;
+      if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
+      else memoryStore[LOCAL_DB_KEY] = unsaved;
+      return false;
     }
 
     function writeDb(db) {
@@ -552,12 +587,11 @@
       },
       /** False when there is nothing here, or a file that can no longer be read. */
       hasDays: function () { return isValidDb(readJson(LOCAL_DB_KEY, null)); },
-      writeDays: function (db) {
-        var unsaved = memoryStore[LOCAL_DB_KEY];
-        if (writeJson(LOCAL_DB_KEY, db)) return true;
-        if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
-        else memoryStore[LOCAL_DB_KEY] = unsaved;
-        return false;
+      writeDays: writeDays,
+      /** See applyAnswers. False when they are not saved: they have to be kept. */
+      takeAnswers: function (answers) {
+        var db = readJson(LOCAL_DB_KEY, null);
+        return isValidDb(db) && writeDays(applyAnswers(db, answers));
       },
       onLocalChange: function (cb) {
         changeListener = cb;
@@ -575,6 +609,7 @@
 
   root.TrackerStorage = {
     createStorageAdapter: createStorageAdapter,
-    applyPatch: applyPatch
+    applyPatch: applyPatch,
+    applyAnswers: applyAnswers
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

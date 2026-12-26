@@ -3,6 +3,7 @@ package io.github.habittracker;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -62,6 +63,39 @@ final class Store {
     /** The last day filled in by hand in the page of the app. */
     String logged() { return prefs.getString("logged", ""); }
     void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
+
+    /** What the reminder can ask, as the page said the last time: { day, done: [id], habits: [{ id, name }] }. */
+    String ask() { return prefs.getString("ask", ""); }
+    void setAsk(String questions) { prefs.edit().putString("ask", questions).apply(); }
+
+    /** The answers not yet among the days: [{ day, what, value, time }]. */
+    String answers() { return prefs.getString("answers", "[]"); }
+
+    void addAnswer(String day, String what, int value) {
+        synchronized (Store.class) {
+            try {
+                JSONArray all = new JSONArray(answers());
+                all.put(new JSONObject().put("day", day).put("what", what).put("value", value).put("time", System.currentTimeMillis()));
+                prefs.edit().putString("answers", all.toString()).commit(); // at once: Android may close the app right after
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /** Drops the oldest ones. */
+    void dropAnswers(int count) {
+        synchronized (Store.class) {
+            try {
+                JSONArray all = new JSONArray(answers());
+                JSONArray left = new JSONArray();
+                for (int i = count; i < all.length(); i++) left.put(all.get(i));
+                prefs.edit().putString("answers", left.toString()).commit();
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
 
     Set<String> apps() {
         return new HashSet<>(prefs.getStringSet("apps", Collections.emptySet()));

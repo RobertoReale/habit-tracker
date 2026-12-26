@@ -4,6 +4,8 @@
 
     <!-- For the sync with Google Drive, when the user turns it on (DriveCopy.java), and for new versions (Update.java). The page has no network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To wait for a network before taking the answers of the reminder there (AnswersJob.java). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -83,6 +85,13 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver android:name=".Questions" android:exported="false" />
+
+        <service
+            android:name=".AnswersJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".UsageJob"

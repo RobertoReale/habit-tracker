@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same face as renderMoodFaceSvg in src/ui/charts.js. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@color/mood_1" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M2,12a10,10 0,1 1,20 0a10,10 0,1 1,-20 0M8.5,9.2l2.6,2.2M11.1,9.2l-2.6,2.2M12.9,9.2l2.6,2.2M15.5,9.2l-2.6,2.2M8.8,16.5c1.3,-2.1 5.1,-2.1 6.4,0" />
+</vector>

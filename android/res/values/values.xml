@@ -16,6 +16,18 @@
     <string name="channel">Daily reminder</string>
     <string name="reminder_title" translatable="false">Habit Tracker</string>
     <string name="reminder_text">Two minutes to fill in today</string>
+    <string name="questions_mood">How are you today?</string>
+    <string name="questions_count">Done today? · %1$d of %2$d</string>
+    <string name="questions_yes">Done</string>
+    <string name="questions_no">Not done</string>
+    <string name="questions_skip">Skip</string>
+    <string name="questions_done">That\'s all for today</string>
+    <string name="questions_done_text">Tap to add sleep, symptoms or a note</string>
+    <string name="mood_1">Awful</string>
+    <string name="mood_2">Bad</string>
+    <string name="mood_3">Okay</string>
+    <string name="mood_4">Good</string>
+    <string name="mood_5">Great</string>
 
     <string name="health_heading">Sleep, steps and resting heart rate</string>
     <string name="health_text">They come from Health Connect, where the app of your watch or band saves them. With a Fitbit or a Pixel Watch, turn Health Connect on once in the Google Health app: Connections → Partner apps.</string>
@@ -65,6 +77,11 @@
     <color name="button">#f8fafc</color>
     <color name="border">#cbd5e1</color>
     <color name="accent">#0c5f59</color>
+    <color name="mood_1">#dc2626</color>
+    <color name="mood_2">#ea580c</color>
+    <color name="mood_3">#2563eb</color>
+    <color name="mood_4">#16a34a</color>
+    <color name="mood_5">#0d9488</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>

@@ -19,6 +19,7 @@ final class MathTest {
         usage();
         nights();
         versions();
+        questions();
         System.out.println(count + " checks passed");
     }
 
@@ -30,6 +31,17 @@ final class MathTest {
         check("same", false, Version.isNewer("1.5.0", "1.5.0"));
         check("older", false, Version.isNewer("1.4.9", "1.5"));
         check("nothing found", false, Version.isNewer("", "1.5.0"));
+    }
+
+    private static void questions() {
+        List<String> all = List.of("mood", "a", "b", "c");
+        check("first", 0, NextQuestion.after(all, Set.of(), ""));
+        check("already answered", 2, NextQuestion.after(all, Set.of("mood", "a"), ""));
+        check("the next one", 2, NextQuestion.after(all, Set.of("mood", "a"), "a"));
+        check("what was skipped does not come back", 3, NextQuestion.after(all, Set.of("mood"), "b"));
+        check("the end", -1, NextQuestion.after(all, Set.of(), "c"));
+        check("all answered", -1, NextQuestion.after(all, Set.of("mood", "a", "b", "c"), ""));
+        check("the last one was deleted", 1, NextQuestion.after(all, Set.of("mood"), "gone"));
     }
 
     private static void check(String what, Object expected, Object actual) {

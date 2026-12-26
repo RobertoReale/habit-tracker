@@ -43,6 +43,12 @@ Android blocks usage access for apps that do not come from a store, until you al
 
 **⚙ → Evening reminder**: turn it on and choose the time. It does not ring on a day you have already filled in.
 
+You can answer in the notification, without opening the app: first how you are, then one habit at a time, with **Done**, **Not done** and **Skip**. Habits logged with a scale are left for the app. To correct an answer, or to add the rest, tap the notification.
+
+With the sync on, the answers reach your other devices within a few minutes. Without it, they are in the app the next time you open it.
+
+On a phone that hides private notifications on the lock screen, the names of your habits do not appear there.
+
 ## Phone and computer
 
 The days are saved in the app's private storage, which other apps cannot read. If Android's backup is on and the phone has a screen lock, they are also in its encrypted backup and move to a new phone with it.
@@ -98,6 +104,6 @@ The app is `android/build/habit-tracker.apk`. An app you built cannot update one
 
 If you sign the app with your own key, also change `releases` in `android/res/values/values.xml` to the page of your releases: Android refuses an update signed with another key.
 
-Google has a newer way to keep a browser signed in, but it needs a server with a secret key. This project has none, so the page renews an access that lasts one hour by asking Google again, without showing anything.
+The access of a browser lasts one hour. The way Google recommends to renew it needs a secret key, which a public page cannot keep: a small function does it, see [`server/`](server/README.md). Leave `accessServer` empty in `package.json` to do without it: the page then asks Google again by itself, without showing anything, as long as you are signed in to Google in that browser.
 
 The app asks for no other access to Drive, and the file is not visible among yours. Every value carries the time it changed: when two devices differ, the last change wins, and a typed value always wins over an automatic one.

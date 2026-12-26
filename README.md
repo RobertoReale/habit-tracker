@@ -56,11 +56,11 @@ In the browser, clearing your browsing data deletes your days too: after two wee
 
 ## Android app
 
-For Android 14 or later. It adds a daily reminder, silent on the days you have already filled in, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
+For Android 14 or later. It adds a daily reminder, silent on the days you have already filled in, that you can answer without opening the app, and can fill in sleep, steps, resting heart rate and the time in the apps you choose, without ever replacing what you typed. It also works with the Google Sheet. Installation, permissions and common problems are in the [app guide](ANDROID_APP.md).
 
 | Settings of the phone | Daily reminder |
 | :---: | :---: |
-| <img src="docs/android-settings.png" alt="Reminder and permissions in the app" width="260"> | <img src="docs/android-reminder.png" alt="The reminder among the notifications" width="260"> |
+| <img src="docs/android-settings.png" alt="Reminder and permissions in the app" width="260"> | <img src="docs/android-reminder.png" alt="The reminder, answered in the notification" width="260"> |
 
 ## Privacy
 

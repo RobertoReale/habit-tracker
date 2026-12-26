@@ -346,3 +346,38 @@ test('Google: a saved list says which items this device knew, also after two cha
   await a.flush();
   assert.deepEqual(plain(sent[1]), ['apiSaveConfigItems', ['c'], ['a', 'c']]);
 });
+
+test('The answers given in the notification go among the days at the time they were given', function () {
+  var ctx = { TrackerAuto: Auto };
+  vm.createContext(ctx);
+  SOURCES.forEach(function (src) { vm.runInContext(src, ctx); });
+  var at = Date.parse('2026-05-02T19:30:00.000Z');
+  var day = '2026-05-02';
+  var db = { configItems: [{ item_id: 'a' }, { item_id: 'b' }], dailyCore: [], dailyLog: [{ date: day, item_id: 'b', value: 1, updated_at: '2026-05-02T20:00:00.000Z' }] };
+  var answers = [
+    { day: day, what: 'mood', value: 4, time: at }, { day: day, what: 'a', value: -1, time: at + 1000 },
+    { day: day, what: 'b', value: -1, time: at + 2000 }, { day: day, what: 'gone', value: 1, time: at + 3000 }
+  ];
+  var out = plain(ctx.TrackerStorage.applyAnswers(plain(db), answers));
+  assert.deepEqual([out.dailyCore[0].mood, out.dailyCore[0].updated_at], [4, '2026-05-02T19:30:00.000Z']);
+  assert.deepEqual(out.dailyLog.map(function (l) { return [l.item_id, l.value, l.updated_at]; }), [
+    ['b', 1, '2026-05-02T20:00:00.000Z'], // changed later: it stays
+    ['a', -1, '2026-05-02T19:30:01.000Z']
+  ]);
+  assert.deepEqual(plain(ctx.TrackerStorage.applyAnswers(plain(out), answers)), out, 'twice is the same as once');
+  out.dailyCore[0].mood = 2;
+  out.dailyCore[0].updated_at = '2026-05-02T21:00:00.000Z';
+  assert.equal(ctx.TrackerStorage.applyAnswers(out, answers).dailyCore[0].mood, 2);
+});
+
+test('Answers are kept by the app until they are saved', function () {
+  var files = { tracker_local_db_v2: JSON.stringify({ configItems: [], dailyCore: [], dailyLog: [] }) };
+  var full = true;
+  var app = { read: function (k) { return files[k] || ''; }, write: function (k, v) { if (full) return false; files[k] = v; return true; } };
+  var tab = openTab({}, { app: app });
+  var answers = [{ day: '2026-05-02', what: 'mood', value: 4, time: 1777750000000 }];
+  assert.equal(tab.adapter.takeAnswers(answers), false);
+  full = false;
+  assert.equal(tab.adapter.takeAnswers(answers), true);
+  assert.equal(JSON.parse(files.tracker_local_db_v2).dailyCore[0].mood, 4);
+});

@@ -3363,7 +3363,7 @@ button.habit-name:hover > span {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.6.0';
+    globalThis.TRACKER_VERSION = '1.7.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -3850,6 +3850,7 @@ globalThis.TRACKER_SYNC = true;
     'Evening reminder': 'Promemoria della sera',
     'Remind me every day': 'Ricordamelo ogni giorno',
     'Only if you have not logged the day yet': 'Solo se non hai ancora compilato il giorno',
+    'You can answer in the notification, without opening the app': 'Puoi rispondere dalla notifica, senza aprire l’app',
     'Android is blocking the notifications of this app: turn them on in the phone settings.': 'Android sta bloccando le notifiche di questa app: attivale nelle impostazioni del telefono.',
     'Filled in by itself': 'Si compila da solo',
     'Steps': 'Passi',
@@ -7959,6 +7960,33 @@ globalThis.TRACKER_SYNC = true;
     return db;
   }
 
+  /**
+   * The answers given in the notification of the Android app, [{ day, what: 'mood' or an item, value, time }], each
+   * at the time it was given: what was changed later, here or on another device, stays.
+   */
+  function applyAnswers(db, answers) {
+    answers.forEach(function (a) {
+      var iso = new Date(a.time).toISOString();
+      if (a.what === 'mood') {
+        var rec = db.dailyCore.filter(function (c) { return c.date === a.day; })[0];
+        if (!rec) {
+          rec = emptyCore(a.day);
+          db.dailyCore.push(rec);
+        }
+        if (rec.mood && rec.updated_at > iso) return;
+        rec.mood = a.value;
+        if (rec.updated_at < iso) rec.updated_at = iso;
+        return;
+      }
+      if (!db.configItems.some(function (v) { return v.item_id === a.what; })) return; // deleted in the meantime
+      var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
+      if (db.dailyLog.some(isLater)) return;
+      db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
+      db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso });
+    });
+    return db;
+  }
+
   function createStorageAdapter() {
     var Seed = root.TrackerSeed;
     var gasMode = isGasEnvironment();
@@ -8004,6 +8032,14 @@ globalThis.TRACKER_SYNC = true;
       return phoneStore()
         ? 'The phone cannot save: free some space, then try again.'
         : 'The browser cannot save (storage full or private browsing). Download a JSON backup now.';
+    }
+
+    function writeDays(db) {
+      var unsaved = memoryStore[LOCAL_DB_KEY];
+      if (writeJson(LOCAL_DB_KEY, db)) return true;
+      if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
+      else memoryStore[LOCAL_DB_KEY] = unsaved;
+      return false;
     }
 
     function writeDb(db) {
@@ -8371,12 +8407,11 @@ globalThis.TRACKER_SYNC = true;
       },
       /** False when there is nothing here, or a file that can no longer be read. */
       hasDays: function () { return isValidDb(readJson(LOCAL_DB_KEY, null)); },
-      writeDays: function (db) {
-        var unsaved = memoryStore[LOCAL_DB_KEY];
-        if (writeJson(LOCAL_DB_KEY, db)) return true;
-        if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
-        else memoryStore[LOCAL_DB_KEY] = unsaved;
-        return false;
+      writeDays: writeDays,
+      /** See applyAnswers. False when they are not saved: they have to be kept. */
+      takeAnswers: function (answers) {
+        var db = readJson(LOCAL_DB_KEY, null);
+        return isValidDb(db) && writeDays(applyAnswers(db, answers));
       },
       onLocalChange: function (cb) {
         changeListener = cb;
@@ -8394,7 +8429,8 @@ globalThis.TRACKER_SYNC = true;
 
   root.TrackerStorage = {
     createStorageAdapter: createStorageAdapter,
-    applyPatch: applyPatch
+    applyPatch: applyPatch,
+    applyAnswers: applyAnswers
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -9686,6 +9722,7 @@ globalThis.TRACKER_SYNC = true;
       },
       onStatus: function () {
         updateSyncBadge();
+        if (phone && phone.syncing) phone.syncing(cloud.status().running, !cloud.status().problem);
         var card = document.getElementById('cloud-card');
         if (!card) return;
         var selector = card.contains(document.activeElement) ? focusSelector(document.activeElement) : '';
@@ -9771,9 +9808,37 @@ globalThis.TRACKER_SYNC = true;
     return state.coreMap[ymd];
   }
 
-  /** The Android app does not remind of a day that is already filled in. */
+  var isStarted = false; // before, it is not known yet whether the items have been chosen
+  var lastLogged = null;
+  var lastAsk = '';
+
+  /**
+   * The Android app does not remind of a day that is already filled in, and in the reminder it asks for what is
+   * still missing: the mood, then the habits that are only done or not done.
+   */
   function tellLogged() {
-    if (phone && !state.demo) phone.logged(Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '');
+    if (!phone || !isStarted || state.demo || state.picker) return;
+    var logged = Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    if (logged !== lastLogged) phone.logged(logged);
+    lastLogged = logged;
+    if (!phone.ask) return;
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
+    var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
+    if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
+    var ask = JSON.stringify({ day: state.today, done: done, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
+    if (ask === lastAsk) return;
+    lastAsk = ask;
+    phone.ask(ask);
+  }
+
+  /** The answers given in the reminder. The app keeps them until they are among the days. */
+  function takeAnswers() {
+    if (!phone || !phone.answers || state.picker) return;
+    var answers = JSON.parse(phone.answers());
+    if (!answers.length || !adapter.takeAnswers(answers)) return;
+    phone.tookAnswers(answers.length);
+    keepDraft(function () { reloadFrom(adapter.snapshot()); });
+    if (cloud) cloud.changed();
   }
 
   function setCoreFields(ymd, patch, skipRender) {
@@ -11605,7 +11670,7 @@ globalThis.TRACKER_SYNC = true;
     var r = info.reminder || {};
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
-      '<small>' + tr('Only if you have not logged the day yet') + '</small></span>' +
+      '<small>' + tr('Only if you have not logged the day yet') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
@@ -12455,6 +12520,7 @@ globalThis.TRACKER_SYNC = true;
     var oldTop = oldGrid ? oldGrid.scrollTop : 0;
 
     renderContent();
+    tellLogged();
 
     var grid = document.querySelector('.grid-scroll-shell');
     if (grid) {
@@ -13551,11 +13617,19 @@ globalThis.TRACKER_SYNC = true;
     } else {
       maybeStartPicker();
       if (state.picker) render();
-      if (phone) takeFromPhone();
-      else returnToPlace();
+      isStarted = true;
+      if (phone) {
+        takeAnswers();
+        takeFromPhone();
+        tellLogged();
+      } else {
+        returnToPlace();
+      }
       lookForUpdate();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();
+      // The app may have opened the page only to put away the answers: without the sync it is done.
+      if (phone && phone.syncing && !cloudIsOn()) phone.syncing(false, true);
     }
   }
 
@@ -13575,12 +13649,17 @@ globalThis.TRACKER_SYNC = true;
         applyLanguage();
         applyTheme(prefs.theme);
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
+        takeAnswers();
         takeFromPhone();
         lookForUpdate();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       cloud: function (id, code, text) {
         if (cloud) cloud.answer(id, code, text);
+      },
+      answers: function () {
+        takeAnswers();
+        if (cloud) cloud.wake();
       },
       update: onUpdate,
       saved: function (name) {

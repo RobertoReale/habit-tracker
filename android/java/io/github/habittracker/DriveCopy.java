@@ -6,6 +6,7 @@ import android.accounts.AccountManagerFuture;
 import android.accounts.AuthenticatorException;
 import android.accounts.OperationCanceledException;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -40,14 +41,14 @@ final class DriveCopy {
     private static final String MARK = "md5Checksum,modifiedTime";
     private static final int TIMEOUT = 20_000;
 
-    private final Activity activity;
+    private final Context context;
     private final Store store;
     private final ExecutorService one = Executors.newSingleThreadExecutor();
     private String fileId = "";
     private String mark = ""; // of the content last read or written here
 
-    DriveCopy(Activity activity, Store store) {
-        this.activity = activity;
+    DriveCopy(Context context, Store store) {
+        this.context = context;
         this.store = store;
     }
 
@@ -57,16 +58,25 @@ final class DriveCopy {
     }
 
     /** Asks the access for the chosen account; Android shows its own window the first time. */
-    void connect(String account, Answer answer) {
+    void connect(Activity asking, String account, Answer answer) {
         start(answer, () -> {
-            token(account, true);
+            token(account, asking);
             fileId = "";
             store.setAccount(account);
             return account;
         });
     }
 
-    void disconnect(Answer answer) {
+    /** The other things the page can ask. */
+    void ask(String what, String text, Answer answer) {
+        if (what.equals("read")) read(answer);
+        else if (what.equals("write")) write(text, answer);
+        else if (what.equals("changed")) changed(answer);
+        else if (what.equals("disconnect")) disconnect(answer);
+        else answer.give("error", what);
+    }
+
+    private void disconnect(Answer answer) {
         start(answer, () -> {
             fileId = "";
             store.setAccount("");
@@ -74,18 +84,18 @@ final class DriveCopy {
         });
     }
 
-    void read(Answer answer) {
+    private void read(Answer answer) {
         // Looked for every time, so if two devices created one each, they soon agree on the oldest.
         start(answer, () -> findFile().isEmpty() ? "" : call("GET", FILES + "/" + fileId + "?alt=media", null));
     }
 
     /** Answers "yes" when the file is no longer the one last read or written here, otherwise nothing. */
-    void changed(Answer answer) {
+    private void changed(Answer answer) {
         start(answer, () -> fileId.isEmpty()
             || !markOf(new JSONObject(call("GET", FILES + "/" + fileId + "?fields=" + MARK, null))).equals(mark) ? "yes" : "");
     }
 
-    void write(String text, Answer answer) {
+    private void write(String text, Answer answer) {
         start(answer, () -> {
             if (fileId.isEmpty() && findFile().isEmpty()) {
                 JSONObject file = new JSONObject().put("name", FILE_NAME).put("parents", new JSONArray().put("appDataFolder"));
@@ -152,20 +162,20 @@ final class DriveCopy {
         return file.optString("md5Checksum", file.optString("modifiedTime"));
     }
 
-    /** @param ask whether Android may show its window; otherwise a missing access is an error */
-    private String token(String account, boolean ask) throws IOException, AuthenticatorException, OperationCanceledException {
-        AccountManager accounts = AccountManager.get(activity);
+    /** @param asking where Android may show its window; null when a missing access is an error */
+    private String token(String account, Activity asking) throws IOException, AuthenticatorException, OperationCanceledException {
+        AccountManager accounts = AccountManager.get(context);
         Account who = new Account(account, "com.google");
-        AccountManagerFuture<Bundle> asked = ask
-            ? accounts.getAuthToken(who, ACCESS, null, activity, null, null)
+        AccountManagerFuture<Bundle> asked = asking != null
+            ? accounts.getAuthToken(who, ACCESS, null, asking, null, null)
             : accounts.getAuthToken(who, ACCESS, null, false, null, null);
         long start = System.nanoTime();
         String token;
         try {
-            token = (ask ? asked.getResult() : asked.getResult(TIMEOUT, TimeUnit.MILLISECONDS)).getString(AccountManager.KEY_AUTHTOKEN);
+            token = (asking != null ? asked.getResult() : asked.getResult(TIMEOUT, TimeUnit.MILLISECONDS)).getString(AccountManager.KEY_AUTHTOKEN);
         } catch (OperationCanceledException e) {
             // Android gives the same error when the time is up: then it is the network, not the user who has to sign in.
-            if (!ask && System.nanoTime() - start > TimeUnit.MILLISECONDS.toNanos(TIMEOUT - 500)) throw new IOException(e);
+            if (asking == null && System.nanoTime() - start > TimeUnit.MILLISECONDS.toNanos(TIMEOUT - 500)) throw new IOException(e);
             throw e;
         }
         if (token == null) throw new OperationCanceledException();
@@ -174,15 +184,15 @@ final class DriveCopy {
 
     private String call(String method, String url, String body) throws IOException, AuthenticatorException, OperationCanceledException {
         if (store.account().isEmpty()) throw new OperationCanceledException();
-        String token = token(store.account(), false);
+        String token = token(store.account(), null);
         try {
             return send(method, url, body, token);
         } catch (Refused e) {
             if (e.status == 404) fileId = "";
             if (e.status != 401) throw e;
             // It lasts one hour, and Android may still give the old one.
-            AccountManager.get(activity).invalidateAuthToken("com.google", token);
-            return send(method, url, body, token(store.account(), false));
+            AccountManager.get(context).invalidateAuthToken("com.google", token);
+            return send(method, url, body, token(store.account(), null));
         }
     }
 

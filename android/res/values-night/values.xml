@@ -7,6 +7,11 @@
     <color name="button">#313a4c</color>
     <color name="border">#56627c</color>
     <color name="accent">#2dd4bf</color>
+    <color name="mood_1">#fb8a8a</color>
+    <color name="mood_2">#fb9d50</color>
+    <color name="mood_3">#7ab4fb</color>
+    <color name="mood_4">#4ade80</color>
+    <color name="mood_5">#2dd4bf</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>

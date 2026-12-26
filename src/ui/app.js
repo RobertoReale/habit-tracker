@@ -336,6 +336,7 @@
       },
       onStatus: function () {
         updateSyncBadge();
+        if (phone && phone.syncing) phone.syncing(cloud.status().running, !cloud.status().problem);
         var card = document.getElementById('cloud-card');
         if (!card) return;
         var selector = card.contains(document.activeElement) ? focusSelector(document.activeElement) : '';
@@ -421,9 +422,37 @@
     return state.coreMap[ymd];
   }
 
-  /** The Android app does not remind of a day that is already filled in. */
+  var isStarted = false; // before, it is not known yet whether the items have been chosen
+  var lastLogged = null;
+  var lastAsk = '';
+
+  /**
+   * The Android app does not remind of a day that is already filled in, and in the reminder it asks for what is
+   * still missing: the mood, then the habits that are only done or not done.
+   */
   function tellLogged() {
-    if (phone && !state.demo) phone.logged(Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '');
+    if (!phone || !isStarted || state.demo || state.picker) return;
+    var logged = Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    if (logged !== lastLogged) phone.logged(logged);
+    lastLogged = logged;
+    if (!phone.ask) return;
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
+    var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
+    if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
+    var ask = JSON.stringify({ day: state.today, done: done, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
+    if (ask === lastAsk) return;
+    lastAsk = ask;
+    phone.ask(ask);
+  }
+
+  /** The answers given in the reminder. The app keeps them until they are among the days. */
+  function takeAnswers() {
+    if (!phone || !phone.answers || state.picker) return;
+    var answers = JSON.parse(phone.answers());
+    if (!answers.length || !adapter.takeAnswers(answers)) return;
+    phone.tookAnswers(answers.length);
+    keepDraft(function () { reloadFrom(adapter.snapshot()); });
+    if (cloud) cloud.changed();
   }
 
   function setCoreFields(ymd, patch, skipRender) {
@@ -2255,7 +2284,7 @@
     var r = info.reminder || {};
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
-      '<small>' + tr('Only if you have not logged the day yet') + '</small></span>' +
+      '<small>' + tr('Only if you have not logged the day yet') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
@@ -3105,6 +3134,7 @@
     var oldTop = oldGrid ? oldGrid.scrollTop : 0;
 
     renderContent();
+    tellLogged();
 
     var grid = document.querySelector('.grid-scroll-shell');
     if (grid) {
@@ -4201,11 +4231,19 @@
     } else {
       maybeStartPicker();
       if (state.picker) render();
-      if (phone) takeFromPhone();
-      else returnToPlace();
+      isStarted = true;
+      if (phone) {
+        takeAnswers();
+        takeFromPhone();
+        tellLogged();
+      } else {
+        returnToPlace();
+      }
       lookForUpdate();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();
+      // The app may have opened the page only to put away the answers: without the sync it is done.
+      if (phone && phone.syncing && !cloudIsOn()) phone.syncing(false, true);
     }
   }
 
@@ -4225,12 +4263,17 @@
         applyLanguage();
         applyTheme(prefs.theme);
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
+        takeAnswers();
         takeFromPhone();
         lookForUpdate();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       cloud: function (id, code, text) {
         if (cloud) cloud.answer(id, code, text);
+      },
+      answers: function () {
+        takeAnswers();
+        if (cloud) cloud.wake();
       },
       update: onUpdate,
       saved: function (name) {

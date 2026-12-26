@@ -12,6 +12,18 @@
     <string name="reminder_time">Ora: %1$s</string>
     <string name="channel">Promemoria</string>
     <string name="reminder_text">Due minuti per compilare la giornata</string>
+    <string name="questions_mood">Come stai oggi?</string>
+    <string name="questions_count">Fatta oggi? · %1$d di %2$d</string>
+    <string name="questions_yes">Fatta</string>
+    <string name="questions_no">Non fatta</string>
+    <string name="questions_skip">Salta</string>
+    <string name="questions_done">Per oggi è tutto</string>
+    <string name="questions_done_text">Tocca per aggiungere sonno, sintomi o una nota</string>
+    <string name="mood_1">Malissimo</string>
+    <string name="mood_2">Male</string>
+    <string name="mood_3">Così così</string>
+    <string name="mood_4">Bene</string>
+    <string name="mood_5">Benissimo</string>
 
     <string name="health_heading">Sonno, passi e battito a riposo</string>
     <string name="health_text">Arrivano da Connessione Salute (Health Connect), dove li salva l\'app dell\'orologio o del bracciale. Con un Fitbit o un Pixel Watch, attiva Health Connect una volta nell\'app Google Health: Connessioni → App partner.</string>

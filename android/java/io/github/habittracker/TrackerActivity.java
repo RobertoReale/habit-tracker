@@ -4,23 +4,17 @@ import android.Manifest;
 import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.LocaleManager;
-import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
-import android.health.connect.HealthPermissions;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.LocaleList;
 import android.print.PrintManager;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
-import android.util.AtomicFile;
 import android.util.Log;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -36,18 +30,12 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalTime;
-import java.util.Locale;
 
 /**
  * The tracker itself: the page packed in the app, whose days are saved in the app's private files. The page
@@ -55,11 +43,14 @@ import java.util.Locale;
  * {@link Update} the page of the releases.
  */
 public final class TrackerActivity extends Activity {
-    private static final String PAGE = "file:///android_asset/tracker.html";
+    static final String PAGE = "file:///android_asset/tracker.html";
     private static final int ASK_NOTIFICATIONS = 1;
     private static final int PICK_FILE = 2;
     private static final int SAVE_FILE = 3;
     private static final int CHOOSE_ACCOUNT = 4;
+
+    /** The page that is open, if any. Used only on the main thread. */
+    private static TrackerActivity open;
 
     private Store store;
     private DriveCopy drive;
@@ -76,6 +67,8 @@ public final class TrackerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        AnswersJob.stop();
+        open = this;
         store = new Store(this);
         drive = new DriveCopy(this, store);
         update = new Update(this, (what, text) -> runOnUiThread(() ->
@@ -102,6 +95,7 @@ public final class TrackerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Reminder.clear(this); // the questions are here too
         Reminder.schedule(this);
         UsageJob.schedule(this);
         readValues();
@@ -110,11 +104,23 @@ public final class TrackerActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (open == this) open = null;
         if (web != null) web.destroy();
         web = null;
         drive.close();
         update.close();
         super.onDestroy();
+    }
+
+    /**
+     * The reminder was answered.
+     *
+     * @return false when there is no page to take the answers
+     */
+    static boolean tellAnswers() {
+        if (open == null) return false;
+        open.tell("answers()");
+        return true;
     }
 
     /** Dark or light, or another language: the page asks for them again. */
@@ -174,7 +180,7 @@ public final class TrackerActivity extends Activity {
             accountFor = null;
             String account = result == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
             if (account == null) answer.give("signin", "");
-            else drive.connect(account, answer);
+            else drive.connect(this, account, answer);
         }
     }
 
@@ -275,93 +281,23 @@ public final class TrackerActivity extends Activity {
         }
     }
 
-    private static File fileOf(Context context, String key) {
-        return new File(context.getDir("days", MODE_PRIVATE), key + ".json");
-    }
-
-    /** Whether the page of the app has already been used. The name is LOCAL_DB_KEY of storage-adapter.js. */
-    static boolean hasDays(Context context) {
-        return fileOf(context, "tracker_local_db_v2").exists();
-    }
-
-    /** What the page can ask to the app. These methods do not run on the main thread. */
-    private final class Bridge {
-        private AtomicFile file(String key) {
-            if (!key.matches("tracker_[a-z0-9_]+")) throw new IllegalArgumentException(key);
-            return new AtomicFile(fileOf(TrackerActivity.this, key));
-        }
-
-        @JavascriptInterface
-        public String read(String key) {
-            try {
-                return new String(file(key).readFully(), StandardCharsets.UTF_8);
-            } catch (FileNotFoundException e) {
-                return "";
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-
-        /** An empty value deletes. Returns false if the phone could not save: the old value is still there. */
-        @JavascriptInterface
-        public boolean write(String key, String value) {
-            AtomicFile file = file(key);
-            if (value.isEmpty()) {
-                file.delete();
-                return true;
-            }
-            FileOutputStream out = null;
-            try {
-                out = file.startWrite();
-                out.write(value.getBytes(StandardCharsets.UTF_8));
-                file.finishWrite(out);
-                return true;
-            } catch (IOException e) {
-                file.failWrite(out);
-                return false;
-            }
-        }
-
-        @JavascriptInterface
-        public String info() throws JSONException {
-            LocaleManager locales = getSystemService(LocaleManager.class);
-            JSONArray languages = new JSONArray();
-            LocaleList system = locales.getSystemLocales();
-            for (int i = 0; i < system.size(); i++) languages.put(system.get(i).toLanguageTag());
-            int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-            return new JSONObject()
-                .put("languages", languages)
-                .put("language", locales.getApplicationLocales().toLanguageTags()) // "" when it is the one of the phone
-                .put("dark", night == Configuration.UI_MODE_NIGHT_YES)
-                .put("reminder", new JSONObject()
-                    .put("on", store.reminderOn())
-                    .put("time", store.time())
-                    .put("blocked", !getSystemService(NotificationManager.class).areNotificationsEnabled()))
-                .put("health", new JSONObject()
-                    .put("sleep", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_SLEEP))
-                    .put("steps", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_STEPS))
-                    .put("heart", HealthReader.allowed(TrackerActivity.this, HealthPermissions.READ_RESTING_HEART_RATE)))
-                .put("usage", UsageReader.allowed(TrackerActivity.this) && !store.apps().isEmpty())
-                .toString();
+    /** What only the page that is shown can ask. */
+    private final class Bridge extends PageBridge {
+        Bridge() {
+            super(TrackerActivity.this, store);
         }
 
         /** @param time HH:mm */
+        @Override
         @JavascriptInterface
         public void setReminder(boolean on, String time) {
-            LocalTime at = LocalTime.parse(time);
-            store.setReminder(on, at.getHour(), at.getMinute());
-            Reminder.schedule(TrackerActivity.this);
+            super.setReminder(on, time);
             if (on && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS));
             }
         }
 
-        /** The day already filled in, or "": its reminder is not needed. */
-        @JavascriptInterface
-        public void logged(String day) {
-            store.setLogged(day);
-        }
-
+        @Override
         @JavascriptInterface
         public String values() {
             return values;
@@ -388,11 +324,8 @@ public final class TrackerActivity extends Activity {
         public void cloud(String id, String what, String text) {
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                if (what.equals("read")) drive.read(answerTo(id));
-                else if (what.equals("write")) drive.write(text, answerTo(id));
-                else if (what.equals("changed")) drive.changed(answerTo(id));
-                else if (what.equals("disconnect")) drive.disconnect(answerTo(id));
-                else if (what.equals("connect")) {
+                if (!what.equals("connect")) drive.ask(what, text, answerTo(id));
+                else {
                     if (accountFor != null) answerTo(accountFor).give("signin", ""); // tapped twice
                     accountFor = id;
                     try {
@@ -410,14 +343,8 @@ public final class TrackerActivity extends Activity {
             startActivity(new Intent(TrackerActivity.this, SettingsActivity.class));
         }
 
-        /** The language chosen in the page, for the screens and the notification of the app. Empty: like the phone. */
-        @JavascriptInterface
-        public void language(String tag) {
-            getSystemService(LocaleManager.class).setApplicationLocales(
-                tag.isEmpty() ? LocaleList.getEmptyLocaleList() : new LocaleList(Locale.forLanguageTag(tag)));
-        }
-
         /** The bars of the system take the colors of the page. */
+        @Override
         @JavascriptInterface
         public void look(String theme) {
             boolean light = theme.equals("light");

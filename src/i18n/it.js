@@ -480,6 +480,7 @@
     'Evening reminder': 'Promemoria della sera',
     'Remind me every day': 'Ricordamelo ogni giorno',
     'Only if you have not logged the day yet': 'Solo se non hai ancora compilato il giorno',
+    'You can answer in the notification, without opening the app': 'Puoi rispondere dalla notifica, senza aprire l’app',
     'Android is blocking the notifications of this app: turn them on in the phone settings.': 'Android sta bloccando le notifiche di questa app: attivale nelle impostazioni del telefono.',
     'Filled in by itself': 'Si compila da solo',
     'Steps': 'Passi',

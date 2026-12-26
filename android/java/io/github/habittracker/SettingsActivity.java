@@ -163,7 +163,7 @@ public final class SettingsActivity extends Activity {
             page.requestFocus();
             return;
         }
-        if (!store.page().isEmpty() || !TrackerActivity.hasDays(this)) {
+        if (!store.page().isEmpty() || !PageBridge.hasDays(this)) {
             startUsing(url);
             return;
         }
