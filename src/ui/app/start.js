@@ -146,6 +146,10 @@
       if (!state.loading && document.visibilityState === 'visible') lookForUpdate();
     }, 60000);
 
+    // A reload goes back to where one was, which would leave this warning above the screen.
+    var damaged = adapter.damaged();
+    history.scrollRestoration = damaged && !damaged.isSeen ? 'manual' : 'auto';
+
     // First the copy saved on this device, then fresh data.
     var cached = adapter.getCachedBootstrap();
     if (cached) {

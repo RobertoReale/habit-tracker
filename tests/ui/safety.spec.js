@@ -40,8 +40,10 @@ test('Days that cannot be read are not lost: a warning, the copy of before, the 
     localStorage.setItem(key, text);
     return text;
   }, DAYS);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be read');
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 0.9 });
   await expect(page.locator('[data-mood="4"]').first()).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-mood="2"]').first().click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('[data-action=damaged-save]').click()]);
