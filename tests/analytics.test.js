@@ -854,6 +854,9 @@ test('Values that arrive by themselves: known from the days around', function ()
   assert.equal(analytics.arrivesByItself(core, '2026-02-09', 'sleep_hours'), false, 'more than a week ago');
   assert.equal(analytics.arrivesByItself(core, '2026-02-02', 'item:met_steps'), false);
   assert.equal(analytics.arrivesByItself({}, '2026-02-02', 'sleep_hours'), false);
+  assert.equal(analytics.hasArrived(core, 'sleep_hours'), true);
+  assert.equal(analytics.hasArrived(core, 'item:met_steps'), false);
+  assert.equal(analytics.hasArrived({ '2026-02-05': { sleep_hours: 6 } }, 'sleep_hours'), false, 'typed by hand');
 });
 
 test('Lengths of time read as hours and minutes', function () {

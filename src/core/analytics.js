@@ -2426,6 +2426,13 @@
     });
   }
 
+  /** True if a value of `field` has arrived at least once, however long ago. */
+  function hasArrived(coreMap, field) {
+    return Object.keys(coreMap).some(function (d) {
+      return Boolean(coreMap[d] && coreMap[d].auto) && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
+    });
+  }
+
   /**
    * Checks and cleans a backup before it replaces the existing data.
    * @returns {{ok: boolean, error: string, data: object|null, days: number}}
@@ -2643,6 +2650,7 @@
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     arrivesByItself: arrivesByItself,
+    hasArrived: hasArrived,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,

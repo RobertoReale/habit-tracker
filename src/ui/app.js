@@ -143,11 +143,17 @@
     if (!adapter.store.read(SHARED_KEY)) {
       // The first time: what was chosen before these settings were shared.
       if (prefs.language && !phone) share('language', prefs.language);
-      if (prefs.hideSupportBox) share('infoBox', false);
+
       if (prefs.tipDone) share('tipDone', true);
     }
     if (root.TRACKER_EXTRAS) share('extras', root.TRACKER_EXTRAS);
     inUse = shared();
+    if (inUse.extras && inUse.extras.infoBox) { // a box of versions up to 1.12.0, also in the copy that is synced
+      var extras = Object.assign({}, inUse.extras);
+      delete extras.infoBox;
+      share('extras', extras);
+      inUse = shared();
+    }
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
   }
@@ -160,8 +166,7 @@
       localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
     } else if (name === 'diary') {
       state.diaryWhat = ['social', 'youtube', 'all'].indexOf(value) === -1 ? 'social' : value;
-    } else if (name === 'infoBox') {
-      prefs.hideSupportBox = value === false;
+
     } else if (name === 'tipDone') {
       prefs.tipDone = value === true;
     } else if (name === 'reminder') {
@@ -189,7 +194,7 @@
   }
 
   /**
-   * The texts of a list prepared before (personal/ in the build): initial items, headings of the symptoms, info box and
+   * The texts of a list prepared before (personal/ in the build): initial items, headings of the symptoms and
    * language. They come from the private build or, on the other devices, from the sync, so the public version of the
    * app and of the page shows them too.
    */
@@ -204,22 +209,10 @@
         I18n.add('it', words);
       });
     }
-    if (x.infoBox && Array.isArray(x.infoBox.itemIds)) root.TRACKER_INFO_BOX = { itemIds: x.infoBox.itemIds, html: cleanHtml(x.infoBox.html) };
+
     if (x.language) root.TRACKER_DEFAULT_LANG = String(x.language);
   }
 
-  /** Only text, bold, new lines and links: the box may have come from another device. */
-  function cleanHtml(html) {
-    var body = new DOMParser().parseFromString(String(html || ''), 'text/html').body;
-    return Array.prototype.map.call(body.childNodes, function (n) {
-      var text = esc(n.textContent);
-      if (n.nodeName === 'BR') return '<br/>';
-      if (n.nodeName === 'STRONG') return '<strong>' + text + '</strong>';
-      var href = n.nodeName === 'A' ? n.getAttribute('href') || '' : '';
-      var kind = /^(https|tel):/.exec(href);
-      return kind ? '<a href="' + esc(href) + '" target="' + (kind[1] === 'https' ? '_blank' : '_top') + '" rel="noopener">' + text + '</a>' : text;
-    }).join('');
-  }
 
   /** The words of the page outside the views: tabs and header. */
   function applyLanguage() {
@@ -1303,15 +1296,6 @@
         '</div>';
     }
 
-    // Optional box, present only if the personal build defines it
-    var infoBoxHtml = '';
-    var infoBox = globalThis.TRACKER_INFO_BOX;
-    if (infoBox && !prefs.hideSupportBox && infoBox.itemIds.some(function (id) { return Number(dayLog[id] || 0) > 0; })) {
-      infoBoxHtml =
-        '<div class="support-box"><div>' + infoBox.html + '</div>' +
-        '<button type="button" class="btn btn-sm" data-action="hide-support-box">' + tr('Don\'t show again') + '</button>' +
-        '</div>';
-    }
 
     var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
     var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
@@ -1333,8 +1317,9 @@
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="0.5" aria-label="' + tr('Add half an hour') + '">+30m</button>' +
         '</div>' +
         '<div class="quick-chips">' + sleepChips + '</div>' +
-        (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours')
-          ? '<div class="auto-none"><span>' + tr('Sleep is allowed, but nothing arrives from the watch.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
+        (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours') &&
+          Analytics.hasArrived(state.coreMap, 'sleep_hours') // without a watch there is nothing to look into
+          ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 
     return (
@@ -1360,7 +1345,7 @@
               '</div>' +
               symptomsBodyHtml +
               contextHtml +
-              infoBoxHtml +
+
               (isCalmCollapsed ? '' : '<div class="habit-foot"><button type="button" class="btn btn-sm" data-action="open-add-item" data-block="symptoms">' + tr('+ Add') + '</button>' +
                 '<button type="button" class="btn btn-sm" data-action="edit-list" data-block="symptoms">' + tr('Edit or delete') + '</button></div>') +
               '</section>'
@@ -2565,22 +2550,27 @@
       [tr('Sleep'), h.sleep, 'sleep_hours'], [tr('Steps'), h.steps, 'item:met_steps'], [tr('Resting heart rate'), h.heart, 'item:met_heart'],
       [tr('Time in the apps you choose'), info.usage, 'screen_hours']
     ];
-    // Allowed is not the same as arriving: the app of the watch may not be sharing.
+    // Allowed is not the same as arriving: there may be no watch yet, or its app may have stopped sharing.
     function stateOf(r) {
       if (!r[1]) return tr('off');
       if (state.demo) return '✓ ' + tr('on');
       var item = { 'item:met_steps': 'met_steps', 'item:met_heart': 'met_heart', screen_hours: 'met_screen' }[r[2]];
-      if (item && !(getItemById(item) || {}).active) return tr('allowed, but not in your items');
-      return Analytics.arrivesByItself(state.coreMap, state.today, r[2]) ? '✓ ' + tr('it arrives') : '⚠ ' + tr('allowed, but nothing arrives');
+      // An item that was never in the list is added with the first value.
+      if (item && getItemById(item) && !getItemById(item).active) return tr('hidden in your items');
+      if (Analytics.arrivesByItself(state.coreMap, state.today, r[2])) return '✓ ' + tr('it arrives');
+      return Analytics.hasArrived(state.coreMap, r[2]) ? '⚠ ' + tr('it does not arrive any more') : tr('nothing yet');
     }
+    var fromWatch = rows.slice(0, 3).map(stateOf);
     return (
       '<div class="card-subtitle">' + tr('Your watch or band and the phone can fill in these by themselves. A value you type is never replaced.') + '</div>' +
       '<ul class="source-list">' + rows.map(function (r) {
         var text = stateOf(r);
         return '<li class="' + (text.charAt(0) === '✓' ? 'on' : '') + '">' + r[0] + '<span>' + text + '</span></li>';
       }).join('') + '</ul>' +
-      (rows.slice(0, 3).some(function (r) { return stateOf(r).charAt(0) === '⚠'; })
-        ? '<div class="setting-warn">' + tr('Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.') + '</div>' : '') +
+      (fromWatch.some(function (text) { return text.charAt(0) === '⚠'; })
+        ? '<div class="setting-warn">' + tr('Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.') + '</div>'
+        : fromWatch[0] === tr('nothing yet')
+        ? '<div class="card-subtitle source-note">' + tr('Sleep needs a watch or a band: it starts by itself after the first night. Until then you can write it in Today.') + '</div>' : '') +
       '<div class="toolbar-group"><button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button></div>'
     );
   }
@@ -2596,9 +2586,7 @@
       settingRow('<label for="pref-theme">' + tr('Theme') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
       renderAppLock(info) +
-      (root.TRACKER_INFO_BOX && !state.demo
-        ? '<label class="setting-row"><span><strong>' + tr('Contacts for help') + '</strong><small>' + tr('Phone numbers to talk to someone. They appear in Today only when you log certain symptoms') + '</small></span><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
-        : '') +
+
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
 
     var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
@@ -4012,11 +4000,7 @@
         symptom_time: Analytics.withSymptomTime(core, timedId, Analytics.symptomTime(core, timedId) === mom ? '' : mom,
           symptomsOf(ymd))
       });
-    } else if (action === 'hide-support-box') {
-      prefs.hideSupportBox = true;
-      share('infoBox', false);
-      adapter.savePrefs(prefs);
-      render();
+
     } else if (action === 'grid-shift-month') {
       state.gridMonthYM = Analytics.shiftMonthYM(state.gridMonthYM, parseInt(el.getAttribute('data-delta'), 10));
       render();
@@ -4527,9 +4511,7 @@
       } else if (id === 'impact-lag-select') {
         state.impactLag = Number(e.target.value);
         render();
-      } else if (id === 'pref-support') {
-        prefs.hideSupportBox = !e.target.checked;
-        share('infoBox', e.target.checked);
+
         adapter.savePrefs(prefs);
       } else if (id === 'pref-theme') {
         applyTheme(e.target.value);

@@ -36,7 +36,7 @@ Android blocks usage access for apps that do not come from a store, until you al
 
 ### If something does not arrive
 
-**⚙ → Filled in by itself** says for each value whether it is really arriving.
+**⚙ → Filled in by itself** says for each value whether it is really arriving. **Nothing yet** is normal for sleep and resting heart rate until you wear a watch or a band.
 
 - **Sleep arrives but steps don't:** open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band. Health Connect counts steps only from the apps in that list.
 - **Nothing arrives:** check in Health Connect that the app of your watch or band is allowed to write.

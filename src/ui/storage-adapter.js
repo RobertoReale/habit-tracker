@@ -669,7 +669,7 @@
       snapshot: function () { return snapshot(readDb()); },
       store: { read: function (key) { return readJson(key, null); }, write: writeJson, remove: removeKey },
       loadPrefs: function () {
-        return Object.assign({ theme: 'auto', hideSupportBox: false }, readJson(PREFS_KEY, {}));
+        return Object.assign({ theme: 'auto' }, readJson(PREFS_KEY, {}));
       },
       savePrefs: function (prefs) {
         writeJson(PREFS_KEY, prefs);

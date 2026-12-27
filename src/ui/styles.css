@@ -415,9 +415,6 @@ a {
   color: var(--accent);
 }
 
-.support-box a {
-  font-weight: 600;
-}
 
 .grid-mark-num {
   color: var(--text-muted);
@@ -1077,24 +1074,6 @@ a {
   padding: 4px 10px;
 }
 
-.support-box {
-  margin-top: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-size: 13px;
-  color: var(--text-muted);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.support-box strong {
-  color: var(--text);
-}
 
 /* View 2: month grid + aligned charts */
 .toolbar-row {
@@ -3120,6 +3099,11 @@ button.habit-name:hover i {
   gap: 12px;
   padding: 7px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.source-list + .setting-warn,
+.source-note {
+  margin-bottom: 12px;
 }
 
 .source-list span {
