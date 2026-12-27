@@ -88,7 +88,7 @@ Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
 | **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, but no reminder, no widget and no automatic values | In that browser |
 | **Your own Google Sheet** | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) | In a Google Sheet, to read and edit them there too |
 
-Not sure? Press **See an example first** and look around with sample data. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
+The first time, a tour of six short steps shows how it works on sample data. You can skip it, and see it again from **⚙ → Your data**. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
 
 ### The same days on phone and computer
 

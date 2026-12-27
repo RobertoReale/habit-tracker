@@ -289,7 +289,7 @@
         times.push(id + '=' + time);
       });
       log.met_heart = Math.round(65 - (sleep - 7) * 2 - (log.hab_exercise > 0 ? 2 : 0) + rand() * 4);
-      log.hab_junk = dice() < (goodStretch ? 0 : moodToday <= 2 ? 0.6 : 0.15) ? 1 : isLast ? 0 : -1;
+      log.hab_junk = isLast ? 0 : dice() < (goodStretch ? 0 : moodToday <= 2 ? 0.6 : 0.15) ? 1 : -1;
 
       // Every few days a note, about something done that day and not the same twice until they are over.
       var note = '';

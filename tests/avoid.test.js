@@ -167,3 +167,12 @@ test('The phone app reads what the page sends', function () {
   assert.ok(/phone\.setLock\(/.test(page) && /public void setLock\(boolean/.test(app));
   assert.ok(/info\.lock/.test(page) && /put\("lock"/.test(app));
 });
+
+test('In the sample data today is still open for the thing to avoid, whatever day it is: the tour asks to try it', function () {
+  for (var d = 1; d <= 28; d++) {
+    var day = '2027-02-' + String(d).padStart(2, '0');
+    var log = seed.generateDemoDataset(day, 60).dailyLog.filter(function (r) { return r.item_id === 'hab_junk'; });
+    assert.equal(log.length, 59);
+    assert.ok(log.every(function (r) { return r.date !== day; }));
+  }
+});

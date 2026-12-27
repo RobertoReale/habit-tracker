@@ -6,7 +6,7 @@ For Android 14 or later. It works on its own: no server, and no account unless y
 
 1. On the phone, open the latest [release](https://github.com/RobertoReale/habit-tracker/releases/latest) and download `habit-tracker.apk`.
 2. Open the file. Android asks once to allow installing apps from your browser: allow it, then press **Install**.
-3. Open **Habit Tracker**, choose a starting list and you are done.
+3. Open **Habit Tracker**, take the short tour or skip it, choose a starting list and you are done.
 
 The app looks for new versions by itself, a few times a day, and tells you with a notification and a line at the top of the page: press **Update** there. The notification can be turned off in **⚙ → App**. The first time Android asks to allow installing from Habit Tracker. Then the app closes: open it again, your days are all there. Uninstalling deletes them, so download a backup first (**⚙ → Your data**).
 

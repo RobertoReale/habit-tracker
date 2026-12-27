@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="color-scheme" content="dark light" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Habit Tracker</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23134e4a'/%3E%3Cpath d='M6 12.8l3.8 3.8L18 8' fill='none' stroke='%232dd4bf' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
@@ -113,8 +114,10 @@ button {
   touch-action: manipulation;
 }
 
+/* Added to the Home Screen of an iPhone, the page also goes under the clock and beside the camera. */
 body {
   -webkit-tap-highlight-color: transparent;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 }
 
 /* Header */
@@ -124,6 +127,7 @@ body {
   z-index: 40;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top, 0px);
   backdrop-filter: blur(10px);
 }
 
@@ -319,7 +323,7 @@ body {
   border-top: 1px solid var(--border);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
 .mobile-nav-btn {
@@ -1655,7 +1659,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 
 .modal-card {
@@ -1666,7 +1670,7 @@ a {
   border-radius: 16px;
   padding: 18px;
   box-shadow: var(--shadow);
-  max-height: 90vh;
+  max-height: min(90vh, 100%);
   overflow-y: auto;
 }
 
@@ -1764,6 +1768,7 @@ a {
   .app-header,
   .mobile-nav,
   .app-main,
+  .tour-card,
   .modal-backdrop {
     display: none !important;
   }
@@ -2185,6 +2190,144 @@ body.picking .app-main {
 .pick-heading {
   margin: 0 0 4px;
   font-size: 21px;
+}
+
+.welcome-lang {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.welcome-lang .subtab-btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.welcome-ways {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-ways li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.welcome-ways i {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 800;
+}
+
+.welcome-ways svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Guided tour: a card above the menu, over the real screens with sample data. */
+.tour-card {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 44;
+  width: 380px;
+  padding: 14px 16px;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 10px 36px rgba(5, 8, 15, 0.35);
+}
+
+body.picking .tour-card {
+  display: none;
+}
+
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.tour-card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  outline: none;
+}
+
+.tour-card p {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+
+.tour-foot {
+  display: flex;
+  gap: 8px;
+}
+
+.tour-foot .btn {
+  min-height: 44px;
+}
+
+.tour-foot .btn-solid {
+  font-size: 14px;
+}
+
+.tour-target {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.habit-row.tour-target {
+  outline-offset: 5px;
+}
+
+body.touring .app-main {
+  padding-bottom: 280px;
+}
+
+@media (max-width: 767px) {
+  .tour-card {
+    right: 10px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    width: auto;
+    padding: 10px 14px 12px;
+  }
+}
+
+/* A phone on its side: beside the page, which makes room. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .tour-card {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: auto;
+    width: 300px;
+    padding: 8px 12px 10px;
+  }
+  .tour-card p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  body.touring .app-main {
+    margin-right: 312px;
+    padding-bottom: 86px;
+  }
 }
 
 .pick-links {
@@ -3859,6 +4002,7 @@ button.habit-name:hover i {
 
   <div id="print-report-area" aria-hidden="true"></div>
   <div id="modal-root"></div>
+  <div id="tour-root"></div>
 
   <nav class="mobile-nav" data-tr-label="Main navigation" aria-label="Main navigation">
     <button type="button" class="mobile-nav-btn active" data-nav="today">
@@ -3891,7 +4035,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.10.1';
+    globalThis.TRACKER_VERSION = '1.11.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -4408,7 +4552,32 @@ globalThis.TRACKER_SYNC = true;
     'Choose your items': 'Scegli le tue voci',
     'Mood and sleep are always there. A short list is easier to keep up, and you can change it any time.': 'Umore e sonno ci sono sempre. Una lista corta è più facile da seguire, e puoi cambiarla quando vuoi.',
     'Removing an item does not delete the days already logged.': 'Togliere una voce non cancella i giorni già segnati.',
-    'See an example first': 'Guarda prima un esempio',
+    'Welcome!': 'Ciao!',
+    'A minute a day to log how it went, and in time you see what goes with your better days.': 'Un minuto al giorno per segnare com’è andata, e col tempo vedi cosa accompagna i giorni migliori.',
+    'Habits to keep, and things to avoid': 'Abitudini da tenere e cose da evitare',
+    'Mood, sleep and, if you want, symptoms': 'Umore, sonno e, se vuoi, sintomi',
+    'Your month and your charts': 'Il tuo mese e i tuoi grafici',
+    'Already have your days?': 'Hai già i tuoi giorni?',
+    'Show me how it works': 'Fammi vedere come funziona',
+    'Skip': 'Salta',
+
+    /* Guided tour */
+    'Guided tour': 'Giro guidato',
+    'How the app works, in {n} steps': 'Come funziona l’app, in {n} passi',
+    'Next': 'Avanti',
+    'Finish': 'Fine',
+    'Choose my items': 'Scegli le mie voci',
+    'Your habits': 'Le tue abitudini',
+    'Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to choose from a list. Try it: these days are invented.': 'Tocca una casella una volta per ✓, due per ✗, tre per svuotarla. Tocca un nome per scegliere da un elenco. Prova: questi giorni sono inventati.',
+    'Here the good answer is ✗, in green, and one tap is enough. Under the name you see how many days you have gone without.': 'Qui la risposta buona è ✗, in verde, e basta un tocco. Sotto il nome vedi da quanti giorni non succede.',
+    'Mood and sleep': 'Umore e sonno',
+    'One tap for how you feel, one for how long you slept. Below there is room for symptoms and a note, only when you need them.': 'Un tocco per come stai, uno per quanto hai dormito. Sotto c’è spazio per i sintomi e una nota, solo quando servono.',
+    'The whole month': 'Tutto il mese',
+    'Every day in one table, with sleep and mood at the bottom. Tap a box to fill in or correct a past day.': 'Tutti i giorni in una tabella, con sonno e umore in fondo. Tocca una casella per segnare o correggere un giorno passato.',
+    'What goes with your better days': 'Cosa accompagna i giorni migliori',
+    'The charts start after a few days. “Impacts” compares the days with and without each habit.': 'I grafici partono dopo qualche giorno. “Legami” confronta i giorni con e senza ogni abitudine.',
+    'Your list': 'La tua lista',
+    'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).': 'Aggiungi, rinomina o nascondi le voci quando vuoi. Backup, sincronizzazione e questo giro sono in Impostazioni (⚙).',
     'I have a backup': 'Ho un backup',
     'The basics': 'Le basi',
     'Sleep and calm': 'Sonno e calma',
@@ -5070,7 +5239,7 @@ globalThis.TRACKER_SYNC = true;
         times.push(id + '=' + time);
       });
       log.met_heart = Math.round(65 - (sleep - 7) * 2 - (log.hab_exercise > 0 ? 2 : 0) + rand() * 4);
-      log.hab_junk = dice() < (goodStretch ? 0 : moodToday <= 2 ? 0.6 : 0.15) ? 1 : isLast ? 0 : -1;
+      log.hab_junk = isLast ? 0 : dice() < (goodStretch ? 0 : moodToday <= 2 ? 0.6 : 0.15) ? 1 : -1;
 
       // Every few days a note, about something done that day and not the same twice until they are over.
       var note = '';
@@ -11512,6 +11681,8 @@ globalThis.TRACKER_SYNC = true;
     undo: null,
     remindAt: '21:00',
     picker: null,
+    welcome: false,
+    tour: null,
     phoneStep: false,
     previousTab: 'today',
     syncStatus: 'saved',
@@ -11671,6 +11842,17 @@ globalThis.TRACKER_SYNC = true;
     });
   }
 
+  /** `key`: empty for the language of the device. */
+  function chooseLanguage(key) {
+    prefs.language = key;
+    adapter.savePrefs(prefs);
+    share('language', key || 'auto');
+    if (phone) phone.language(key);
+    applyLanguage();
+    localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
+    render();
+  }
+
   /** Items that still have the name they came with are shown in the language of the page. */
   function localizeItems(items) {
     items.forEach(function (v) {
@@ -11700,7 +11882,7 @@ globalThis.TRACKER_SYNC = true;
     var follows = state.syncStatus === 'saved' && !state.demo && cloudIsOn();
     var asks = follows && cloudAsks();
     // Saving on this device is immediate: the badge appears only when there is something to know.
-    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas' && !follows;
+    btn.hidden = state.syncStatus === 'saved' && (!state.demo || Boolean(state.tour)) && state.mode !== 'gas' && !follows;
     btn.className = 'sync-badge ' + state.syncStatus;
     btn.title = tr('Save status');
     if (state.syncStatus === 'saving') {
@@ -11855,7 +12037,10 @@ globalThis.TRACKER_SYNC = true;
       var problem = cloud.status().problem;
       if (problem && state.picker) cloud.disconnect(); // the button is still there to try again
       if (problem) window.alert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
-      else if (state.picker) window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+      else if (state.picker) {
+        window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+        if (state.welcome) leaveWelcome();
+      }
     }, function (err) {
       if (err.code !== 'signin') window.alert(cloudProblem(err)); // otherwise the user closed the window
     });
@@ -12056,6 +12241,7 @@ globalThis.TRACKER_SYNC = true;
   function renderLocalBanner() {
     if (state.mode !== 'local') return '';
     if (!state.demo) return renderBackupBanner();
+    if (state.tour) return ''; // the card of the tour says it
     return (
       '<div class="local-banner">' +
       '<div>' + tr('<strong>You are viewing sample data.</strong> Your real data is untouched.') + '</div>' +
@@ -12166,6 +12352,7 @@ globalThis.TRACKER_SYNC = true;
   function reloadFrom(data) {
     state.mode = data.mode;
     state.demo = Boolean(data.demo);
+    if (!state.demo) state.tour = null;
     state.configItems = localizeItems(data.configItems);
     state.dailyCore = data.dailyCore;
     state.dailyLog = data.dailyLog;
@@ -12378,6 +12565,7 @@ globalThis.TRACKER_SYNC = true;
   /** How many days the Today grid shows at once. */
   function homeColumns() {
     if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    if (state.tour && window.innerHeight <= 480) return 5; // the card of the tour is beside them
     if (window.innerWidth >= 1100) return Math.min(14, Math.floor(((Math.min(1280, window.innerWidth) - 54) * 0.56 - 210) / 42)); // half of the page, see .today-cols
     // On a tablet, an open foldable or a phone on its side the names need room too.
     return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
@@ -12733,7 +12921,7 @@ globalThis.TRACKER_SYNC = true;
       renderLocalBanner() +
       '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
 
-      '<section class="card">' +
+      '<section class="card mood-card">' +
       '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       sleepHtml +
@@ -14030,7 +14218,9 @@ globalThis.TRACKER_SYNC = true;
       '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-diary-input" accept=".json,application/json" /></label></div></div>') +
       (state.mode !== 'local' ? '' : settingRow(tr('Sample data'), tr('Two months of invented days, to see the charts. Yours are untouched'), state.demo
         ? '<button type="button" class="btn btn-sm btn-primary" data-action="stop-demo">' + tr('Exit demo') + '</button>'
-        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>')));
+        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>') +
+        settingRow(tr('Guided tour'), tr('How the app works, in {n} steps', { n: TOUR.length }),
+          '<button type="button" class="btn btn-sm" data-action="tour-start">' + tr('Start') + '</button>')));
 
     var rows = [];
     if (!state.demo) {
@@ -14188,6 +14378,143 @@ globalThis.TRACKER_SYNC = true;
     if (state.picker || state.demo || prefs.setupDone || hasAnyDay()) return;
     state.activeTab = 'today'; // where it ends
     openPicker(true);
+    state.welcome = state.mode === 'local' && !prefs.toured;
+  }
+
+  function leaveWelcome() {
+    state.welcome = false;
+    prefs.toured = true;
+    adapter.savePrefs(prefs);
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /** For who already has days somewhere: the first two screens offer both. */
+  function renderPickLinks() {
+    return '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
+      (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '');
+  }
+
+  function renderHomeScreenTip() {
+    return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
+      tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '';
+  }
+
+  /** The very first screen: a short tour, or straight to the choice of what to track. */
+  function renderWelcome() {
+    return (
+      '<div class="welcome-lang" role="group" aria-label="' + tr('Language') + '">' + I18n.LANGUAGES.map(function (l) {
+        return '<button type="button" class="subtab-btn' + (l.key === I18n.language() ? ' active' : '') + '" lang="' + l.key + '" data-action="set-language" data-key="' + l.key + '" aria-pressed="' + (l.key === I18n.language()) + '">' + l.label + '</button>';
+      }).join('') + '</div>' +
+      '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Welcome!') + '</h1>' +
+      '<div class="card-subtitle">' + tr('A minute a day to log how it went, and in time you see what goes with your better days.') + '</div>' +
+      '<ul class="welcome-ways">' +
+      '<li><i aria-hidden="true">✓</i><span>' + tr('Habits to keep, and things to avoid') + '</span></li>' +
+      '<li><i aria-hidden="true">' + Charts.renderMoodFaceSvg(4, 20) + '</i><span>' + tr('Mood, sleep and, if you want, symptoms') + '</span></li>' +
+      '<li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 4-6"/></svg></i><span>' + tr('Your month and your charts') + '</span></li>' +
+      '</ul></section>' +
+      renderHomeScreenTip() +
+      '<section class="card"><h2 class="card-title">' + tr('Already have your days?') + '</h2><div class="pick-links">' + renderPickLinks() + '</div></section>' +
+      '<div class="pick-bar"><button type="button" class="btn" data-action="skip-welcome">' + tr('Skip') + '</button>' +
+      '<button type="button" class="btn btn-solid" data-action="tour-start">' + tr('Show me how it works') + '</button></div>'
+    );
+  }
+
+  /* ================= GUIDED TOUR ================= */
+
+  /** Over the real screens, with sample data: everything can be tried and nothing touches the real days. */
+  var TOUR = [
+    { tab: 'today', target: '.habit-card', title: 'Your habits',
+      text: 'Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to choose from a list. Try it: these days are invented.' },
+    { tab: 'today', target: '[data-id="hab_junk"]', around: '.habit-row', title: 'Things to avoid',
+      text: 'Here the good answer is ✗, in green, and one tap is enough. Under the name you see how many days you have gone without.' },
+    { tab: 'today', target: '.mood-card', title: 'Mood and sleep',
+      text: 'One tap for how you feel, one for how long you slept. Below there is room for symptoms and a note, only when you need them.' },
+    { tab: 'month', target: '.grid-scroll-shell', title: 'The whole month',
+      text: 'Every day in one table, with sleep and mood at the bottom. Tap a box to fill in or correct a past day.' },
+    { tab: 'stats', target: '.stats-head', title: 'What goes with your better days',
+      text: 'The charts start after a few days. “Impacts” compares the days with and without each habit.' },
+    { tab: 'list', target: '#list-habits', title: 'Your list',
+      text: 'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).' }
+  ];
+
+  function isFirstRun() {
+    return !prefs.setupDone;
+  }
+
+  function startTour(step) {
+    state.picker = null;
+    state.welcome = false;
+    state.tour = { step: 0 };
+    state.selectedDate = state.today;
+    state.weekAnchorDate = state.today;
+    state.gridMonthYM = Analytics.addDays(state.today, -6).slice(0, 7); // in the first days of a month, the one before
+    state.gridBlockFilter = 'all';
+    state.statsSubtab = 'overview';
+    state.statsPeriod = '30d';
+    reloadFrom(state.demo ? adapter.getCachedBootstrap() : adapter.startDemo(state.today));
+    showTourStep(step || 0);
+  }
+
+  function showTourStep(step) {
+    state.tour.step = step;
+    prefs.tourStep = step; // a page opened again goes on from here
+    adapter.savePrefs(prefs);
+    state.activeTab = TOUR[step].tab;
+    render();
+    var title = document.getElementById('tour-title');
+    if (title) title.focus({ preventScroll: true });
+    showTourTarget();
+  }
+
+  /** In the middle of what the card leaves free, or from its top when it is taller. */
+  function showTourTarget() {
+    var target = document.querySelector('.tour-target');
+    var card = document.querySelector('.tour-card');
+    window.scrollTo(0, 0);
+    if (!target || !card) return;
+    var top = document.querySelector('.app-header').getBoundingClientRect().bottom + 12;
+    var box = target.getBoundingClientRect();
+    var isBeside = card.getBoundingClientRect().left > box.right;
+    var room = (isBeside ? window.innerHeight : card.getBoundingClientRect().top) - 12 - top;
+    if (box.bottom <= top + room) return;
+    window.scrollTo(0, box.top - top - Math.max(0, (room - box.height) / 2));
+  }
+
+  /** `isBack`: from the first step, to the welcome screen. */
+  function endTour(isBack) {
+    prefs.toured = !isBack;
+    adapter.savePrefs(prefs);
+    state.gridMonthYM = state.today.slice(0, 7);
+    state.activeTab = 'today';
+    leaveDemo();
+    window.scrollTo(0, 0);
+  }
+
+  /** After every redraw: the card, and the frame around what it talks about. */
+  function updateTour() {
+    var box = document.getElementById('tour-root');
+    document.body.classList.toggle('touring', Boolean(state.tour));
+    if (!state.tour) {
+      box.innerHTML = '';
+      return;
+    }
+    var n = state.tour.step;
+    var step = TOUR[n];
+    var target = state.activeTab === step.tab ? document.querySelector('#app-root ' + step.target) : null;
+    if (target && step.around) target = target.closest(step.around);
+    if (target) target.classList.add('tour-target');
+    var html = '<section class="tour-card" aria-label="' + tr('Guided tour') + '"><div class="tour-top"><span>' + tr('{n} of {total}', { n: n + 1, total: TOUR.length }) + '</span>' +
+      (n < TOUR.length - 1 ? '<button type="button" class="btn btn-sm" data-action="tour-end">' + (isFirstRun() ? tr('Skip') : tr('Close')) + '</button>' : '') + '</div>' +
+      '<h2 id="tour-title" tabindex="-1">' + tr(step.title) + '</h2><p>' + tr(step.text) + '</p>' +
+      '<div class="tour-foot">' + (n > 0 ? '<button type="button" class="btn" data-action="tour-step" data-delta="-1">' + tr('Back') + '</button>' : '') +
+      (n < TOUR.length - 1
+        ? '<button type="button" class="btn btn-solid" data-action="tour-step" data-delta="1">' + tr('Next') + '</button>'
+        : '<button type="button" class="btn btn-solid" data-action="tour-end">' + (isFirstRun() ? tr('Choose my items') : tr('Finish')) + '</button>') +
+      '</div></section>';
+    if (state.tour.html === html && box.firstChild) return; // whoever is on its buttons stays there
+    state.tour.html = html;
+    box.innerHTML = html;
   }
 
   function openPicker(isFirst) {
@@ -14280,13 +14607,10 @@ globalThis.TRACKER_SYNC = true;
         : tr('Removing an item does not delete the days already logged.')) +
       '</div>' +
       (p.first && state.mode === 'local'
-        ? '<div class="pick-links"><button type="button" class="btn btn-sm" data-action="load-demo">' + tr('See an example first') + '</button>' +
-          '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-          (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '') + '</div>'
+        ? '<div class="pick-links"><button type="button" class="btn btn-sm" data-action="tour-start">' + tr('Show me how it works') + '</button>' + renderPickLinks() + '</div>'
         : '') +
       '</section>' +
-      (p.first && isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-        tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '') +
+      (p.first ? renderHomeScreenTip() : '') +
       sets +
       (!p.sets || one ? renderPickerBlocks(p) : '') +
       '<div class="pick-bar">' +
@@ -14983,6 +15307,7 @@ globalThis.TRACKER_SYNC = true;
     var oldTop = oldGrid ? oldGrid.scrollTop : 0;
 
     renderContent();
+    updateTour();
     tellLogged();
 
     var grid = document.querySelector('.grid-scroll-shell');
@@ -15033,7 +15358,7 @@ globalThis.TRACKER_SYNC = true;
     document.body.classList.toggle('picking', Boolean(state.picker) || state.phoneStep);
     rootEl.classList.toggle('wide', ['today', 'month'].indexOf(state.activeTab) !== -1 && !state.picker);
     if (state.picker) {
-      rootEl.innerHTML = renderPicker();
+      rootEl.innerHTML = state.welcome ? renderWelcome() : renderPicker();
       return;
     }
     if (state.phoneStep) {
@@ -15062,6 +15387,10 @@ globalThis.TRACKER_SYNC = true;
       state.picker = null;
       render();
     } else if (state.picker || state.phoneStep) return false;
+    else if (state.tour) {
+      if (state.tour.step > 0) showTourStep(state.tour.step - 1);
+      else endTour(true);
+    }
     else if (state.activeTab === 'settings') showTab(state.previousTab);
     else if (state.activeTab !== 'today') showTab('today');
     else return false;
@@ -15455,8 +15784,21 @@ globalThis.TRACKER_SYNC = true;
       setExport('format', el.getAttribute('data-format'));
     } else if (action === 'export-save' || action === 'export-share') {
       saveExport(action === 'export-share');
+    } else if (action === 'set-language') {
+      chooseLanguage(el.getAttribute('data-key'));
+    } else if (action === 'skip-welcome') {
+      leaveWelcome();
+    } else if (action === 'tour-start') {
+      startTour();
+    } else if (action === 'tour-step') {
+      showTourStep(state.tour.step + Number(el.getAttribute('data-delta')));
+    } else if (action === 'tour-end') {
+      endTour();
     } else if (action === 'load-demo') {
       state.picker = null;
+      state.tour = null;
+      delete prefs.tourStep;
+      adapter.savePrefs(prefs);
       state.activeTab = 'today';
       reloadFrom(adapter.startDemo(state.today));
       window.scrollTo(0, 0);
@@ -15478,7 +15820,8 @@ globalThis.TRACKER_SYNC = true;
         restoreInitialList();
       }
     } else if (action === 'stop-demo') {
-      leaveDemo();
+      if (state.tour) endTour();
+      else leaveDemo();
     } else if (action === 'cloud-connect') {
       connectCloud();
     } else if (action === 'cloud-sync') {
@@ -15756,13 +16099,7 @@ globalThis.TRACKER_SYNC = true;
         applyTheme(e.target.value);
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
-        prefs.language = e.target.value;
-        adapter.savePrefs(prefs);
-        share('language', prefs.language || 'auto');
-        if (phone) phone.language(prefs.language);
-        applyLanguage();
-        localizeItems(state.configItems);
-        render();
+        chooseLanguage(e.target.value);
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
@@ -15877,6 +16214,8 @@ globalThis.TRACKER_SYNC = true;
 
   function leaveDemo() {
     if (!state.demo) return;
+    delete prefs.tourStep;
+    adapter.savePrefs(prefs);
     reloadFrom(adapter.stopDemo());
     maybeStartPicker();
     render();
@@ -16225,6 +16564,7 @@ globalThis.TRACKER_SYNC = true;
       } else {
         returnToPlace();
       }
+      if (state.demo && prefs.tourStep !== undefined) startTour(Math.min(prefs.tourStep, TOUR.length - 1));
       lookForUpdate();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();

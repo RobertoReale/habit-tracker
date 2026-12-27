@@ -29,6 +29,8 @@ function textsInSources() {
     var plural = new RegExp('\\btrn\\([^\']*' + LITERAL + ', ' + LITERAL, 'g');
     while ((m = plural.exec(code))) [m[1], m[2]].forEach(function (t) { add(t, file); });
     var error = new RegExp('(?:error: |errors: \\[|fail\\(|failure\\(\'\', |new Error\\()' + LITERAL, 'g');
+    var tour = new RegExp('(?:, title|\\btext): ' + LITERAL, 'g');
+    while ((m = tour.exec(code))) add(m[1], file);
     while ((m = error.exec(code))) if (/[A-Z].*\.$/.test(m[1])) add(m[1], file);
   });
   read('src/ui/template.html').replace(/data-tr(?:-label)?="([^"]+)"/g, function (_, t) { add(t, 'template.html'); });

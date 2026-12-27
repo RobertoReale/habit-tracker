@@ -71,6 +71,8 @@
     undo: null,
     remindAt: '21:00',
     picker: null,
+    welcome: false,
+    tour: null,
     phoneStep: false,
     previousTab: 'today',
     syncStatus: 'saved',
@@ -230,6 +232,17 @@
     });
   }
 
+  /** `key`: empty for the language of the device. */
+  function chooseLanguage(key) {
+    prefs.language = key;
+    adapter.savePrefs(prefs);
+    share('language', key || 'auto');
+    if (phone) phone.language(key);
+    applyLanguage();
+    localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
+    render();
+  }
+
   /** Items that still have the name they came with are shown in the language of the page. */
   function localizeItems(items) {
     items.forEach(function (v) {
@@ -259,7 +272,7 @@
     var follows = state.syncStatus === 'saved' && !state.demo && cloudIsOn();
     var asks = follows && cloudAsks();
     // Saving on this device is immediate: the badge appears only when there is something to know.
-    btn.hidden = state.syncStatus === 'saved' && !state.demo && state.mode !== 'gas' && !follows;
+    btn.hidden = state.syncStatus === 'saved' && (!state.demo || Boolean(state.tour)) && state.mode !== 'gas' && !follows;
     btn.className = 'sync-badge ' + state.syncStatus;
     btn.title = tr('Save status');
     if (state.syncStatus === 'saving') {
@@ -414,7 +427,10 @@
       var problem = cloud.status().problem;
       if (problem && state.picker) cloud.disconnect(); // the button is still there to try again
       if (problem) window.alert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
-      else if (state.picker) window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+      else if (state.picker) {
+        window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+        if (state.welcome) leaveWelcome();
+      }
     }, function (err) {
       if (err.code !== 'signin') window.alert(cloudProblem(err)); // otherwise the user closed the window
     });
@@ -615,6 +631,7 @@
   function renderLocalBanner() {
     if (state.mode !== 'local') return '';
     if (!state.demo) return renderBackupBanner();
+    if (state.tour) return ''; // the card of the tour says it
     return (
       '<div class="local-banner">' +
       '<div>' + tr('<strong>You are viewing sample data.</strong> Your real data is untouched.') + '</div>' +
@@ -725,6 +742,7 @@
   function reloadFrom(data) {
     state.mode = data.mode;
     state.demo = Boolean(data.demo);
+    if (!state.demo) state.tour = null;
     state.configItems = localizeItems(data.configItems);
     state.dailyCore = data.dailyCore;
     state.dailyLog = data.dailyLog;
@@ -937,6 +955,7 @@
   /** How many days the Today grid shows at once. */
   function homeColumns() {
     if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    if (state.tour && window.innerHeight <= 480) return 5; // the card of the tour is beside them
     if (window.innerWidth >= 1100) return Math.min(14, Math.floor(((Math.min(1280, window.innerWidth) - 54) * 0.56 - 210) / 42)); // half of the page, see .today-cols
     // On a tablet, an open foldable or a phone on its side the names need room too.
     return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
@@ -1292,7 +1311,7 @@
       renderLocalBanner() +
       '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
 
-      '<section class="card">' +
+      '<section class="card mood-card">' +
       '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       sleepHtml +
@@ -2589,7 +2608,9 @@
       '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-diary-input" accept=".json,application/json" /></label></div></div>') +
       (state.mode !== 'local' ? '' : settingRow(tr('Sample data'), tr('Two months of invented days, to see the charts. Yours are untouched'), state.demo
         ? '<button type="button" class="btn btn-sm btn-primary" data-action="stop-demo">' + tr('Exit demo') + '</button>'
-        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>')));
+        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>') +
+        settingRow(tr('Guided tour'), tr('How the app works, in {n} steps', { n: TOUR.length }),
+          '<button type="button" class="btn btn-sm" data-action="tour-start">' + tr('Start') + '</button>')));
 
     var rows = [];
     if (!state.demo) {
@@ -2747,6 +2768,143 @@
     if (state.picker || state.demo || prefs.setupDone || hasAnyDay()) return;
     state.activeTab = 'today'; // where it ends
     openPicker(true);
+    state.welcome = state.mode === 'local' && !prefs.toured;
+  }
+
+  function leaveWelcome() {
+    state.welcome = false;
+    prefs.toured = true;
+    adapter.savePrefs(prefs);
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  /** For who already has days somewhere: the first two screens offer both. */
+  function renderPickLinks() {
+    return '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
+      (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '');
+  }
+
+  function renderHomeScreenTip() {
+    return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
+      tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '';
+  }
+
+  /** The very first screen: a short tour, or straight to the choice of what to track. */
+  function renderWelcome() {
+    return (
+      '<div class="welcome-lang" role="group" aria-label="' + tr('Language') + '">' + I18n.LANGUAGES.map(function (l) {
+        return '<button type="button" class="subtab-btn' + (l.key === I18n.language() ? ' active' : '') + '" lang="' + l.key + '" data-action="set-language" data-key="' + l.key + '" aria-pressed="' + (l.key === I18n.language()) + '">' + l.label + '</button>';
+      }).join('') + '</div>' +
+      '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Welcome!') + '</h1>' +
+      '<div class="card-subtitle">' + tr('A minute a day to log how it went, and in time you see what goes with your better days.') + '</div>' +
+      '<ul class="welcome-ways">' +
+      '<li><i aria-hidden="true">✓</i><span>' + tr('Habits to keep, and things to avoid') + '</span></li>' +
+      '<li><i aria-hidden="true">' + Charts.renderMoodFaceSvg(4, 20) + '</i><span>' + tr('Mood, sleep and, if you want, symptoms') + '</span></li>' +
+      '<li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 4-6"/></svg></i><span>' + tr('Your month and your charts') + '</span></li>' +
+      '</ul></section>' +
+      renderHomeScreenTip() +
+      '<section class="card"><h2 class="card-title">' + tr('Already have your days?') + '</h2><div class="pick-links">' + renderPickLinks() + '</div></section>' +
+      '<div class="pick-bar"><button type="button" class="btn" data-action="skip-welcome">' + tr('Skip') + '</button>' +
+      '<button type="button" class="btn btn-solid" data-action="tour-start">' + tr('Show me how it works') + '</button></div>'
+    );
+  }
+
+  /* ================= GUIDED TOUR ================= */
+
+  /** Over the real screens, with sample data: everything can be tried and nothing touches the real days. */
+  var TOUR = [
+    { tab: 'today', target: '.habit-card', title: 'Your habits',
+      text: 'Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to choose from a list. Try it: these days are invented.' },
+    { tab: 'today', target: '[data-id="hab_junk"]', around: '.habit-row', title: 'Things to avoid',
+      text: 'Here the good answer is ✗, in green, and one tap is enough. Under the name you see how many days you have gone without.' },
+    { tab: 'today', target: '.mood-card', title: 'Mood and sleep',
+      text: 'One tap for how you feel, one for how long you slept. Below there is room for symptoms and a note, only when you need them.' },
+    { tab: 'month', target: '.grid-scroll-shell', title: 'The whole month',
+      text: 'Every day in one table, with sleep and mood at the bottom. Tap a box to fill in or correct a past day.' },
+    { tab: 'stats', target: '.stats-head', title: 'What goes with your better days',
+      text: 'The charts start after a few days. “Impacts” compares the days with and without each habit.' },
+    { tab: 'list', target: '#list-habits', title: 'Your list',
+      text: 'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).' }
+  ];
+
+  function isFirstRun() {
+    return !prefs.setupDone;
+  }
+
+  function startTour(step) {
+    state.picker = null;
+    state.welcome = false;
+    state.tour = { step: 0 };
+    state.selectedDate = state.today;
+    state.weekAnchorDate = state.today;
+    state.gridMonthYM = Analytics.addDays(state.today, -6).slice(0, 7); // in the first days of a month, the one before
+    state.gridBlockFilter = 'all';
+    state.statsSubtab = 'overview';
+    state.statsPeriod = '30d';
+    reloadFrom(state.demo ? adapter.getCachedBootstrap() : adapter.startDemo(state.today));
+    showTourStep(step || 0);
+  }
+
+  function showTourStep(step) {
+    state.tour.step = step;
+    prefs.tourStep = step; // a page opened again goes on from here
+    adapter.savePrefs(prefs);
+    state.activeTab = TOUR[step].tab;
+    render();
+    var title = document.getElementById('tour-title');
+    if (title) title.focus({ preventScroll: true });
+    showTourTarget();
+  }
+
+  /** In the middle of what the card leaves free, or from its top when it is taller. */
+  function showTourTarget() {
+    var target = document.querySelector('.tour-target');
+    var card = document.querySelector('.tour-card');
+    window.scrollTo(0, 0);
+    if (!target || !card) return;
+    var top = document.querySelector('.app-header').getBoundingClientRect().bottom + 12;
+    var box = target.getBoundingClientRect();
+    var isBeside = card.getBoundingClientRect().left > box.right;
+    var room = (isBeside ? window.innerHeight : card.getBoundingClientRect().top) - 12 - top;
+    if (box.bottom <= top + room) return;
+    window.scrollTo(0, box.top - top - Math.max(0, (room - box.height) / 2));
+  }
+
+  /** `isBack`: from the first step, to the welcome screen. */
+  function endTour(isBack) {
+    prefs.toured = !isBack;
+    adapter.savePrefs(prefs);
+    state.gridMonthYM = state.today.slice(0, 7);
+    state.activeTab = 'today';
+    leaveDemo();
+    window.scrollTo(0, 0);
+  }
+
+  /** After every redraw: the card, and the frame around what it talks about. */
+  function updateTour() {
+    var box = document.getElementById('tour-root');
+    document.body.classList.toggle('touring', Boolean(state.tour));
+    if (!state.tour) {
+      box.innerHTML = '';
+      return;
+    }
+    var n = state.tour.step;
+    var step = TOUR[n];
+    var target = state.activeTab === step.tab ? document.querySelector('#app-root ' + step.target) : null;
+    if (target && step.around) target = target.closest(step.around);
+    if (target) target.classList.add('tour-target');
+    var html = '<section class="tour-card" aria-label="' + tr('Guided tour') + '"><div class="tour-top"><span>' + tr('{n} of {total}', { n: n + 1, total: TOUR.length }) + '</span>' +
+      (n < TOUR.length - 1 ? '<button type="button" class="btn btn-sm" data-action="tour-end">' + (isFirstRun() ? tr('Skip') : tr('Close')) + '</button>' : '') + '</div>' +
+      '<h2 id="tour-title" tabindex="-1">' + tr(step.title) + '</h2><p>' + tr(step.text) + '</p>' +
+      '<div class="tour-foot">' + (n > 0 ? '<button type="button" class="btn" data-action="tour-step" data-delta="-1">' + tr('Back') + '</button>' : '') +
+      (n < TOUR.length - 1
+        ? '<button type="button" class="btn btn-solid" data-action="tour-step" data-delta="1">' + tr('Next') + '</button>'
+        : '<button type="button" class="btn btn-solid" data-action="tour-end">' + (isFirstRun() ? tr('Choose my items') : tr('Finish')) + '</button>') +
+      '</div></section>';
+    if (state.tour.html === html && box.firstChild) return; // whoever is on its buttons stays there
+    state.tour.html = html;
+    box.innerHTML = html;
   }
 
   function openPicker(isFirst) {
@@ -2839,13 +2997,10 @@
         : tr('Removing an item does not delete the days already logged.')) +
       '</div>' +
       (p.first && state.mode === 'local'
-        ? '<div class="pick-links"><button type="button" class="btn btn-sm" data-action="load-demo">' + tr('See an example first') + '</button>' +
-          '<label class="btn btn-sm file-btn">' + tr('I have a backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
-          (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '') + '</div>'
+        ? '<div class="pick-links"><button type="button" class="btn btn-sm" data-action="tour-start">' + tr('Show me how it works') + '</button>' + renderPickLinks() + '</div>'
         : '') +
       '</section>' +
-      (p.first && isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-        tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '') +
+      (p.first ? renderHomeScreenTip() : '') +
       sets +
       (!p.sets || one ? renderPickerBlocks(p) : '') +
       '<div class="pick-bar">' +
@@ -3542,6 +3697,7 @@
     var oldTop = oldGrid ? oldGrid.scrollTop : 0;
 
     renderContent();
+    updateTour();
     tellLogged();
 
     var grid = document.querySelector('.grid-scroll-shell');
@@ -3592,7 +3748,7 @@
     document.body.classList.toggle('picking', Boolean(state.picker) || state.phoneStep);
     rootEl.classList.toggle('wide', ['today', 'month'].indexOf(state.activeTab) !== -1 && !state.picker);
     if (state.picker) {
-      rootEl.innerHTML = renderPicker();
+      rootEl.innerHTML = state.welcome ? renderWelcome() : renderPicker();
       return;
     }
     if (state.phoneStep) {
@@ -3621,6 +3777,10 @@
       state.picker = null;
       render();
     } else if (state.picker || state.phoneStep) return false;
+    else if (state.tour) {
+      if (state.tour.step > 0) showTourStep(state.tour.step - 1);
+      else endTour(true);
+    }
     else if (state.activeTab === 'settings') showTab(state.previousTab);
     else if (state.activeTab !== 'today') showTab('today');
     else return false;
@@ -4014,8 +4174,21 @@
       setExport('format', el.getAttribute('data-format'));
     } else if (action === 'export-save' || action === 'export-share') {
       saveExport(action === 'export-share');
+    } else if (action === 'set-language') {
+      chooseLanguage(el.getAttribute('data-key'));
+    } else if (action === 'skip-welcome') {
+      leaveWelcome();
+    } else if (action === 'tour-start') {
+      startTour();
+    } else if (action === 'tour-step') {
+      showTourStep(state.tour.step + Number(el.getAttribute('data-delta')));
+    } else if (action === 'tour-end') {
+      endTour();
     } else if (action === 'load-demo') {
       state.picker = null;
+      state.tour = null;
+      delete prefs.tourStep;
+      adapter.savePrefs(prefs);
       state.activeTab = 'today';
       reloadFrom(adapter.startDemo(state.today));
       window.scrollTo(0, 0);
@@ -4037,7 +4210,8 @@
         restoreInitialList();
       }
     } else if (action === 'stop-demo') {
-      leaveDemo();
+      if (state.tour) endTour();
+      else leaveDemo();
     } else if (action === 'cloud-connect') {
       connectCloud();
     } else if (action === 'cloud-sync') {
@@ -4315,13 +4489,7 @@
         applyTheme(e.target.value);
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
-        prefs.language = e.target.value;
-        adapter.savePrefs(prefs);
-        share('language', prefs.language || 'auto');
-        if (phone) phone.language(prefs.language);
-        applyLanguage();
-        localizeItems(state.configItems);
-        render();
+        chooseLanguage(e.target.value);
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
@@ -4436,6 +4604,8 @@
 
   function leaveDemo() {
     if (!state.demo) return;
+    delete prefs.tourStep;
+    adapter.savePrefs(prefs);
     reloadFrom(adapter.stopDemo());
     maybeStartPicker();
     render();
@@ -4784,6 +4954,7 @@
       } else {
         returnToPlace();
       }
+      if (state.demo && prefs.tourStep !== undefined) startTour(Math.min(prefs.tourStep, TOUR.length - 1));
       lookForUpdate();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();
