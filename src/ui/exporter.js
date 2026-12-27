@@ -83,14 +83,15 @@
 
     Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
       if (r.id === 'mood' || r.count < 2) return;
-      add('num:' + r.id, r.name, tr('Average') + ' ' + shortNumber(r.avg) + r.unit + ' · ' + tr('From {min} to {max}', { min: shortNumber(r.min) + r.unit, max: shortNumber(r.max) + r.unit }),
+      add('num:' + r.id, r.name, tr('Average') + ' ' + shortNumber(r.avg) + r.unit + ' · ' + tr('From {min} to {max}', { min: shortNumber(r.min) + r.unit, max: shortNumber(r.max) + r.unit }) +
+        (r.goal ? ' · ' + tr('Goal reached on {n} of {total} days', { n: r.goalDays, total: r.count }) : ''),
         Charts.renderNumberTrendSvg(r.series, r.unit, compact));
     });
 
     var done = habits(what).filter(function (a) { return a.count > 0; });
     if (done.length > 0) {
       add('habits', tr('Habits'), tr('Days each one was done'), Charts.renderBarsSvg(done.map(function (a) {
-        return { name: a.name, pct: a.pct, text: trn(a.count, '{n} day', '{n} days') + ' · ' + a.pct + '%' };
+        return { name: habitName(a), pct: a.pct, text: trn(a.count, '{n} day', '{n} days') + ' · ' + a.pct + '%' };
       }), 'var(--accent)', compact));
     }
 
@@ -109,6 +110,11 @@
       }
     }
     return out;
+  }
+
+  /** The days of a habit to avoid are those without it. */
+  function habitName(activity) {
+    return activity.isAvoid ? tr('{name} (avoided)', { name: activity.name }) : activity.name;
   }
 
   function habits(what) {
@@ -349,7 +355,7 @@
       '</div>' +
       section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +
       section(tr('Habits'), '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Most days in a row')], done.map(function (a) {
-        return [esc(a.name), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', a.maxStreak];
+        return [esc(habitName(a)), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', a.maxStreak];
       }), 'with-bars')) +
       section(tr('Sleep and other numbers'), '', numbers) +
       section(tr('What goes with better or worse days'), tr('Average mood on days with and without each one. It shows what goes together, not what causes what.'), linksTable(what)) +

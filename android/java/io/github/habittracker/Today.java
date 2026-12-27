@@ -6,14 +6,18 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** The habits and what is known of a day: what the page said the last time, and the answers given since then. */
 final class Today {
     final List<String> ids = new ArrayList<>();
     final List<String> names = new ArrayList<>();
+    /** Those the user wants to leave out: for them the good answer is that it did not happen. */
+    final Set<String> toAvoid = new HashSet<>();
     /** 1 done, -1 not done, 1 to 5 for the mood. What has no answer is not here. */
     final Map<String, Integer> values = new HashMap<>();
 
@@ -28,6 +32,7 @@ final class Today {
             for (int i = 0; i < habits.length(); i++) {
                 today.ids.add(habits.getJSONObject(i).getString("id"));
                 today.names.add(habits.getJSONObject(i).getString("name"));
+                if (habits.getJSONObject(i).optBoolean("avoid")) today.toAvoid.add(today.ids.get(i));
             }
             JSONObject values = known.getJSONObject("values");
             if (known.getString("day").equals(day)) {
@@ -47,6 +52,11 @@ final class Today {
             return null;
         }
         return today;
+    }
+
+    /** The answer the user hopes to give. */
+    int good(String id) {
+        return toAvoid.contains(id) ? -1 : 1;
     }
 
     /** The places of the habits without an answer. */

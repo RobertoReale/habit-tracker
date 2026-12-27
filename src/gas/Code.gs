@@ -25,7 +25,8 @@ var HEADERS_CONFIG = [
   'polarity',
   'parent_id',
   'created_at',
-  'archived_at'
+  'archived_at',
+  'daily_goal'
 ];
 
 var HEADERS_CORE = [
@@ -50,7 +51,7 @@ var HEADERS_LOG = [
 ];
 
 // Bump when columns change: sheets are realigned on the next start.
-var SCHEMA_VERSION = '4';
+var SCHEMA_VERSION = '5';
 
 var TEXT_COLUMNS = [
   'date', 'item_id', 'name', 'group', 'parent_id', 'created_at', 'archived_at',
@@ -305,7 +306,8 @@ function configToRowObject_(item) {
   return Object.assign({}, item, {
     active: toBool_(item.active, true),
     order: Number(item.order) || 0,
-    weekly_goal: toNumberOrEmpty_(item.weekly_goal)
+    weekly_goal: toNumberOrEmpty_(item.weekly_goal),
+    daily_goal: toNumberOrEmpty_(item.daily_goal)
   });
 }
 
@@ -334,7 +336,8 @@ function readConfigItems_(cfgSheet) {
       polarity: m.polarity !== undefined ? String(row[m.polarity] || 'positive') : 'positive',
       parent_id: m.parent_id !== undefined ? String(row[m.parent_id] || '') : '',
       created_at: m.created_at !== undefined ? String(row[m.created_at] || '') : '',
-      archived_at: m.archived_at !== undefined ? String(row[m.archived_at] || '') : ''
+      archived_at: m.archived_at !== undefined ? String(row[m.archived_at] || '') : '',
+      daily_goal: m.daily_goal !== undefined ? toNumberOrEmpty_(row[m.daily_goal]) : ''
     });
   }
   return out;

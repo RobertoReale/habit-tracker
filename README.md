@@ -29,7 +29,8 @@ Start from a ready-made list or pick single items, then change them whenever you
 
 - **Your own items**: add, rename, reorder, hide or delete them. Hiding keeps the days already logged, deleting removes them too.
 - **No backlog**: after some days away you start again from today, with nothing to catch up on.
-- **Weekly goals**: "three times a week" counts as well as "every day".
+- **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
+- **Goals**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen.
 - **Light or dark**, like your device or as you choose.
 - **Symptoms**: a plain tick or an intensity, each with its time of day and, if you like, what it was about.
 
@@ -73,6 +74,7 @@ Data can come in too: older nights from Fitbit, and the hours of the Online Time
 - **A widget on the home screen**: today's habits and how you are, one tap each.
 - **A reminder you can answer on the spot**: how you are, then one habit at a time or all of them at once, or put it off by an hour. It stays silent on days you have already filled in.
 - **Automatic values**: sleep, steps and resting heart rate from Health Connect, and the time in the apps you choose. They never replace what you typed.
+- **A lock**, if you want: the app opens with your fingerprint, your face or the PIN of the phone.
 - **New versions** announce themselves, and install from inside the app.
 
 Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
@@ -95,7 +97,7 @@ In the browser, clearing your browsing data deletes your days too: after two wee
 
 ## What you can track
 
-On the first run you pick one or more ready-made lists (the basics, sleep and calm, study and work, home and people, how your body feels) or single items, and you can change everything later. Some of the built-in suggestions:
+On the first run you pick one or more ready-made lists (the basics, sleep and calm, study and work, home and people, things to avoid, how your body feels) or single items, and you can change everything later. Some of the built-in suggestions:
 
 | Group | Suggestions |
 | :--- | :--- |
@@ -103,6 +105,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 | Productivity | Read, Focused work, Practice a language, Journal, Plan the day |
 | Social & leisure | See friends, Family time, Movies & TV, Gaming, Play music |
 | Home | Clean, Cook, Laundry, Shopping |
+| To avoid | Junk food, Phone in bed, Smoking, Alcohol, Impulse buys |
 | Symptoms (optional) | Headache, Fatigue, Back pain, Stomach ache, Allergy |
 | Numbers (optional) | Screen time, Coffees, Steps, Resting heart rate |
 
@@ -117,7 +120,8 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 
 ## Limits
 
-- No PIN lock, photos or several moods per day. The reminder, the widget and automatic values need the Android app.
+- No photos or several moods per day. The reminder, the widget, the lock and automatic values need the Android app.
+- On iPhone and iPad, add the page to the Home Screen before you start: in Safari the days could be deleted after a week without opening it.
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
@@ -151,6 +155,8 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 <summary><b>How it works inside, and how to change it</b></summary>
 
 **Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings.
+
+**Things to avoid and goals.** A habit to avoid is an item of the `habits` block with `polarity: 'negative'`. Its values mean the same as for the others (1 it happened, -1 it did not), only the good one changes: `isAvoid` and `isGood` in [`src/core/analytics.js`](src/core/analytics.js) say which, and `weekly_goal` becomes a limit. A day without an answer never counts as avoided. `daily_goal` is the goal of a number, to reach with `polarity: 'positive'`, not to go over with `'negative'`.
 
 **Languages.** The texts are in English in the code, inside `tr()`. A translation is a file like [`src/i18n/it.js`](src/i18n/it.js), added to `LANGUAGES` in [`src/core/i18n.js`](src/core/i18n.js) and to the build, plus `android/res/values-xx/`. A test finds missing texts.
 

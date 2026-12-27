@@ -48,7 +48,7 @@ public final class Widget extends AppWidgetProvider {
             if (value == before) return;
         } else {
             if (!today.ids.contains(what)) return;
-            value = before == 1 ? 0 : 1; // what is there now, not what was there when it was drawn: two quick taps
+            value = before == today.good(what) ? 0 : today.good(what); // what is there now, not what was there when it was drawn: two quick taps
         }
         store.addAnswer(day, what, value);
         AnswersJob.start(context, store);
@@ -119,15 +119,20 @@ public final class Widget extends AppWidgetProvider {
             .setHasStableIds(true).setViewTypeCount(1);
         int done = 0;
         for (int i = 0; i < today.ids.size(); i++) {
-            int value = today.values.getOrDefault(today.ids.get(i), 0);
-            if (value == 1) done++;
+            String id = today.ids.get(i);
+            int value = today.values.getOrDefault(id, 0);
+            boolean avoid = today.toAvoid.contains(id);
+            if (value == today.good(id)) done++;
             RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_row);
-            row.setImageViewResource(R.id.widget_tick,
-                value == 1 ? R.drawable.tick_yes : value == -1 ? R.drawable.tick_no : R.drawable.tick_empty);
+            row.setImageViewResource(R.id.widget_tick, value == 0 ? R.drawable.tick_empty
+                : value == 1 ? (avoid ? R.drawable.tick_happened : R.drawable.tick_yes)
+                : avoid ? R.drawable.tick_avoided : R.drawable.tick_no);
             row.setTextViewText(R.id.widget_habit, today.names.get(i));
             row.setContentDescription(R.id.widget_row, today.names.get(i) + ", " + context.getString(
-                value == 1 ? R.string.widget_done : value == -1 ? R.string.widget_not_done : R.string.widget_to_do));
-            row.setOnClickFillInIntent(R.id.widget_row, new Intent().putExtra("day", day).putExtra("what", today.ids.get(i)));
+                value == 0 ? (avoid ? R.string.widget_to_avoid : R.string.widget_to_do)
+                : value == 1 ? (avoid ? R.string.widget_happened : R.string.widget_done)
+                : avoid ? R.string.widget_avoided : R.string.widget_not_done));
+            row.setOnClickFillInIntent(R.id.widget_row, new Intent().putExtra("day", day).putExtra("what", id));
             rows.addItem(i, row);
         }
         view.setTextViewText(R.id.widget_count, done + "/" + today.ids.size());

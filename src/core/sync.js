@@ -17,7 +17,7 @@
   var FORMAT = 'habit-tracker-sync';
   var VERSION = 1;
 
-  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at'];
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -119,6 +119,13 @@
     return old && old[1] && typeof old[1] === 'object' && !Array.isArray(old[1]) && typeof value === 'object' ? Object.assign({}, old[1], value) : value;
   }
 
+  /** An item saved by a version without some of the fields: they were empty, which is not a change to tell the others. */
+  function withNewFields(value) {
+    var out = Object.assign({}, value);
+    ITEM_FIELDS.forEach(function (f) { if (out[f] === undefined) out[f] = ''; });
+    return out;
+  }
+
   /** The state with what changed in the days since then. The state given is not touched. */
   function stamp(state, flat, now) {
     var isFirst = Object.keys(state).length === 0;
@@ -128,7 +135,8 @@
       var time = flat[key].time;
       var isAuto = time === AUTOMATIC;
       var value = key.indexOf('item|') === 0 ? withOldFields(old, flat[key].value) : flat[key].value;
-      if (old && same(old[1], value) && (isAuto || !old[2])) return;
+      var was = old && old[1] && key.indexOf('item|') === 0 ? withNewFields(old[1]) : old && old[1];
+      if (old && same(was, value) && (isAuto || !old[2])) return;
       if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);

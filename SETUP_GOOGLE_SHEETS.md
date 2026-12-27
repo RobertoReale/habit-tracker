@@ -40,11 +40,11 @@ On Android, the [app](ANDROID_APP.md#use-the-app-with-a-google-sheet) does more:
 
 ## Move your days to Google
 
-In the local version, or in the Android app: **⚙ → Backup → Download backup**. In the Google version: **⚙ → Backup → Restore backup**. If there are already days there, you choose: **Put them together**, or **Keep only the backup**, which deletes them.
+In the local version, or in the Android app: **⚙ → Your data → Download backup**. In the Google version: **⚙ → Your data → Restore backup**. If there are already days there, you choose: **Put them together**, or **Keep only the backup**, which deletes them.
 
 ## Import older nights from Fitbit
 
-New nights arrive by themselves through the Android app. This is only for the ones before you started. **⚙ → Bring in older data → Nights from Fitbit** accepts:
+New nights arrive by themselves through the Android app. This is only for the ones before you started. **⚙ → Your data → Bring in older data → Nights from Fitbit** accepts:
 
 - the `sleep-….json` files from [Google Takeout](https://takeout.google.com), several at once if you like;
 - a CSV with a date column and one with minutes or hours of sleep.
@@ -53,7 +53,7 @@ Before importing, the app shows how many nights it found and how many would repl
 
 ## Import screen time from Online Time Diary
 
-In the Online Time Diary browser extension, export a backup (a `.json` file). Then, in **⚙ → Bring in older data**, choose what counts as screen time (**Social media only**, **YouTube only** or **All online time**) and pick the file.
+In the Online Time Diary browser extension, export a backup (a `.json` file). Then, in **⚙ → Your data → Bring in older data**, choose what counts as screen time (**Social media only**, **YouTube only** or **All online time**) and pick the file.
 
 - Only the daily totals are read: no sites, page titles or searches.
 - The hours go into **Screen time** as time on the PC, added to any phone time filled in automatically.

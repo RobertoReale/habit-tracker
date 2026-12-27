@@ -8,7 +8,7 @@ For Android 14 or later. It works on its own: no server, and no account unless y
 2. Open the file. Android asks once to allow installing apps from your browser: allow it, then press **Install**.
 3. Open **Habit Tracker**, choose a starting list and you are done.
 
-The app looks for new versions by itself, a few times a day, and tells you with a notification and a line at the top of the page: press **Update** there. The notification can be turned off in **⚙ → Updates**. The first time Android asks to allow installing from Habit Tracker. Then the app closes: open it again, your days are all there. Uninstalling deletes them, so download a backup first (**⚙ → Backup**).
+The app looks for new versions by itself, a few times a day, and tells you with a notification and a line at the top of the page: press **Update** there. The notification can be turned off in **⚙ → App**. The first time Android asks to allow installing from Habit Tracker. Then the app closes: open it again, your days are all there. Uninstalling deletes them, so download a backup first (**⚙ → Your data**).
 
 ## What the phone can fill in
 
@@ -48,6 +48,8 @@ You can answer in the notification, without opening the app: first how you are, 
 - **All habits done**, next to the first questions, ticks in one tap those without an answer yet;
 - **In 1 hour** puts the reminder off.
 
+For a habit to avoid the buttons are **Avoided** and **It happened**, and the one for all of them becomes **All as planned**: done what is to do, avoided what is to avoid.
+
 Habits logged with a scale are left for the app. To correct an answer, or to add the rest, tap the notification.
 
 With the sync on, the answers of the reminder and of the widget reach your other devices within a few minutes. Without it, they are in the app the next time you open it.
@@ -56,15 +58,23 @@ On a phone that hides private notifications on the lock screen, the names of you
 
 ## Widget on the home screen
 
-**⚙ → On the home screen → Add the widget**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
+**⚙ → Evening reminder → Widget on the home screen → Add**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
 
-It shows the habits of today: one tap ticks one, another tap clears it. The faces on top log how you are. At midnight it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
+It shows the habits of today: one tap ticks one, another tap clears it. For a habit to avoid the tap means that you avoided it; if it happened, log it in the app. The faces on top log how you are. At midnight it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
 
 What you tick there does not silence the reminder of the evening, which asks only what is left. If nothing is left, it does not come.
 
+## Lock the app
+
+**⚙ → App → Lock the app**: from then on it opens with your fingerprint, your face or the PIN of the phone. It asks when you open it, and when you come back after more than a minute. While the lock is on, once you leave the app the list of recent apps does not show your days.
+
+- It needs a screen lock on the phone. If you remove that one, the app opens without asking.
+- The widget and the reminder stay visible: do without them if you do not want the names of your habits outside the app.
+- It keeps your days from who has your phone in hand. It is not a password on the data: for a copy of the days, use a backup with a password.
+
 ## Backup with a password
 
-**⚙ → Backup → With a password** makes a file that opens only with the password you choose, on the phone or in the page. Use it for a copy in a place others can open. **If you forget the password nobody can open the file, not even the authors of the app**: write it down.
+**⚙ → Your data → Backup with a password** makes a file that opens only with the password you choose, on the phone or in the page. Use it for a copy in a place others can open. **If you forget the password nobody can open the file, not even the authors of the app**: write it down.
 
 ## Phone and computer
 
@@ -73,7 +83,7 @@ The days are saved in the app's private storage, which other apps cannot read. I
 To see them on a computer you can:
 
 - **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://robertoreale.github.io/habit-tracker/) on the computer. The copy is in a private space of your Google Drive. While both are open, a change on one appears on the other within a few seconds; to look at once, pull the page down in the app;
-- **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Backup**), or the other way round;
+- **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Your data**), or the other way round;
 - **keep them in a spreadsheet**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
 
 ## Take your data out
@@ -82,7 +92,7 @@ To see them on a computer you can:
 
 ## Start again from zero
 
-**⚙ → Demo and reset → Start again from zero** deletes the days and the items, then asks what to keep track of, as on the first day. The dialog also offers a backup first.
+**⚙ → Delete and start over → Start again from zero** deletes the days and the items, then asks what to keep track of, as on the first day. The dialog also offers a backup first.
 
 ### Use the app with a Google Sheet
 

@@ -80,7 +80,7 @@
         key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v,
         read: function (d, core, log) {
           if (log[v.item_id]) return Math.max(0, Number(log[v.item_id]));
-          if (v.input_type === 'number') return ''; // no reading is not a zero
+          if (v.input_type === 'number' || Analytics.isAvoid(v)) return ''; // no reading is not a zero
           // Empty = day not logged or item not tracked yet; 0 = no.
           return Analytics.isCheckinDay(d, what.coreMap, what.logMap) && wasTracked(v.item_id, d) ? 0 : '';
         }
@@ -244,7 +244,7 @@
       var isCounted = c.item && c.item.input_type !== 'number';
       var some = isCounted ? values.filter(function (v) { return v > 0; }) : values;
       rows.push([
-        c.label, c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
+        c.label, Analytics.isAvoid(c.item) ? tr('Habit to avoid') : c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
         isCounted ? { v: Math.round(some.length / values.length * 1000) / 1000, s: STYLE.percent } : '',
         isTick ? '' : average(some),
         isTick || some.length === 0 ? '' : Math.min.apply(null, some),
@@ -300,6 +300,8 @@
         [],
         line(tr('Mood'), moods),
         line(tr('Habits'), tr('1 = done, 0 = not done, empty = day not logged')),
+        table.columns.some(function (c) { return Analytics.isAvoid(c.item); })
+          ? line(tr('Habit to avoid'), tr('Written in the same way: 1 = it happened, 0 = avoided. The days counted are those it happened.')) : null,
         kinds.scale_0_3 ? line(tr('Scale 0–3'), levels) : null,
         kinds.scale_0_10 ? line(tr('Scale 0–10'), tr('0 = none, 10 = the strongest')) : null,
         line(tr('Days logged'), tr('In “Items”, the days that say something about that item. The percentage is worked out on these.')),

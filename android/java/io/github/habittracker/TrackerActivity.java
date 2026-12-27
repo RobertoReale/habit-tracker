@@ -59,6 +59,7 @@ public final class TrackerActivity extends Activity {
     private String accountFor;
     private FrameLayout frame;
     private WebView web;
+    private AppLock lock;
     private ValueCallback<Uri[]> picked;
     private String fileName;
     private byte[] fileContent;
@@ -89,14 +90,28 @@ public final class TrackerActivity extends Activity {
         web.setWebChromeClient(new Dialogs());
         web.addJavascriptInterface(new Bridge(), "TrackerApp");
         frame.addView(web);
+        lock = new AppLock(this, store, frame, web);
         setContentView(frame);
         web.loadUrl(PAGE);
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        lock.started();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        lock.stopped();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        lock.resumed();
         Reminder.clear(this); // the questions are here too
         Reminder.schedule(this);
         UsageJob.schedule(this);
@@ -173,6 +188,10 @@ public final class TrackerActivity extends Activity {
 
     private void back() {
         if (web == null) return;
+        if (lock.isLocked()) {
+            moveTaskToBack(true);
+            return;
+        }
         web.evaluateJavascript("Boolean(window.TrackerPage && TrackerPage.back())", handled -> {
             if (!"true".equals(handled)) moveTaskToBack(true);
         });
@@ -327,6 +346,14 @@ public final class TrackerActivity extends Activity {
         private void askForNotifications() {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
             runOnUiThread(() -> requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS));
+        }
+
+        /** Whether to ask for the fingerprint or the PIN before showing the days. The page is told how it went. */
+        @JavascriptInterface
+        public void setLock(boolean on) {
+            runOnUiThread(() -> {
+                if (!isDestroyed()) lock.change(on, () -> tell("resume()"));
+            });
         }
 
         @Override

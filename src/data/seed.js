@@ -59,8 +59,14 @@
       polarity: block === 'habits' ? 'positive' : 'negative',
       parent_id: '',
       created_at: '',
-      archived_at: ''
+      archived_at: '',
+      daily_goal: ''
     };
+  }
+
+  /** A habit whose good answer is "not done". */
+  function avoid(id, name, order) {
+    return Object.assign(item(id, name, 'habits', 'health', order), { polarity: 'negative' });
   }
 
   /*
@@ -89,6 +95,7 @@
     { key: 'calm', label: 'Sleep and calm', ids: ['hab_bedtime', 'hab_meditate', 'hab_journal', 'sym_stress'] },
     { key: 'focus', label: 'Study and work', ids: ['hab_plan', 'hab_work', 'hab_language'] },
     { key: 'life', label: 'Home and people', ids: ['hab_clean', 'hab_cook', 'hab_friends', 'hab_family'] },
+    { key: 'less', label: 'Things to avoid', ids: ['hab_junk', 'hab_bedphone', 'hab_smoke'] },
     { key: 'body', label: 'How my body feels', ids: ['sym_headache', 'sym_fatigue', 'sym_back', 'sym_stomach'] }
   ];
 
@@ -108,12 +115,17 @@
     item('hab_cook', 'Cook', 'habits', 'home', 112),
     item('hab_laundry', 'Laundry', 'habits', 'home', 113),
     item('hab_shopping', 'Shopping', 'habits', 'home', 114),
+    avoid('hab_junk', 'Junk food', 115),
+    avoid('hab_bedphone', 'Phone in bed', 116),
+    avoid('hab_smoke', 'Smoking', 117),
+    avoid('hab_alcohol', 'Alcohol', 118),
+    avoid('hab_impulse', 'Impulse buys', 119),
     item('sym_stomach', 'Stomach ache', 'symptoms', '', 101),
     item('sym_allergy', 'Allergy', 'symptoms', '', 102),
     item('sym_cold', 'Cold', 'symptoms', '', 103),
     item('sym_stress', 'Stress', 'symptoms', '', 104),
     item('met_coffee', 'Coffees', 'metrics', '', 101),
-    item('met_steps', 'Steps (thousands)', 'metrics', '', 102),
+    Object.assign(item('met_steps', 'Steps (thousands)', 'metrics', '', 102), { polarity: 'positive' }), // more is better
     item('met_heart', 'Resting heart rate', 'metrics', '', 103)
   ];
 
@@ -231,7 +243,12 @@
     var notesUsed = {};
     // A number that usually comes from a watch, to show its chart.
     var heart = SUGGESTED_ITEMS.filter(function (v) { return v.item_id === 'met_heart'; })[0];
-    var items = DEFAULT_CONFIG_ITEMS.concat([heart]).map(function (v) { return Object.assign({}, v); });
+    // Something to avoid, with its own dice so that the rest of the sample stays the one chosen above.
+    var junk = SUGGESTED_ITEMS.filter(function (v) { return v.item_id === 'hab_junk'; })[0];
+    var dice = mulberry32(7);
+    var items = DEFAULT_CONFIG_ITEMS.concat([heart, junk]).map(function (v) {
+      return Object.assign({}, v, v.item_id === 'met_screen' ? { daily_goal: 2 } : {});
+    });
 
     for (var idx = 0; idx < totalDays; idx++) {
       var ymd = addDaysLocal(anchor, idx - totalDays + 1);
@@ -272,6 +289,7 @@
         times.push(id + '=' + time);
       });
       log.met_heart = Math.round(65 - (sleep - 7) * 2 - (log.hab_exercise > 0 ? 2 : 0) + rand() * 4);
+      log.hab_junk = dice() < (goodStretch ? 0 : moodToday <= 2 ? 0.6 : 0.15) ? 1 : isLast ? 0 : -1;
 
       // Every few days a note, about something done that day and not the same twice until they are over.
       var note = '';

@@ -38,7 +38,7 @@ public final class Questions extends BroadcastReceiver {
         }
         if (value == ALL_DONE) {
             Today today = Today.read(store, day);
-            if (today != null) for (int i : today.left()) store.addAnswer(day, today.ids.get(i), 1);
+            if (today != null) for (int i : today.left()) store.addAnswer(day, today.ids.get(i), today.good(today.ids.get(i)));
             what = ""; // the mood may still be there to ask
         } else if (value != SKIP) {
             store.addAnswer(day, what, value);
@@ -75,23 +75,25 @@ public final class Questions extends BroadcastReceiver {
         int next = NextQuestion.after(all, done, last);
         if (next < 0) return false;
         int left = today.left().size();
+        int allDone = today.toAvoid.isEmpty() ? R.string.questions_all_done : R.string.questions_all_planned;
         Notification.Builder question = Reminder.builder(context);
         if (next == 0) {
             question.setContentTitle(context.getString(R.string.questions_mood))
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(faces(context, R.layout.mood, day))
                 .setCustomBigContentView(faces(context, R.layout.mood_big, day));
-            if (left > 0) question.addAction(button(context, R.string.questions_all_done, day, MOOD, ALL_DONE));
+            if (left > 0) question.addAction(button(context, allDone, day, MOOD, ALL_DONE));
             else if (!today.ids.isEmpty()) question.setSubText(context.getString(R.string.questions_habits_ok));
             question.addAction(button(context, R.string.questions_later, day, MOOD, LATER));
         } else {
             String id = all.get(next);
             boolean first = last.isEmpty() || last.equals(MOOD);
+            boolean avoid = today.toAvoid.contains(id);
             question.setContentTitle(today.names.get(next - 1))
-                .setContentText(context.getString(R.string.questions_count, next, today.ids.size()))
-                .addAction(button(context, R.string.questions_yes, day, id, 1))
-                .addAction(button(context, R.string.questions_no, day, id, -1))
-                .addAction(first && left > 1 ? button(context, R.string.questions_all_done, day, id, ALL_DONE)
+                .setContentText(context.getString(avoid ? R.string.questions_count_avoid : R.string.questions_count, next, today.ids.size()))
+                .addAction(button(context, avoid ? R.string.questions_avoided : R.string.questions_yes, day, id, today.good(id)))
+                .addAction(button(context, avoid ? R.string.questions_happened : R.string.questions_no, day, id, -today.good(id)))
+                .addAction(first && left > 1 ? button(context, allDone, day, id, ALL_DONE)
                     : button(context, R.string.questions_skip, day, id, SKIP));
         }
         Reminder.notify(context, question);

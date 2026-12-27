@@ -104,6 +104,9 @@ class PageBridge {
             .put("widget", new JSONObject()
                 .put("can", Widget.canAdd(context))
                 .put("there", Widget.isThere(context)))
+            .put("lock", new JSONObject()
+                .put("can", AppLock.isPossible(context))
+                .put("on", store.lockOn()))
             .put("usage", UsageReader.allowed(context) && !store.apps().isEmpty())
             .toString();
     }

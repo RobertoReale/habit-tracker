@@ -250,6 +250,45 @@
     return formatYMD(new Date(iso));
   }
 
+  /** A habit the user wants to leave out: the good answer is ✗. The values mean the same as for the others. */
+  function isAvoid(item) {
+    return Boolean(item) && item.block === 'habits' && item.polarity === 'negative';
+  }
+
+  /** Whether the answer is the one the user hopes for: done, or not done for a habit to avoid. */
+  function isGood(item, value) {
+    return isAvoid(item) ? Number(value) < 0 : Number(value) > 0;
+  }
+
+  /**
+   * Days without a habit to avoid: those marked ✗ since the last time it happened. A day without an answer says
+   * nothing, so it neither counts nor starts over.
+   */
+  function daysWithout(itemId, ymd, logMap) {
+    var last = '';
+    var kept = [];
+    Object.keys(logMap || {}).forEach(function (d) {
+      var v = Number(logMap[d][itemId]) || 0;
+      if (d > ymd || v === 0) return;
+      if (v < 0) kept.push(d);
+      else if (d > last) last = d;
+    });
+    return kept.filter(function (d) { return d > last; }).length;
+  }
+
+  /** The goal of each day for a number, or null. `atLeast`: false when it is a limit not to go over. */
+  function dailyGoal(item) {
+    var value = item && item.block === 'metrics' && item.input_type === 'number' ? Number(item.daily_goal) : 0;
+    return value > 0 ? { value: value, atLeast: item.polarity === 'positive' } : null;
+  }
+
+  /** null without a goal or a value. */
+  function meetsGoal(item, value) {
+    var goal = dailyGoal(item);
+    if (!goal || !hasValue(value) || Number.isNaN(Number(value))) return null;
+    return goal.atLeast ? Number(value) >= goal.value : Number(value) <= goal.value;
+  }
+
   /**
    * How settled a habit is, 0-100. Every day moves the score a little: doing it every day takes about a
    * month to reach 80, and a single miss costs a few points instead of starting over like a streak.
@@ -257,6 +296,7 @@
    * leave it as it is.
    */
   function habitStrength(item, dates, refDateYMD, coreMap, logMap, wasTracked) {
+    if (isAvoid(item)) return avoidStrength(item, dates, refDateYMD, logMap);
     function done(d) {
       return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0;
     }
@@ -271,6 +311,26 @@
       if (d === refDateYMD && !done(d)) return; // the day is not over
       var hit = done(d) ? 1 : 0;
       if (goal) hit = Math.min(1, listDatesBetween(addDays(d, -6), d).filter(done).length / goal);
+      score = score * keep + hit * (1 - keep);
+    });
+    return Math.round(score * 100);
+  }
+
+  /** The same for a habit to avoid: only the days with an answer count. Within the weekly limit, a day it happened is fine. */
+  function avoidStrength(item, dates, refDateYMD, logMap) {
+    var limit = Math.max(0, Number(item.weekly_goal) || 0);
+    var keep = Math.pow(0.5, 1 / 13);
+    var score = 0;
+    function happened(d) {
+      return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0;
+    }
+    dates.forEach(function (d) {
+      if (d > refDateYMD || !Number((logMap[d] && logMap[d][item.item_id]) || 0)) return;
+      var hit = happened(d) ? 0 : 1;
+      if (limit) {
+        var times = listDatesBetween(addDays(d, -6), d).filter(happened).length;
+        hit = times <= limit ? 1 : limit / times;
+      }
       score = score * keep + hit * (1 - keep);
     });
     return Math.round(score * 100);
@@ -764,7 +824,35 @@
     var weekMon = getWeekMonday(ref);
     var weekDates = listDatesBetween(weekMon, addDays(weekMon, 6));
 
+    /** For a habit to avoid `count` and `pct` are the days without it, among those with an answer. */
+    function avoided(item) {
+      var valueOn = function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); };
+      var kept = dates.filter(function (d) { return valueOn(d) < 0; }).length;
+      var slips = dates.filter(function (d) { return valueOn(d) > 0; });
+      var best = 0;
+      var run = 0;
+      allHistDates.forEach(function (d) {
+        if (valueOn(d) === 0) return;
+        run = valueOn(d) < 0 ? run + 1 : 0;
+        if (run > best) best = run;
+      });
+      return {
+        item: item,
+        item_id: item.item_id,
+        name: item.name,
+        isAvoid: true,
+        count: kept,
+        slips: slips.length,
+        pct: kept + slips.length > 0 ? Math.round((kept / (kept + slips.length)) * 100) : 0,
+        avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
+        currentStreak: daysWithout(item.item_id, ref, logMap),
+        maxStreak: best,
+        strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
+      };
+    }
+
     var activities = habits.map(function (item) {
+      if (isAvoid(item)) return avoided(item);
       var count = 0;
       var valSum = 0;
       for (var i = 0; i < dates.length; i++) {
@@ -850,10 +938,11 @@
           item: hb,
           item_id: hb.item_id,
           name: hb.name,
+          isLimit: isAvoid(hb),
           doneThisWeek: doneWeek,
           target: target,
           pct: Math.min(100, Math.round((doneWeek / target) * 100)),
-          achieved: doneWeek >= target
+          achieved: isAvoid(hb) ? doneWeek <= target : doneWeek >= target
         });
       }
     }
@@ -973,7 +1062,9 @@
     function itemPredicate(itemId) {
       return function (d) {
         if (!isCheckinDay(d, coreMap, logMap) || !wasTracked(itemId, d)) return null;
-        return Number((logMap[d] && logMap[d][itemId]) || 0) > 0;
+        var v = Number((logMap[d] && logMap[d][itemId]) || 0);
+        // No answer is not "avoided": it may have happened.
+        return v === 0 && isAvoid(byId[itemId]) ? null : v > 0;
       };
     }
 
@@ -1314,7 +1405,13 @@
       else symptomFreeDays++;
     }
 
-    var habitCounts = habits.map(function (h) {
+    var avoided = habits.filter(isAvoid).map(function (h) {
+      var values = weekDates.map(function (d) { return Number((logMap[d] && logMap[d][h.item_id]) || 0); });
+      var kept = values.filter(function (v) { return v < 0; }).length;
+      return { item_id: h.item_id, name: h.name, count: kept, answered: kept + values.filter(function (v) { return v > 0; }).length };
+    }).filter(function (x) { return x.answered > 0; });
+
+    var habitCounts = habits.filter(function (h) { return !isAvoid(h); }).map(function (h) {
       var c = 0;
       for (var i = 0; i < weekDates.length; i++) {
         if (Number((logMap[weekDates[i]] && logMap[weekDates[i]][h.item_id]) || 0) > 0) c++;
@@ -1348,6 +1445,8 @@
       prevAvgSleep: sleepPrev.avg,
       deltaSleep: sleepCurr.avg !== null && sleepPrev.avg !== null ? sleepCurr.avg - sleepPrev.avg : null,
       topHabits: habitCounts.slice(0, 3),
+      avoided: avoided,
+      tracksSymptoms: symptoms.length > 0,
       symptomFreeDays: symptomFreeDays,
       daysWithSymptoms: daysWithSymptoms,
       topSymptoms: symCounts.slice(0, 3),
@@ -1619,8 +1718,8 @@
     getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden }).forEach(function (item) {
       if (item.input_type !== 'number') return;
       sources.push(item.item_id === 'met_screen'
-        ? { id: item.item_id, name: item.name, unit: 'h', read: fromCore('screen_hours') }
-        : { id: item.item_id, name: item.name, unit: '', read: fromLog(item.item_id) });
+        ? { id: item.item_id, name: item.name, unit: 'h', read: fromCore('screen_hours'), item: item }
+        : { id: item.item_id, name: item.name, unit: '', read: fromLog(item.item_id), item: item });
     });
 
     var known = {};
@@ -1639,7 +1738,9 @@
         min: numbers.length > 0 ? Math.min.apply(null, numbers) : null,
         max: numbers.length > 0 ? Math.max.apply(null, numbers) : null,
         series: dates.map(function (d) { return { date: d, value: s.read(d) }; }),
-        byMonth: byMonth
+        byMonth: byMonth,
+        goal: dailyGoal(s.item),
+        goalDays: values.filter(function (v) { return meetsGoal(s.item, v.value); }).length
       };
     }).filter(function (r) { return r.count > 0; });
     return { rows: rows, months: Object.keys(known).sort() };
@@ -1766,6 +1867,18 @@
     ];
 
     getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
+      if (isAvoid(habit)) {
+        candidateRisks.push({
+          id: habit.item_id,
+          label: habit.name,
+          type: 'trigger',
+          evalFn: function (d) {
+            var v = Number((logMap[d] && logMap[d][habit.item_id]) || 0);
+            return v === 0 ? null : v > 0;
+          }
+        });
+        return;
+      }
       candidateRisks.push({
         id: 'not_' + habit.item_id,
         label: tr('Without') + ': ' + habit.name,
@@ -2323,7 +2436,8 @@
         polarity: oneOf(v.polarity, ['positive', 'negative'], 'positive'),
         parent_id: String(v.parent_id || ''),
         created_at: String(v.created_at || ''),
-        archived_at: String(v.archived_at || '')
+        archived_at: String(v.archived_at || ''),
+        daily_goal: numberInRange(v.daily_goal, 0, 100000)
       });
     });
 
@@ -2527,6 +2641,11 @@
     computeWeekdayMoods: computeWeekdayMoods,
     computeMoodStability: computeMoodStability,
     computeActivitiesGoalsAndStreaks: computeActivitiesGoalsAndStreaks,
+    isAvoid: isAvoid,
+    isGood: isGood,
+    daysWithout: daysWithout,
+    dailyGoal: dailyGoal,
+    meetsGoal: meetsGoal,
     computeOftenTogether: computeOftenTogether,
     computeImpacts: computeImpacts,
     computeWeeklyReport: computeWeeklyReport,

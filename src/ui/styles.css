@@ -2400,6 +2400,37 @@ button.habit-name:hover i {
   color: var(--danger);
 }
 
+/* Something to avoid that is allowed a few times a week */
+.day-cell.some > span {
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.grid-mark-some,
+.grid-mark-num.missed {
+  color: var(--warn);
+}
+
+.grid-mark-num.met {
+  color: var(--positive);
+}
+
+.goal-note {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.goal-note.met {
+  color: var(--positive);
+}
+
+.goal-note.over {
+  color: var(--warn);
+}
+
+
 .day-cell:active > span {
   transform: scale(0.9);
 }
@@ -3027,6 +3058,24 @@ button.habit-name:hover i {
   border-radius: 12px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+}
+
+.segmented.two > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.limit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.limit-row [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.item-taps {
+  margin-bottom: 12px;
 }
 
 .segmented label {

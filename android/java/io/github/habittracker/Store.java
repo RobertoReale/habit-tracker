@@ -62,6 +62,10 @@ final class Store {
     String toldVersion() { return prefs.getString("told", ""); }
     void setToldVersion(String version) { prefs.edit().putString("told", version).apply(); }
 
+    /** Whether the page opens only for the owner of the phone ({@link AppLock}). */
+    boolean lockOn() { return prefs.getBoolean("lock", false); }
+    void setLock(boolean on) { prefs.edit().putBoolean("lock", on).apply(); }
+
     /** The last day the reminder was shown, to make up for one missed while the phone was off. */
     String reminded() { return prefs.getString("reminded", ""); }
     void setReminded(LocalDate day) { prefs.edit().putString("reminded", day.toString()).apply(); }
@@ -75,7 +79,7 @@ final class Store {
     String logged() { return prefs.getString("logged", ""); }
     void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
 
-    /** What the reminder can ask, as the page said the last time: { day, done: [id], values: { id: number }, habits: [{ id, name }] }. */
+    /** What the reminder can ask, as the page said the last time: { day, done: [id], values: { id: number }, habits: [{ id, name, avoid }] }. */
     String ask() { return prefs.getString("ask", ""); }
     void setAsk(String questions) { prefs.edit().putString("ask", questions).apply(); }
 

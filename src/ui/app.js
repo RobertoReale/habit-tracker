@@ -239,6 +239,15 @@
     return items;
   }
 
+  /**
+   * Safari deletes what a page has saved after seven days of use without opening it, unless the page is on the Home
+   * Screen, which has its own separate days: better to know before the first one.
+   */
+  function isSafariTab() {
+    var isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    return isApple && !phone && state.mode === 'local' && /^http/.test(location.protocol) && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches;
+  }
+
   /** Where the days are kept, for the texts that say it. */
   function placeText(inBrowser, onPhone) {
     return phone ? onPhone : inBrowser;
@@ -453,7 +462,9 @@
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget
     done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
-    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) { return { id: h.item_id, name: h.name }; }) });
+    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) {
+      return Analytics.isAvoid(h) ? { id: h.item_id, name: h.name, avoid: true } : { id: h.item_id, name: h.name };
+    }) });
     if (ask === lastAsk) return;
     lastAsk = ask;
     phone.ask(ask);
@@ -546,16 +557,17 @@
     return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
   }
 
-  /** Splits items into the groups of their block; ungrouped ones go last. */
+  /** Splits items into the groups of their block; ungrouped ones go last, then the habits to avoid. */
   function splitByGroup(items, block) {
     var defs = groupsOf(block);
     var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
     var other = { label: defs.length > 0 ? tr('Other') : '', items: [] };
+    var avoid = { label: tr('To avoid'), items: [] };
     items.forEach(function (v) {
       var idx = defs.findIndex(function (g) { return g.key === v.group; });
-      (idx === -1 ? other : out[idx]).items.push(v);
+      (Analytics.isAvoid(v) ? avoid : idx === -1 ? other : out[idx]).items.push(v);
     });
-    return out.concat([other]).filter(function (g) { return g.items.length > 0; });
+    return out.concat([other, avoid]).filter(function (g) { return g.items.length > 0; });
   }
 
   function setItemActive(item, active) {
@@ -771,13 +783,27 @@
   }
 
   /** A value that came by itself needs one line, not the controls to type it. */
-  function renderAutoValue(name, field, value) {
+  function renderAutoValue(name, field, value, note) {
     return (
-      '<div class="metric-box auto-box"><div class="auto-line"><span class="metric-label">' + esc(name) +
-      ' <span class="pill-badge auto-pill">auto</span></span><strong>' + value + '</strong>' +
+      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
+      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '</div><strong>' + value + '</strong>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Change {name}', { name: esc(name) }) + '">' + tr('Change') + '</button>' +
       '</div></div>'
     );
+  }
+
+  /** The goal of the day of a number, green once it is kept. */
+  function goalNote(item, value) {
+    var goal = Analytics.dailyGoal(item);
+    if (!goal) return '';
+    var met = Analytics.meetsGoal(item, value);
+    var cls = met ? ' met' : met === false && !goal.atLeast ? ' over' : '';
+    return '<small class="goal-note' + cls + '">' + (met ? '✓ ' : '') + goalText(item, goal) + '</small>';
+  }
+
+  function goalText(item, goal) {
+    var n = item.item_id === 'met_screen' ? formatDuration(goal.value) : formatHoursValue(goal.value);
+    return goal.atLeast ? tr('at least {n}', { n: n }) : tr('at most {n}', { n: n });
   }
 
   function showsAutoValue(core, dayLog, field) {
@@ -791,7 +817,8 @@
       .map(function (v) {
         var val = Number(dayLog[v.item_id] || 0);
         var field = 'item:' + v.item_id;
-        if (v.input_type === 'number' && showsAutoValue(core, dayLog, field)) return renderAutoValue(v.name, field, formatHoursValue(val));
+        var note = goalNote(v, val > 0 ? val : '');
+        if (v.input_type === 'number' && showsAutoValue(core, dayLog, field)) return renderAutoValue(v.name, field, formatHoursValue(val), note);
         var body = v.input_type === 'number'
           ? '<div class="stepper-row">' +
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="-1" aria-label="' + tr('Decrease {name}', { name: esc(v.name) }) + '">−1</button>' +
@@ -799,7 +826,7 @@
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, field) + '</span></div>' + body + '</div>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, field) + '</span>' + note + '</div></div>' + body + '</div>';
       }).join('');
   }
 
@@ -872,8 +899,9 @@
     return Number((state.logMap[ymd] && state.logMap[ymd][itemId]) || 0);
   }
 
-  /** Tap after tap: empty → ✓ → ✗ → empty (scales go through 1, 2, 3). */
+  /** Tap after tap: empty → ✓ → ✗ → empty (scales go through 1, 2, 3). The good answer comes first, so to avoid it is ✗. */
   function nextHabitValue(item, value) {
+    if (Analytics.isAvoid(item)) return value === 0 ? -1 : value < 0 ? 1 : item.input_type === 'scale_0_3' && value < 3 ? value + 1 : 0;
     if (value < 0) return 0;
     if (item.input_type === 'scale_0_3') return value < 3 ? value + 1 : -1;
     return value === 0 ? 1 : -1;
@@ -894,8 +922,15 @@
     return isScale(item) ? String(value) : ICON_YES;
   }
 
+  /** ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week. */
+  function habitClass(item, value) {
+    return value === 0 ? '' : Analytics.isGood(item, value) ? ' yes' : Analytics.isAvoid(item) && item.weekly_goal ? ' some' : ' no';
+  }
+
   function habitAnswerText(item, value) {
+    if (value < 0 && Analytics.isAvoid(item)) return tr('avoided');
     if (value > 0 && isScale(item)) return tr('{value} out of {max}', { value: value, max: Analytics.scaleMax(item) });
+    if (value > 0 && Analytics.isAvoid(item)) return tr('it happened');
     return value > 0 ? tr('done') : value < 0 ? tr('not done') : tr('not answered');
   }
 
@@ -915,7 +950,11 @@
       var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
         return habitValue(item.item_id, d) > 0;
       }).length;
-      return tr('{done}/{target} this week', { done: done, target: target });
+      return Analytics.isAvoid(item) ? tr('{done} this week, at most {target}', { done: done, target: target }) : tr('{done}/{target} this week', { done: done, target: target });
+    }
+    if (Analytics.isAvoid(item)) {
+      var without = Analytics.daysWithout(item.item_id, ymd, state.logMap);
+      return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
     }
     var cursor = habitValue(item.item_id, ymd) === 0 ? Analytics.addDays(ymd, -1) : ymd;
     var run = 0;
@@ -948,18 +987,33 @@
     return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
   }
 
+  /** How the boxes work, for these habits. */
+  function tapText(habits) {
+    var avoid = habits.filter(Analytics.isAvoid).length;
+    return [
+      avoid < habits.length ? tr('Tap a box once for ✓, twice for ✗, three times to clear it.') : '',
+      avoid > 0 ? tr('For the things to avoid it starts from ✗, which is the green one.') : ''
+    ].filter(Boolean).join(' ');
+  }
+
+  /** The tip stays for the first days, or until somebody has gone through all the taps. */
+  function knowsTaps() {
+    return prefs.tipDone || Analytics.countCheckinsAfter('', state.coreMap, state.logMap) > 3;
+  }
+
   function renderHabitCard(ymd, isToday) {
     var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
     var cols = homeColumns();
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
-    var done = habits.filter(function (h) { return habitValue(h.item_id, ymd) > 0; }).length;
+    var done = habits.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
     var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var hasAvoid = habits.some(Analytics.isAvoid);
     var canUndo = state.undo && state.undo.date === ymd;
     var tip = habits.length === 0 || state.demo ? ''
       : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
-      : !prefs.tipDone ? tr('Tap a box once for ✓, twice for ✗, three times to clear it. Tap a name to edit or delete it.') : '';
+      : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to edit or delete it.') : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -980,7 +1034,7 @@
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
           return (
-            '<button type="button" class="day-cell' + (value > 0 ? ' yes' : value < 0 ? ' no' : '') + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            '<button type="button" class="day-cell' + habitClass(h, value) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
             esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(h, value)) + '"><span>' + habitMark(h, value) + '</span></button>'
           );
         }).join('') +
@@ -1007,8 +1061,8 @@
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
       (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
-        : open > 1 && open === habits.length && habits.some(function (h) { return !isScale(h); })
-        ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + tr('All done') + '</button>'
+        : open > 1 && open === habits.length && habits.some(canFill)
+        ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + (hasAvoid ? tr('All as planned') : tr('All done')) + '</button>'
         : open > 0 && open < habits.length
         ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
         : '') +
@@ -1016,6 +1070,11 @@
       '</section>'
     );
   }
+  /** Whether “All done” can answer for it: not how much, on a scale. */
+  function canFill(item) {
+    return Analytics.isAvoid(item) || !isScale(item);
+  }
+
   function renderTodayView() {
     var ymd = state.selectedDate;
     var core = state.coreMap[ymd] || {};
@@ -1049,7 +1108,7 @@
     var screenCfg = getItemById('met_screen');
     var screenHtml = '';
     if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && showsAutoValue(core, dayLog, 'screen_hours')) {
-      screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatDuration(core.screen_hours));
+      screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatDuration(core.screen_hours), goalNote(screenCfg, core.screen_hours));
     } else if (screenCfg && screenCfg.active) {
       var screenVal = Analytics.hasValue(core.screen_hours) ? core.screen_hours : '';
       if (screenCfg.input_type === 'boolean') {
@@ -1070,7 +1129,7 @@
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span></div>' +
+          '<div class="metric-box-head"><div><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span>' + goalNote(screenCfg, screenVal) + '</div></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatClock(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
@@ -1318,6 +1377,8 @@
       items.forEach(function (item) {
         var activeDaysCount = 0;
         var total = 0;
+        var isAvoid = Analytics.isAvoid(item); // its good days are those without it
+        var answered = 0;
         var cells = dates.map(function (d) {
           var dowIdx = Analytics.getWeekdayIndexMondayFirst(d);
           var isWeekend = dowIdx >= 5;
@@ -1327,7 +1388,10 @@
             ? Number((state.coreMap[d] && state.coreMap[d].screen_hours) || 0)
             : Number((state.logMap[d] && state.logMap[d][item.item_id]) || 0);
           var isZero = isScreen && item.input_type === 'number' && val === 0 && state.coreMap[d] && Analytics.hasValue(state.coreMap[d].screen_hours);
-          if (val > 0 || isZero) {
+          if (isAvoid) {
+            if (val !== 0) answered++;
+            if (val < 0) activeDaysCount++;
+          } else if (val > 0 || isZero) {
             activeDaysCount++;
             total += val;
           }
@@ -1338,18 +1402,19 @@
           var btnCls = 'grid-cell-btn';
           if (val > 0 || isZero) {
             if (item.block === 'metrics') {
+              var met = Analytics.meetsGoal(item, val);
               mark = item.input_type === 'number' ? formatNumber(val) : '✓';
-              btnCls += ' grid-mark-num';
+              btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
-              btnCls += ' grid-mark-ok';
+              btnCls += { ' yes': ' grid-mark-ok', ' no': ' grid-mark-no', ' some': ' grid-mark-some' }[habitClass(item, val)];
             } else {
               mark = isScale(item) ? String(val) : '✓';
               btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
           } else if (val < 0) {
             mark = ICON_NO;
-            btnCls += ' grid-mark-no';
+            btnCls += isAvoid ? ' grid-mark-ok' : ' grid-mark-no';
           } else if (compiled && !isFuture) {
             mark = '·';
             btnCls += ' grid-mark-dot';
@@ -1367,7 +1432,7 @@
           );
         }).join('');
 
-        var trackedDays = compiledDays.filter(function (d) { return wasTracked(item.item_id, d); }).length;
+        var trackedDays = isAvoid ? answered : compiledDays.filter(function (d) { return wasTracked(item.item_id, d); }).length;
         var pct = trackedDays > 0 ? Math.min(100, Math.round((activeDaysCount / trackedDays) * 100)) : 0;
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
@@ -1441,7 +1506,8 @@
       '</div>' +
       '</div>' +
       (isNarrow ? '<div class="grid-swipe">' + tr('Swipe the table for the other days') + '</div>' : '') +
-      '<div class="card-subtitle" style="margin-top:8px;">' + tr('Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer') + '</div>' +
+      '<div class="card-subtitle" style="margin-top:8px;">' + tr('Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer') +
+      (allItems.some(Analytics.isAvoid) ? '. ' + tr('For the things to avoid ✗ is green, and the total is the days without') : '') + '</div>' +
       '</section>' +
 
       '<div class="grid-scroll-shell' + (isNarrow ? ' narrow' : '') + '" data-month="' + esc(bounds.ym) + '" style="--grid-day-w:' + dayW + 'px">' +
@@ -1539,6 +1605,7 @@
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: formatNumber(Math.abs(diff)) + unit })) + '</small></div></div>' +
         (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone()), 'num:' + r.id) : '') +
         '<div class="card-subtitle">' + tr('From {min} to {max}', { min: formatNumber(r.min) + unit, max: formatNumber(r.max) + unit }) + '</div>' +
+        (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + tr('{n} of {total} days', { n: r.goalDays, total: r.count }) + '</strong></div>' : '') +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
       );
@@ -1786,18 +1853,19 @@
   }
 
   /** The main numbers of the period, before the charts. */
-  function renderSummaryCard(range, actRes) {
+  function renderSummaryCard(range, actRes, hasMood) {
     function avg(dates, field) {
       var vals = (dates || []).map(function (d) { return (state.coreMap[d] || {})[field]; }).filter(Analytics.hasValue).map(Number);
       return vals.length > 0 ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
     }
     function box(label, field, unit) {
       var now = avg(range.dates, field);
+      if (now === null) return ''; // never logged in the period: a dash would only take room
       var before = avg(range.prevDates, field);
-      var diff = now !== null && before !== null ? now - before : null;
+      var diff = before !== null ? now - before : null;
       var sub = diff === null ? '' : Math.abs(diff) < 0.05 ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: num(Math.abs(diff), 1) + unit });
       return '<div class="kpi-box"><div class="kpi-label">' + label + '</div><div class="kpi-val">' +
-        (now === null ? '—' : num(now, 1) + (unit || '<small> / 5</small>')) + '</div><div class="kpi-sub">' + sub + '</div></div>';
+        num(now, 1) + (unit || '<small> / 5</small>') + '</div><div class="kpi-sub">' + sub + '</div></div>';
     }
     var compiled = range.dates.filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); }).length;
     return (
@@ -1806,7 +1874,7 @@
       box(tr('Average mood'), 'mood', '') +
       box(tr('Average sleep'), 'sleep_hours', 'h') +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged') + '</div><div class="kpi-val">' + compiled + '<small> ' + tr('of {total}', { total: range.dates.length }) + '</small></div></div>' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Days in a good mood in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' +
+      (hasMood ? '<div class="kpi-box"><div class="kpi-label">' + tr('Days in a good mood in a row') + '</div><div class="kpi-val">' + actRes.currentGoodMoodStreak + '</div><div class="kpi-sub">' + tr('best {n}', { n: actRes.bestGoodMoodStreak }) + '</div></div>' : '') +
       '</div></section>'
     );
   }
@@ -1840,6 +1908,9 @@
       state.statsIncludeHidden
     );
 
+    // Without any mood its charts would only say that they are empty, one after the other: a line is enough.
+    var hasMood = Object.keys(state.coreMap).some(function (d) { return Analytics.hasValue(state.coreMap[d].mood); });
+
     // 1. Mood over time
     var timelineContent = !timeline.hasEnoughData
       ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
@@ -1853,8 +1924,9 @@
             }) + '</div>'
           : '');
 
-    var timelineCard =
-      '<section class="card">' +
+    var timelineCard = !hasMood
+      ? '<section class="card"><h3 class="card-title">' + tr('Mood chart') + '</h3><div class="card-subtitle">' + tr('Tap a face in Today for a couple of days: its charts appear here.') + '</div></section>'
+      : '<section class="card">' +
       '<div class="card-header">' +
       '<div><h3 class="card-title">' + tr('Mood chart') + '</h3><div class="card-subtitle">' + esc(range.label) + (timeline.avgMood ? ' · ' + tr('Average') + ' ' + num(timeline.avgMood, 2) + '/5' : '') + '</div></div>' +
       '<div class="toolbar-group">' +
@@ -1916,22 +1988,33 @@
         '<div class="card-subtitle" style="margin-top:8px;">' + esc(stability.explanation) + '</div>';
 
     // 5. Goals, streaks & activity count
-    var goalsHtml = actRes.goals.map(function (g) {
+    function goalLine(name, text, pct, isKept, isOver) {
       return (
         '<div style="margin-bottom:10px;">' +
-        '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;">' +
-        '<span>' + esc(g.name) + '</span>' +
-        '<span style="color:' + (g.achieved ? 'var(--positive)' : 'var(--text)') + ';">' + tr('{done}/{target} this week', { done: g.doneThisWeek, target: g.target }) + '</span>' +
+        '<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;">' +
+        '<span>' + esc(name) + '</span>' +
+        '<span style="text-align:right;color:' + (isKept ? 'var(--positive)' : isOver ? 'var(--danger)' : 'var(--text)') + ';">' + text + '</span>' +
         '</div>' +
-        '<div class="progress-track"><div class="progress-fill ' + (g.achieved ? 'positive' : '') + '" style="width:' + g.pct + '%;"></div></div>' +
+        '<div class="progress-track"><div class="progress-fill ' + (isKept ? 'positive' : isOver ? 'danger' : '') + '" style="width:' + pct + '%;"></div></div>' +
         '</div>'
       );
-    }).join('');
+    }
+    var goalLines = actRes.goals.map(function (g) {
+      return goalLine(g.name, g.isLimit ? tr('{done} this week, at most {target}', { done: g.doneThisWeek, target: g.target }) : tr('{done}/{target} this week', { done: g.doneThisWeek, target: g.target }),
+        g.pct, g.achieved, g.isLimit && !g.achieved);
+    });
+    var thisWeek = Analytics.listDatesBetween(Analytics.getWeekMonday(state.today), state.today);
+    Analytics.computeNumbersReport(thisWeek, [], state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden).rows.forEach(function (r) {
+      if (r.goal) goalLines.push(goalLine(r.name + ' (' + goalText(getItemById(r.id), r.goal) + ')', tr('{n} of {total} days', { n: r.goalDays, total: r.count }), Math.round(r.goalDays / r.count * 100), r.goalDays === r.count, false));
+    });
+    var goalsHtml = goalLines.join('');
 
     var activitiesHtml = limitRows('activities', actRes.activities.map(function (a) {
       return (
         '<div class="activity-line">' +
-        '<div><strong>' + esc(a.name) + '</strong><small>' + (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + '</small></div>' +
+        '<div><strong>' + esc(a.name) + '</strong><small>' + (a.isAvoid
+          ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
+          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) + '</small></div>' +
         '<div class="strength" role="img" aria-label="' + tr('Strength {n} out of 100', { n: a.strength }) + '"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
@@ -1954,21 +2037,24 @@
       ? '<div class="card-subtitle" style="margin-top:10px;">' + tr('No activity or symptom logged on these days.') + '</div>'
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
         often.items.slice(0, 8).map(function (it) {
-          var cls = it.block === 'habits' ? 'positive' : 'warn';
+          var cls = it.block === 'habits' && !Analytics.isAvoid(it.item) ? 'positive' : 'warn';
           return '<span class="pill-badge ' + cls + '">' + esc(it.name) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
         }).join('') +
         '</div>';
 
     var moreCharts = Boolean(state.expanded.moodCharts);
     var html =
-      renderSummaryCard(range, actRes) +
+      renderSummaryCard(range, actRes, hasMood) +
       timelineCard +
-      renderYearCard() +
+      (hasMood ? renderYearCard() : '') +
       '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title">' + tr('How often') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      '<section class="card"><h3 class="card-title">' + tr('How often') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
+      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + renderWeeklyCard() +
-      (actRes.goals.length > 0 ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') + '</div>' +
-      '</div>' +
+      (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') + '</div>' +
+      '</div>';
+    if (!hasMood) return html;
+    html +=
       '<button type="button" class="more-toggle" data-action="toggle-more" data-key="moodCharts" aria-expanded="' + moreCharts + '"><span><strong>' + tr('More about mood') + '</strong><small>' + tr('Count, weekdays, stability, what comes with it') + '</small></span><i aria-hidden="true">' + (moreCharts ? '▴' : '▾') + '</i></button>';
     if (!moreCharts) return html;
     return (
@@ -2104,16 +2190,21 @@
   function renderWeeklyCard() {
     var weekly = Analytics.computeWeeklyReport(state.reportWeekMonday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
 
+    // Only the boxes with something to say.
+    var boxes =
+      (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 2) + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '') + num(weekly.deltaMood, 2) }) : tr('First period')) + '</div></div>') +
+      (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + num(weekly.avgSleep, 1) + 'h</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '') + num(weekly.deltaSleep, 1) + 'h' }) : tr('First period')) + '</div></div>') +
+      (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
     var weeklyBody = !weekly.hasEnoughData
       ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.'))
-      : '<div class="kpi-row">' +
-        '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + (weekly.avgMood !== null ? num(weekly.avgMood, 2) : '—') + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '') + num(weekly.deltaMood, 2) }) : tr('First period')) + '</div></div>' +
-        '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + (weekly.avgSleep !== null ? num(weekly.avgSleep, 1) + 'h' : '—') + '</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '') + num(weekly.deltaSleep, 1) + 'h' }) : tr('First period')) + '</div></div>' +
-        '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>' +
-        '</div>' +
+      : (boxes ? '<div class="kpi-row">' + boxes + '</div>' : '') +
         '<div class="card-subtitle"><strong>' + tr('Top 3 habits') + ':</strong> ' +
         (weekly.topHabits.length > 0 ? weekly.topHabits.map(function (h) { return esc(h.name) + ' (' + h.count + '×)'; }).join(', ') : tr('None')) +
         '</div>' +
+        (weekly.avoided.length > 0
+          ? '<div class="card-subtitle"><strong>' + tr('Days without') + ':</strong> ' +
+            weekly.avoided.map(function (h) { return esc(h.name) + ' (' + tr('{n} of {total}', { n: h.count, total: h.answered }) + ')'; }).join(', ') + '</div>'
+          : '') +
         (weekly.topSymptoms.length > 0
           ? '<div class="card-subtitle"><strong>' + tr('Most frequent symptoms') + ':</strong> ' +
             weekly.topSymptoms.map(function (s) { return esc(s.name) + ' (' + s.count + '×)'; }).join(', ') + '</div>'
@@ -2241,7 +2332,8 @@
     var isOpen = state.listOpenId === v.item_id;
     // Only what tells an item from the ordinary ones: a plain tick needs no label.
     var badges = (isScale(v) ? '<span class="pill-badge">0–' + Analytics.scaleMax(v) + '</span>' : '') +
-      (v.weekly_goal ? '<span class="pill-badge positive">' + tr('{n}× a week', { n: esc(v.weekly_goal) }) + '</span>' : '');
+      (v.weekly_goal ? '<span class="pill-badge positive">' + (Analytics.isAvoid(v) ? tr('at most {n}× a week', { n: esc(v.weekly_goal) }) : tr('{n}× a week', { n: esc(v.weekly_goal) })) + '</span>' : '') +
+      (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '');
     return (
       '<div class="list-item-row can-open' + (isOpen ? ' open' : '') + '">' +
       '<div class="list-item-info">' +
@@ -2398,6 +2490,26 @@
       (w.there || !w.can ? '' : '<div class="toolbar-group"><button type="button" class="btn" data-action="add-widget">' + tr('Add the widget') + '</button></div>'));
   }
 
+  /** The same in the settings, where one line is enough. */
+  function renderWidgetRow(info) {
+    var w = info.widget;
+    if (!w || (!w.can && !w.there)) return '';
+    return settingRow(tr('Widget on the home screen'), w.there ? tr('✓ The widget is there. Tap a habit to tick it, tap it again to clear it.') : tr('A widget with your habits: one tap to tick them, without opening the app.'),
+      w.there ? '' : '<button type="button" class="btn btn-sm" data-action="add-widget">' + tr('Add') + '</button>');
+  }
+
+  /** The app asks for the finger, the face or the PIN of the phone before it shows the days. */
+  function renderAppLock(info) {
+    var lock = info && info.lock;
+    if (!lock) return '';
+    return (
+      '<label class="setting-row"><span><strong>' + tr('Lock the app') + '</strong><small>' + (lock.can
+        ? tr('It opens with your fingerprint, your face or the PIN of the phone. The widget and the reminder stay visible')
+        : tr('First set a screen lock in the settings of the phone')) + '</small></span>' +
+      '<input type="checkbox" class="switch" role="switch" id="pref-lock"' + (lock.on ? ' checked' : '') + (lock.can || lock.on ? '' : ' disabled') + ' /></label>'
+    );
+  }
+
   /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
   function renderPhoneSources(info) {
     var h = info.health || {};
@@ -2417,21 +2529,23 @@
     var isAndroid = /Android/i.test(navigator.userAgent);
     var info = phone ? phoneInfo() : null;
 
-    var look = settingsCard(tr('Language and look'),
+    var look = settingsCard(tr('App'),
       settingRow('<label for="pref-language">' + tr('Language') + '</label>', '',
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
-      settingRow('<label for="pref-theme">' + tr('Colors') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
+      settingRow('<label for="pref-theme">' + tr('Theme') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
+      renderAppLock(info) +
       (root.TRACKER_INFO_BOX && !state.demo
         ? '<label class="setting-row"><strong>' + tr('Show the info box') + '</strong><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
-        : ''));
+        : '') +
+      (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
 
     var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
     var reminder = !phone && cloudIsOn() && !state.demo && reminderThere
       ? settingsCard(tr('Evening reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
         renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
       : phone
-      ? settingsCard(tr('Evening reminder'), renderReminder(info)) + renderWidgetCard(info) + settingsCard(tr('Filled in by itself'), renderPhoneSources(info))
+      ? settingsCard(tr('Evening reminder'), renderReminder(info) + renderWidgetRow(info))
       : state.mode === 'gas'
       ? settingsCard(tr('Reminder, watch and phone'),
         '<div class="card-subtitle">' + tr('The time of the evening reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
@@ -2445,7 +2559,8 @@
       : '<div class="card-subtitle">' + placeText(tr('Your days stay in this browser: no account and no server.'), tr('Your days stay on this phone, and in its encrypted backup if you turned it on: no account and no server.')) + ' ' +
         tr('To move them to another device, download a backup here and restore it there.') + '</div>');
 
-    var backup = settingsCard(tr('Backup'),
+    var older = Boolean(state.expanded.olderData);
+    var data = settingsCard(tr('Your data'),
       '<div class="card-subtitle">' +
       (state.mode === 'gas'
         ? tr('Your Google Sheet also keeps its own version history.') + ' '
@@ -2456,16 +2571,14 @@
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
       '</div>' +
       (root.TrackerLock.isPossible() && !state.demo
-        ? '<div class="import-row"><div><strong>' + tr('With a password') + '</strong><small>' + tr('For a copy in a place that others can open too') + '</small></div>' +
-          '<button type="button" class="btn btn-sm" data-action="lock-open">' + tr('Choose a password') + '</button></div>'
-        : ''));
-
-    var exports = !hasAnyDay() ? '' : settingsCard(tr('Export'),
-      '<div class="card-subtitle">' + tr('A report to print, the charts as pictures, or every day in a spreadsheet.') + '</div>' +
-      '<div class="toolbar-group"><button type="button" class="btn" data-action="export-all">' + tr('Choose what to export') + '</button></div>');
-
-    var older = settingsCard(tr('Bring in older data'),
-      '<div class="card-subtitle">' + (phone || state.mode === 'gas'
+        ? settingRow(tr('Backup with a password'), tr('For a copy in a place that others can open too'),
+          '<button type="button" class="btn btn-sm" data-action="lock-open">' + tr('Choose') + '</button>')
+        : '') +
+      (!hasAnyDay() ? '' : settingRow(tr('Export'), tr('A report to print, the charts as pictures, or every day in a spreadsheet.'),
+        '<button type="button" class="btn btn-sm" data-action="export-all">' + tr('Choose') + '</button>')) +
+      settingRow(tr('Bring in older data'), tr('Nights from Fitbit, hours from Online Time Diary'),
+        '<button type="button" class="btn btn-sm" data-action="toggle-more" data-key="olderData" aria-expanded="' + older + '">' + (older ? tr('Close') : tr('Show')) + '</button>') +
+      (!older ? '' : '<div class="card-subtitle">' + (phone || state.mode === 'gas'
         ? tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.')
         : tr('Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
       '<div class="import-row"><div><strong>' + tr('Nights from Fitbit') + '</strong><small>' + tr('The sleep files of the export you can request from your Google account (Google Takeout)') + '</small></div>' +
@@ -2473,14 +2586,12 @@
       '<div class="import-row"><div><strong>' + tr('Hours from Online Time Diary') + '</strong><small>' + tr('The backup of this browser extension for the computer') + '</small></div>' +
       '<div class="toolbar-group"><select class="select-input" id="import-diary-what" aria-label="' + tr('What to import as screen time') + '">' +
       options([['social', tr('Social media only')], ['youtube', tr('YouTube only')], ['all', tr('All online time')]], state.diaryWhat) + '</select>' +
-      '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-diary-input" accept=".json,application/json" /></label></div></div>');
+      '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-diary-input" accept=".json,application/json" /></label></div></div>') +
+      (state.mode !== 'local' ? '' : settingRow(tr('Sample data'), tr('Two months of invented days, to see the charts. Yours are untouched'), state.demo
+        ? '<button type="button" class="btn btn-sm btn-primary" data-action="stop-demo">' + tr('Exit demo') + '</button>'
+        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>')));
 
     var rows = [];
-    if (state.mode === 'local') {
-      rows.push(settingRow(tr('Sample data'), tr('Two months of invented days, to see the charts. Yours are untouched'), state.demo
-        ? '<button type="button" class="btn btn-sm btn-primary" data-action="stop-demo">' + tr('Exit demo') + '</button>'
-        : '<button type="button" class="btn btn-sm" data-action="load-demo">' + tr('View demo') + '</button>'));
-    }
     if (!state.demo) {
       // Only for a list prepared before (personal/items.json): otherwise the user chose it here.
       if (!Seed.STARTER_SETS) {
@@ -2497,9 +2608,8 @@
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + backup + exports + look + older +
-      (phone && phone.update ? settingsCard(tr('Updates'), settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info)) : '') +
-      (rows.length > 0 ? settingsCard(tr('Demo and reset'), rows.join('')) : '') +
+      '<div class="settings-list">' + reminder + sync + (phone ? settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) : '') + look + data +
+      (rows.length > 0 ? settingsCard(tr('Delete and start over'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
     );
@@ -2525,8 +2635,8 @@
   function getSiblings(item) {
     return Analytics.getFilteredItems(state.configItems, { block: item.block, includeHidden: false })
       .filter(function (x) {
-        return (x.parent_id || '') === (item.parent_id || '') &&
-          (item.parent_id || (x.group || '') === (item.group || ''));
+        return (x.parent_id || '') === (item.parent_id || '') && Analytics.isAvoid(x) === Analytics.isAvoid(item) &&
+          (item.parent_id || Analytics.isAvoid(item) || (x.group || '') === (item.group || ''));
       });
   }
 
@@ -2572,6 +2682,7 @@
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      (item.block === 'habits' ? '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
       choice('open-edit-item', ' btn-primary', tr('Edit'), tr('Name, times a week, how you log it.')) +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
@@ -2672,7 +2783,7 @@
 
   function renderPickerBlocks(p) {
     return [
-      ['habits', tr('Habits'), tr('Things you do, or would like to do more often'), tr('E.g. Play the guitar')],
+      ['habits', tr('Habits'), tr('Things you would like to do more often, or to avoid'), tr('E.g. Play the guitar')],
       ['symptoms', tr('Symptoms'), tr('Things you want to keep an eye on'), tr('E.g. Insomnia')],
       ['metrics', tr('Numbers'), tr('Hours or amounts to log'), tr('E.g. Glasses of water')]
     ].map(function (b) {
@@ -2720,6 +2831,8 @@
           (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '') + '</div>'
         : '') +
       '</section>' +
+      (p.first && isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
+        tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '') +
       sets +
       (!p.sets || one ? renderPickerBlocks(p) : '') +
       '<div class="pick-bar">' +
@@ -2850,25 +2963,48 @@
       polarity: block === 'habits' ? 'positive' : 'negative',
       parent_id: '',
       created_at: new Date().toISOString(),
-      archived_at: ''
+      archived_at: '',
+      daily_goal: ''
     };
   }
 
   /* ================= ADD / EDIT ITEM DIALOG ================= */
 
+  /** Whether the habit in the dialog is one to avoid. */
+  function modalAvoid() {
+    return modalBlock() === 'habits' && document.querySelector('input[name="m-aim"]:checked').value === 'avoid';
+  }
+
+  /** The times a week: how many to reach or, for something to avoid, how many are still fine. */
+  function goalOptions(isAvoid, chosen) {
+    var list = isAvoid
+      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), String(n)]; }))
+      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), n === 7 ? tr('Every day') : String(n)]; }));
+    return options(list, String(chosen || ''));
+  }
+
   /** Shows only the fields the chosen block needs. */
   function updateModalFields() {
     var block = modalBlock();
+    var isAvoid = modalAvoid();
     var type = document.getElementById('m-type');
     function show(id, visible) {
       document.getElementById(id).closest('.form-field').hidden = !visible;
     }
+    var goal = document.getElementById('m-goal');
+    goal.innerHTML = goalOptions(isAvoid, goal.value);
+    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
+    show('m-aim-do', block === 'habits');
+    document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
+    var limit = document.getElementById('m-limit');
+    show('m-limit', block === 'metrics' && type.value !== 'boolean');
+    document.getElementById('m-limit-value').hidden = !limit.value;
     var group = document.getElementById('m-group');
     var groups = groupsOf(block);
     var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
     var parent = document.getElementById('m-parent');
-    show('m-group', groups.length > 0 && !(block === 'symptoms' && parent.value));
+    show('m-group', groups.length > 0 && !isAvoid && !(block === 'symptoms' && parent.value));
     show('m-goal', block === 'habits');
     show('m-parent', block === 'symptoms' && parent.options.length > 1);
     Array.prototype.forEach.call(type.options, function (o) {
@@ -2878,7 +3014,7 @@
       type.value = block === 'metrics' ? 'number' : 'boolean';
     }
     document.getElementById('m-block-hint').textContent = {
-      habits: tr('Something you do'),
+      habits: tr('Something you do, or want to stop doing'),
       symptoms: tr('Something you feel'),
       metrics: tr('Hours or an amount')
     }[block];
@@ -2993,7 +3129,7 @@
     var numbers = [];
     for (var n = 0; n <= 10; n++) {
       var selected = n === 0 ? value < 0 : value === n;
-      numbers.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit ? ' positive' : '') +
+      numbers.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit && !Analytics.isAvoid(item) ? ' positive' : '') +
         (selected ? ' selected' : '') + '" data-action="pick-scale" data-val="' + n + '" aria-pressed="' + selected + '">' + n + '</button>');
     }
     rootEl.innerHTML =
@@ -3003,7 +3139,7 @@
       '<div class="card-subtitle">' + esc(formatDisplayDate(state.scalePick.date)) + '</div></div>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       '<div class="scale-pad">' + numbers.join('') + '</div>' +
-      '<div class="scale-pad-ends"><span>0 = ' + (isHabit ? tr('not done') : tr('none')) + '</span><span>10 = ' + tr('maximum') + '</span></div>' +
+      '<div class="scale-pad-ends"><span>0 = ' + (Analytics.isAvoid(item) ? tr('avoided') : isHabit ? tr('not done') : tr('none')) + '</span><span>10 = ' + tr('maximum') + '</span></div>' +
       (isHabit && value !== 0 ? '<button type="button" class="btn btn-sm" data-action="pick-scale" data-val="">' + tr('Clear answer') + '</button>' : '') +
       '</div></div>';
     (rootEl.querySelector('.pad-btn.selected') || rootEl.querySelector('.pad-btn')).focus();
@@ -3092,8 +3228,14 @@
       [['habits', tr('Habit')], ['symptoms', tr('Symptom')], ['metrics', tr('Number')]].map(function (b) {
         return '<label><input type="radio" name="m-block" value="' + b[0] + '"' + (m.block === b[0] ? ' checked' : '') + ' /><span>' + b[1] + '</span></label>';
       }).join('') + '</div><small id="m-block-hint"></small></fieldset>' +
-      '<div class="form-field"><label for="m-goal">' + tr('Times a week (optional)') + '</label><select class="select-input" id="m-goal">' +
-      options([['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), n === 7 ? tr('Every day') : String(n)]; })), String(m.weekly_goal || '')) + '</select></div>' +
+      '<fieldset class="form-field segmented two"><legend>' + tr('What is the aim?') + '</legend><div>' +
+      [['do', tr('To do')], ['avoid', tr('To avoid')]].map(function (a) {
+        return '<label><input type="radio" name="m-aim" id="m-aim-' + a[0] + '" value="' + a[0] + '"' + ((a[0] === 'avoid') === Analytics.isAvoid(m) ? ' checked' : '') + ' /><span>' + a[1] + '</span></label>';
+      }).join('') + '</div><small id="m-aim-hint"></small></fieldset>' +
+      '<div class="form-field"><label for="m-goal"></label><select class="select-input" id="m-goal">' + goalOptions(Analytics.isAvoid(m), m.weekly_goal) + '</select></div>' +
+      '<div class="form-field"><label for="m-limit">' + tr('Goal for each day (optional)') + '</label><div class="limit-row"><select class="select-input" id="m-limit">' +
+      options([['', tr('No goal')], ['least', tr('At least')], ['most', tr('At most')]], !Analytics.dailyGoal(m) ? '' : Analytics.dailyGoal(m).atLeast ? 'least' : 'most') + '</select>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="text-input" id="m-limit-value" aria-label="' + tr('Goal for each day (optional)') + '" placeholder="' + (m.item_id === 'met_screen' ? tr('hours') : '0') + '" value="' + esc(!Analytics.dailyGoal(m) ? '' : m.item_id === 'met_screen' ? formatClock(m.daily_goal) : formatHoursValue(m.daily_goal)) + '" /></div></div>' +
       '<div class="form-field"><label for="m-parent">' + tr('Detail of') + '</label><select class="select-input" id="m-parent">' +
       options([['', tr('None: a symptom of its own')]].concat(parentCandidates.map(function (p) { return [esc(p.item_id), p.name]; })), m.parent_id) +
       '</select></div>' +
@@ -3576,19 +3718,16 @@
       var cyclePatch = {};
       cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
       // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
-      if (!prefs.tipDone && !state.demo) {
-        state.taps = (state.taps || 0) + 1;
-        if (state.taps >= 3) {
-          prefs.tipDone = true;
-          share('tipDone', true);
-          adapter.savePrefs(prefs);
-        }
+      if (!prefs.tipDone && !state.demo && cyclePatch[cycleItem.item_id] === 0) { // seen them all, back to empty
+        prefs.tipDone = true;
+        share('tipDone', true);
+        adapter.savePrefs(prefs);
       }
       setLogValues(cycleDate, cyclePatch, null);
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
-        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || !isScale(h))) fill[h.item_id] = action === 'fill-no' ? -1 : 1;
+        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
       if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
@@ -4086,6 +4225,9 @@
       if (pill) pill.remove();
       var field = fieldOfInput(el);
       label.insertAdjacentHTML('beforeend', autoPill(state.coreMap[ymd], state.logMap[ymd] || {}, field));
+      var item = getItemById(isMetric ? el.getAttribute('data-metric-id') : 'met_screen');
+      var note = box.querySelector('.goal-note');
+      if (note) note.outerHTML = goalNote(item, isMetric && !(val > 0) ? '' : val);
     }
 
     /** Leaving the app does not leave the field, and the page may never come back. */
@@ -4174,9 +4316,17 @@
           var field = document.getElementById(name);
           if (field) field.type = e.target.checked ? 'text' : 'password';
         });
+      } else if (id === 'pref-lock') {
+        phone.setLock(e.target.checked); // it asks to unlock first, then tells how it went with resume()
       } else if (id === 'pref-updates') {
         phone.tellUpdates(e.target.checked);
         render();
+      } else if (e.target.name === 'm-aim') {
+        document.getElementById('m-goal').value = ''; // three times to reach are not three times to allow
+        updateModalFields();
+      } else if (id === 'm-type' || id === 'm-limit') {
+        updateModalFields();
+        if (id === 'm-limit' && e.target.value) document.getElementById('m-limit-value').focus();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
         updateModalFields();
@@ -4221,7 +4371,15 @@
       var block = modalBlock();
       var group = document.getElementById('m-group').value;
       var type = document.getElementById('m-type').value;
-      var polarity = block === 'habits' ? 'positive' : 'negative';
+      var limit = block === 'metrics' && type === 'number' ? document.getElementById('m-limit').value : '';
+      var limitValue = limit ? Analytics.parseHours(document.getElementById('m-limit-value').value) : '';
+      if (limit && !(limitValue > 0)) {
+        document.getElementById('m-limit-value').setAttribute('aria-invalid', 'true');
+        document.getElementById('m-limit-value').focus();
+        return;
+      }
+      // For a habit: something to do or to avoid. For a number with a goal: at least or at most.
+      var polarity = block === 'habits' ? (modalAvoid() ? 'negative' : 'positive') : limit === 'least' ? 'positive' : 'negative';
       var obRaw = block === 'habits' ? document.getElementById('m-goal').value : '';
       var goal = obRaw ? Number(obRaw) : '';
       var parentId = block === 'symptoms' ? document.getElementById('m-parent').value : '';
@@ -4231,6 +4389,7 @@
           group: group,
           input_type: type,
           weekly_goal: goal,
+          daily_goal: limitValue,
           polarity: polarity,
           parent_id: parentId
         }));
@@ -4239,12 +4398,13 @@
         if (existing) {
           if (!changeInputType([existing], type)) return;
           existing.name = name;
-          if (existing.block === block && existing.polarity) polarity = existing.polarity;
+          if (existing.block === block && existing.polarity && block !== 'habits' && !limit) polarity = existing.polarity;
           existing.block = block;
           existing.group = group;
           existing.input_type = type;
           existing.polarity = polarity;
           existing.weekly_goal = goal;
+          existing.daily_goal = limitValue;
           existing.parent_id = parentId;
         }
       }

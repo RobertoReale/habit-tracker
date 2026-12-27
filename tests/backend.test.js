@@ -195,6 +195,21 @@ test('An old Sheet without the auto column gains it and keeps its data', functio
   assert.deepEqual(JSON.parse(core[0].auto), { screen_phone: 5, typed: ['screen_hours'] });
 });
 
+test('An old Sheet without the goal of the day gains it and keeps its items', function () {
+  var old = ['item_id', 'name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at'];
+  var b = startBackend(function (services) {
+    var config = services.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Config_Items');
+    config.maxColumns = 12;
+    config.getRange(1, 1, 2, old.length).setValues([old, ['met_a', 'A', 'metrics', '', 'number', true, 1, '', 'negative', '', '', '']]);
+  });
+  var list = b.call('apiGetBootstrap').configItems;
+  assert.deepEqual([list.length, list[0].name, list[0].daily_goal], [1, 'A', '']);
+  list[0].daily_goal = 4;
+  b.call('apiSaveConfigItems', list, ['met_a']);
+  assert.equal(b.sheets.Config_Items.getRange(1, 13, 1, 1).getValues()[0][0], 'daily_goal');
+  assert.equal(b.call('apiGetBootstrap').configItems[0].daily_goal, 4);
+});
+
 test('A year of automatic values makes one write per tab', function () {
   var b = startBackend();
   b.call('apiGetBootstrap');
