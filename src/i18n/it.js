@@ -489,7 +489,7 @@
     'Save with {n} item': 'Salva con {n} voce',
     'Save with {n} items': 'Salva con {n} voci',
     'Make it easier to remember': 'Per ricordartene più facilmente',
-    'You can change all of this later in Settings (⚙).': 'Puoi cambiare tutto più avanti nelle Impostazioni (⚙).',
+    'You can change it later in Settings (⚙), where sleep, steps and heart rate can also fill in by themselves.': 'Puoi cambiarlo più avanti nelle Impostazioni (⚙), dove anche sonno, passi e battito possono compilarsi da soli.',
     'When should it remind you?': 'Quando te lo ricordo?',
     'A notification you can answer without opening the app. Nothing to write.': 'Una notifica a cui rispondi senza aprire l’app. Niente da scrivere.',
     'After lunch': 'Dopo pranzo',

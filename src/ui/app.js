@@ -2715,10 +2715,9 @@
     var info = phoneInfo();
     return (
       '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Make it easier to remember') + '</h1>' +
-      '<div class="card-subtitle">' + tr('You can change all of this later in Settings (⚙).') + '</div></section>' +
+      '<div class="card-subtitle">' + tr('You can change it later in Settings (⚙), where sleep, steps and heart rate can also fill in by themselves.') + '</div></section>' +
       settingsCard(tr('When should it remind you?'), (info.reminder || {}).on ? renderReminder(info) : renderRemindChoice()) +
       renderWidgetCard(info) +
-      settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) +
       '<div class="pick-bar"><button type="button" class="btn btn-solid" data-action="finish-setup">' + tr('Start') + '</button></div>'
     );
   }
@@ -3573,6 +3572,11 @@
         if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || !isScale(h))) fill[h.item_id] = action === 'fill-no' ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
+      if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
+        prefs.tipDone = true;
+        share('tipDone', true);
+        adapter.savePrefs(prefs);
+      }
       setLogValues(ymd, fill, null);
     } else if (action === 'undo-fill') {
       var cleared = {};

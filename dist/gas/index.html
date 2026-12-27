@@ -3759,7 +3759,7 @@ button.habit-name:hover > span {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.9.0';
+    globalThis.TRACKER_VERSION = '1.9.1';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev';
 globalThis.TRACKER_PAGE = 'https://robertoreale.github.io/habit-tracker/';
@@ -4255,7 +4255,7 @@ globalThis.TRACKER_SYNC = true;
     'Save with {n} item': 'Salva con {n} voce',
     'Save with {n} items': 'Salva con {n} voci',
     'Make it easier to remember': 'Per ricordartene più facilmente',
-    'You can change all of this later in Settings (⚙).': 'Puoi cambiare tutto più avanti nelle Impostazioni (⚙).',
+    'You can change it later in Settings (⚙), where sleep, steps and heart rate can also fill in by themselves.': 'Puoi cambiarlo più avanti nelle Impostazioni (⚙), dove anche sonno, passi e battito possono compilarsi da soli.',
     'When should it remind you?': 'Quando te lo ricordo?',
     'A notification you can answer without opening the app. Nothing to write.': 'Una notifica a cui rispondi senza aprire l’app. Niente da scrivere.',
     'After lunch': 'Dopo pranzo',
@@ -13820,10 +13820,9 @@ globalThis.TRACKER_SYNC = true;
     var info = phoneInfo();
     return (
       '<section class="card pick-intro"><h1 class="pick-heading">' + tr('Make it easier to remember') + '</h1>' +
-      '<div class="card-subtitle">' + tr('You can change all of this later in Settings (⚙).') + '</div></section>' +
+      '<div class="card-subtitle">' + tr('You can change it later in Settings (⚙), where sleep, steps and heart rate can also fill in by themselves.') + '</div></section>' +
       settingsCard(tr('When should it remind you?'), (info.reminder || {}).on ? renderReminder(info) : renderRemindChoice()) +
       renderWidgetCard(info) +
-      settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) +
       '<div class="pick-bar"><button type="button" class="btn btn-solid" data-action="finish-setup">' + tr('Start') + '</button></div>'
     );
   }
@@ -14678,6 +14677,11 @@ globalThis.TRACKER_SYNC = true;
         if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || !isScale(h))) fill[h.item_id] = action === 'fill-no' ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
+      if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
+        prefs.tipDone = true;
+        share('tipDone', true);
+        adapter.savePrefs(prefs);
+      }
       setLogValues(ymd, fill, null);
     } else if (action === 'undo-fill') {
       var cleared = {};
