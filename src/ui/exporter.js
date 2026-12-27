@@ -27,6 +27,10 @@
     return I18n.decimal(Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
   }
 
+  function withUnit(v, unit) {
+    return unit === 'h' ? I18n.duration(v) : shortNumber(v) + unit;
+  }
+
   function moodLegend() {
     return Seed.MOOD_LEVELS.map(function (l) { return { color: l.color, text: tr(l.label) }; });
   }
@@ -83,7 +87,7 @@
 
     Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
       if (r.id === 'mood' || r.count < 2) return;
-      add('num:' + r.id, r.name, tr('Average') + ' ' + shortNumber(r.avg) + r.unit + ' · ' + tr('From {min} to {max}', { min: shortNumber(r.min) + r.unit, max: shortNumber(r.max) + r.unit }) +
+      add('num:' + r.id, r.name, tr('Average') + ' ' + withUnit(r.avg, r.unit) + ' · ' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) +
         (r.goal ? ' · ' + tr('Goal reached on {n} of {total} days', { n: r.goalDays, total: r.count }) : ''),
         Charts.renderNumberTrendSvg(r.series, r.unit, compact));
     });
@@ -302,7 +306,7 @@
     var shown = report.rows.slice(0, 7); // more do not fit on a sheet
     return table([tr('Month')].concat(shown.map(function (r) { return esc(r.name); })), report.months.map(function (ym) {
       return [esc(Analytics.monthName(Number(ym.slice(5, 7))) + ' ' + ym.slice(0, 4))].concat(shown.map(function (r) {
-        return r.byMonth[ym] ? shortNumber(r.byMonth[ym].avg) + r.unit : '—';
+        return r.byMonth[ym] ? withUnit(r.byMonth[ym].avg, r.unit) : '—';
       }));
     }));
   }
@@ -317,7 +321,7 @@
       var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
       return [
         '<span class="print-date">' + esc(Analytics.dayText(ep.date)) + '</span>', levelText(what.focus, ep.level), when ? esc(tr(when.label)) : '—',
-        ep.sleepHours !== null ? I18n.decimal(ep.sleepHours) + 'h' : '—',
+        ep.sleepHours !== null ? I18n.duration(ep.sleepHours) : '—',
         esc((what.notes ? [ep.context] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
       ];
     })) + (found.length > MOST_EPISODES

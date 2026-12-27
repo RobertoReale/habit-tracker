@@ -4,6 +4,7 @@ import android.Manifest;
 import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
@@ -399,7 +400,14 @@ public final class TrackerActivity extends Activity {
 
         @JavascriptInterface
         public void openSettings() {
-            startActivity(new Intent(TrackerActivity.this, SettingsActivity.class));
+            startActivity(new Intent(TrackerActivity.this, SettingsActivity.class).putExtra(SettingsActivity.ONLY_VALUES, true));
+        }
+
+        /** The colors chosen in the page, for the screens of Android too. Android remembers them. */
+        @JavascriptInterface
+        public void theme(String chosen) {
+            getSystemService(UiModeManager.class).setApplicationNightMode(chosen.equals("dark") ? UiModeManager.MODE_NIGHT_YES
+                : chosen.equals("light") ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_AUTO); // as the phone
         }
 
         /** The bars of the system take the colors of the page. */

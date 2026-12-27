@@ -1691,7 +1691,21 @@
    * Numbers block, whether typed or filled in by the phone. `prevAvg` is the period before.
    * @returns {{rows: Array, months: Array<string>}} months from the oldest, only those with some value
    */
-  function computeNumbersReport(dates, prevDates, configItems, coreMap, logMap, includeHidden) {
+  function computeNumbersReport(dates, prevDates, configItems, coreMap, logMap, includeHidden, today) {
+    today = today || todayYMD();
+
+    /**
+     * Steps and screen time that arrive by themselves are still growing today: they would pull the averages
+     * down. They count when they already reach a goal of at least so much.
+     */
+    function untilNow(field, item, read) {
+      return function (d) {
+        var v = read(d);
+        if (d !== today || v === null || !Auto().isAutomatic(coreMap[d] || {}, logMap[d] || {}, field)) return v;
+        var goal = dailyGoal(item);
+        return goal && goal.atLeast && v >= goal.value ? v : null;
+      };
+    }
     function fromCore(field) {
       return function (d) {
         var core = coreMap[d];
@@ -1718,8 +1732,8 @@
     getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden }).forEach(function (item) {
       if (item.input_type !== 'number') return;
       sources.push(item.item_id === 'met_screen'
-        ? { id: item.item_id, name: item.name, unit: 'h', read: fromCore('screen_hours'), item: item }
-        : { id: item.item_id, name: item.name, unit: '', read: fromLog(item.item_id), item: item });
+        ? { id: item.item_id, name: item.name, unit: 'h', read: untilNow('screen_hours', item, fromCore('screen_hours')), item: item }
+        : { id: item.item_id, name: item.name, unit: '', read: item.item_id === 'met_steps' ? untilNow('item:met_steps', item, fromLog(item.item_id)) : fromLog(item.item_id), item: item });
     });
 
     var known = {};
@@ -2405,6 +2419,13 @@
     return Object.keys(auto).length > 0 ? JSON.stringify(auto) : '';
   }
 
+  /** Whether a value usually fills in by itself around this day: some of the days near it have one. */
+  function arrivesByItself(coreMap, ymd, field) {
+    return listDatesBetween(addDays(ymd, -7), addDays(ymd, 7)).some(function (d) {
+      return coreMap[d] && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
+    });
+  }
+
   /**
    * Checks and cleans a backup before it replaces the existing data.
    * @returns {{ok: boolean, error: string, data: object|null, days: number}}
@@ -2621,6 +2642,7 @@
     countCheckinsAfter: countCheckinsAfter,
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
+    arrivesByItself: arrivesByItself,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,

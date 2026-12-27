@@ -21,6 +21,7 @@ All of it is optional. Open **⚙ → Filled in by itself → Choose what to fil
 
 - **With a Fitbit or a Pixel Watch**, turn Health Connect on once in the Google Health app: **Connections → Partner apps → Health Connect**.
 - Values arrive each time you open the app, for the last 14 days. Today's are partial until the day is over.
+- Until a value arrives, Today says that it fills in by itself instead of asking you for it. **Write it** is there if you do not want to wait.
 - A value you typed, or an automatic one you emptied, always stays as it is.
 - The items these values need (**Steps**, **Resting heart rate**, **Screen time**) are added to your list the first time. If you hide one, it stays hidden and is no longer filled in.
 - Naps are not counted as sleep.
@@ -35,13 +36,15 @@ Android blocks usage access for apps that do not come from a store, until you al
 
 ### If something does not arrive
 
+**⚙ → Filled in by itself** says for each value whether it is really arriving.
+
 - **Sleep arrives but steps don't:** open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band. Health Connect counts steps only from the apps in that list.
 - **Nothing arrives:** check in Health Connect that the app of your watch or band is allowed to write.
 - **Time in apps is missing for older days:** Android remembers it for only a few days. The app saves the totals twice a day, so it starts from when you allowed it.
 
 ## Daily reminder
 
-The first time, the app asks when to remind you. To change it: **⚙ → Evening reminder**. It does not ring on a day you have already filled in.
+The first time, the app asks when to remind you. To change it: **⚙ → Reminder**. It does not ring on a day you have already filled in.
 
 You can answer in the notification, without opening the app: first how you are, then one habit at a time, with **Done**, **Not done** and **Skip**. In a hurry:
 
@@ -58,7 +61,7 @@ On a phone that hides private notifications on the lock screen, the names of you
 
 ## Widget on the home screen
 
-**⚙ → Evening reminder → Widget on the home screen → Add**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
+**⚙ → Reminder → Widget on the home screen → Add**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
 
 It shows the habits of today: one tap ticks one, another tap clears it. For a habit to avoid the tap means that you avoided it; if it happened, log it in the app. The faces on top log how you are. At midnight it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
 

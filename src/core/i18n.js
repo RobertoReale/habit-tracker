@@ -35,6 +35,13 @@
     return current === 'it' ? String(value).replace('.', ',') : String(value);
   }
 
+  /** Hours to read: 7h15, 45m, 8h. */
+  function duration(hours) {
+    var minutes = Math.round(Number(hours) * 60);
+    var whole = Math.floor(minutes / 60);
+    return whole === 0 && minutes > 0 ? minutes + 'm' : whole + 'h' + (minutes % 60 ? String(minutes % 60).padStart(2, '0') : '');
+  }
+
   /** The language to use: the chosen one, or the first of the device that has a dictionary. */
   function pick(chosen, deviceLanguages) {
     var known = function (key) { return LANGUAGES.some(function (l) { return l.key === key; }); };
@@ -48,6 +55,7 @@
     tr: tr,
     trn: trn,
     decimal: decimal,
+    duration: duration,
     pick: pick,
     setLanguage: function (key) { current = DICTIONARIES[key] ? key : 'en'; },
     language: function () { return current; },

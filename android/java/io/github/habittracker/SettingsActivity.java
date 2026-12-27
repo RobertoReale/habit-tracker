@@ -32,6 +32,8 @@ import java.util.Set;
  * settings of the page, or by holding the icon.
  */
 public final class SettingsActivity extends Activity {
+    /** From the page, which already has the reminder and the language: only what fills in by itself. */
+    static final String ONLY_VALUES = "only_values";
     private static final int ASK_NOTIFICATIONS = 1;
     private static final int ASK_HEALTH = 2;
     private static final String[] HEALTH = {
@@ -54,15 +56,25 @@ public final class SettingsActivity extends Activity {
     private Button apps;
     private Button forget;
     private boolean askedUsage;
+    private boolean onlyValues;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         askedUsage = state != null && state.getBoolean(ASKED_USAGE);
         store = new Store(this);
+        onlyValues = getIntent().getBooleanExtra(ONLY_VALUES, false);
         Ui ui = new Ui(this);
-        ui.title(getString(R.string.settings));
+        ui.title(getString(onlyValues ? R.string.values_title : R.string.settings));
+        if (!onlyValues) addReminder(ui);
+        addValues(ui);
+        if (!onlyValues) addLanguageAndPage(ui);
+        ui.endCard();
+        if (onlyValues) ui.button(getString(R.string.values_done), this::finish);
+        else ui.button(getString(R.string.open), this::openTracker);
+    }
 
+    private void addReminder(Ui ui) {
         ui.heading(getString(R.string.reminder_heading));
         reminder = ui.toggle(getString(R.string.reminder_switch), on -> {
             if (on != store.reminderOn()) setReminder(on, store.hour(), store.minute()); // not when refresh() sets it
@@ -70,7 +82,9 @@ public final class SettingsActivity extends Activity {
         time = ui.button("", this::chooseTime);
         blocked = ui.text(getString(R.string.reminder_blocked));
         unblock = ui.button(getString(R.string.reminder_unblock), () -> openSettings(ASK_NOTIFICATIONS));
+    }
 
+    private void addValues(Ui ui) {
         ui.heading(getString(R.string.health_heading));
         ui.text(getString(R.string.health_text));
         healthState = ui.state("");
@@ -86,7 +100,9 @@ public final class SettingsActivity extends Activity {
         usageHelp = ui.text(getString(R.string.usage_help));
         usageInfo = ui.button(getString(R.string.usage_info), this::openAppInfo);
         apps = ui.button("", this::chooseApps);
+    }
 
+    private void addLanguageAndPage(Ui ui) {
         ui.heading(getString(R.string.language_heading));
         ui.button(getString(R.string.language_choose), () -> startActivity(new Intent(Settings.ACTION_APP_LOCALE_SETTINGS,
             Uri.fromParts("package", getPackageName(), null))));
@@ -100,9 +116,6 @@ public final class SettingsActivity extends Activity {
         usePage = ui.button(getString(R.string.page_use), this::usePage);
         forget = ui.button(getString(R.string.page_forget), this::forgetPage);
         showPageField(!store.page().isEmpty());
-
-        ui.endCard();
-        ui.button(getString(R.string.open), this::openTracker);
     }
 
     private void showPageField(boolean on) {
@@ -124,11 +137,14 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refresh() {
-        reminder.setChecked(store.reminderOn());
-        time.setText(getString(R.string.reminder_time, store.time()));
-        boolean silent = store.reminderOn() && !getSystemService(NotificationManager.class).areNotificationsEnabled();
-        blocked.setVisibility(silent ? View.VISIBLE : View.GONE);
-        unblock.setVisibility(silent ? View.VISIBLE : View.GONE);
+        if (!onlyValues) {
+            reminder.setChecked(store.reminderOn());
+            time.setText(getString(R.string.reminder_time, store.time()));
+            boolean silent = store.reminderOn() && !getSystemService(NotificationManager.class).areNotificationsEnabled();
+            blocked.setVisibility(silent ? View.VISIBLE : View.GONE);
+            unblock.setVisibility(silent ? View.VISIBLE : View.GONE);
+            forget.setVisibility(store.page().isEmpty() ? View.GONE : View.VISIBLE);
+        }
         StringBuilder health = new StringBuilder();
         for (int i = 0; i < HEALTH.length; i++) {
             if (i > 0) health.append('\n');
@@ -142,7 +158,6 @@ public final class SettingsActivity extends Activity {
         usageInfo.setVisibility(help);
         int count = store.apps().size();
         apps.setText(count == 0 ? getString(R.string.apps_none) : getString(R.string.apps_some, count));
-        forget.setVisibility(store.page().isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     /** Asks only for what is still missing; with nothing missing, opens the place where it can be taken back. */

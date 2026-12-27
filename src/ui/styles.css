@@ -2860,6 +2860,25 @@ button.habit-name:hover i {
   min-width: 0;
 }
 
+.auto-none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+#phone-sources {
+  scroll-margin-top: 66px;
+}
+
+.auto-line small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
 .auto-line strong {
   font-size: 17px;
 }

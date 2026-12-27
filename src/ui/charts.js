@@ -159,7 +159,7 @@
         var dotColor = hrs < 6 ? 'var(--mood-1)' : hrs < 7 ? 'var(--warn)' : 'var(--mood-5)';
         dots.push(
           '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="3.6" fill="' + dotColor + '" stroke="var(--surface)" stroke-width="1.3">' +
-          '<title>' + esc(d + ': ' + decimal(hrs.toFixed(2).replace(/\.00$/, '')) + 'h ' + tr('sleep')) + '</title></circle>'
+          '<title>' + esc(d + ': ' + root.TrackerI18n.duration(hrs) + ' ' + tr('sleep')) + '</title></circle>'
         );
       } else if (curSeg.length > 0) {
         segments.push(curSeg);
@@ -549,7 +549,7 @@
         cur.push(cx.toFixed(1) + ',' + cy.toFixed(1));
         markers.push(
           '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (compact ? (groups.length > 45 ? 1.8 : 3) : 3.4) + '" fill="' + (size === 1 && g.times > 0 ? 'var(--mood-2)' : 'var(--mood-5)') + '"><title>' +
-          esc(whenText(g.date, size) + ': ' + decimal(Math.round(g.sleep * 100) / 100) + 'h ' + tr('sleep') + averageText(size)) + '</title></circle>'
+          esc(whenText(g.date, size) + ': ' + root.TrackerI18n.duration(g.sleep) + ' ' + tr('sleep') + averageText(size)) + '</title></circle>'
         );
       } else if (cur.length > 0) {
         segs.push(cur);
@@ -654,7 +654,7 @@
     var radius = points.length > 45 ? 1.8 : 3;
     points.forEach(function (p) {
       out.push('<circle cx="' + xFor(p.at).toFixed(1) + '" cy="' + yFor(p.value).toFixed(1) + '" r="' + radius + '" fill="var(--accent)"><title>' +
-        esc(whenText(p.date, size) + ': ' + text(p.value) + unit + averageText(size)) + '</title></circle>');
+        esc(whenText(p.date, size) + ': ' + (unit === 'h' ? root.TrackerI18n.duration(p.value) : text(p.value) + unit) + averageText(size)) + '</title></circle>');
     });
     out.push(dateLabels(series.map(function (p) { return p.date; }), xFor, height - 6, compact));
     return '<svg viewBox="0 0 ' + width + ' ' + height + '">' + out.join('') + '</svg>';

@@ -830,6 +830,37 @@ test('Numbers: averages of the period, of the one before and of each month', fun
   assert.equal(by.met_coffee, undefined, 'nothing logged, no row');
 });
 
+test('Numbers: steps and screen time still growing today stay out of the averages', function () {
+  var items = seed.withSuggestions([]).filter(function (v) { return ['met_steps', 'met_screen'].indexOf(v.item_id) !== -1; })
+    .map(function (v) { return Object.assign(v, { active: true, daily_goal: '' }); });
+  var auto = JSON.stringify({ 'item:met_steps': 2, screen_phone: 1 });
+  var core = { '2026-02-01': { screen_hours: 3 }, '2026-02-02': { screen_hours: 1, auto: auto } };
+  var log = { '2026-02-01': { met_steps: 8 }, '2026-02-02': { met_steps: 2 } };
+  function averages(today, c) {
+    var by = {};
+    analytics.computeNumbersReport(Object.keys(core), [], items, c || core, log, false, today).rows.forEach(function (r) { by[r.id] = r; });
+    return [by.met_steps.avg, by.met_screen.avg, by.met_steps.goalDays];
+  }
+  assert.deepEqual(averages('2026-02-02'), [8, 3, 0], 'today is not over');
+  assert.deepEqual(averages('2026-02-03'), [5, 2, 0], 'the day after it counts');
+  assert.deepEqual(averages('2026-02-02', { '2026-02-01': core['2026-02-01'], '2026-02-02': { screen_hours: 1 } }), [5, 2, 0], 'written by hand it counts');
+  items.forEach(function (v) { if (v.item_id === 'met_steps') v.daily_goal = 2; });
+  assert.deepEqual(averages('2026-02-02'), [5, 3, 2], 'a goal reached before the evening counts');
+});
+
+test('Values that arrive by themselves: known from the days around', function () {
+  var core = { '2026-02-01': { auto: JSON.stringify({ sleep_hours: 7 }) }, '2026-02-05': { sleep_hours: 6 } };
+  assert.equal(analytics.arrivesByItself(core, '2026-02-08', 'sleep_hours'), true);
+  assert.equal(analytics.arrivesByItself(core, '2026-02-09', 'sleep_hours'), false, 'more than a week ago');
+  assert.equal(analytics.arrivesByItself(core, '2026-02-02', 'item:met_steps'), false);
+  assert.equal(analytics.arrivesByItself({}, '2026-02-02', 'sleep_hours'), false);
+});
+
+test('Lengths of time read as hours and minutes', function () {
+  var duration = require('../src/core/i18n.js').duration;
+  assert.deepEqual([7.25, 8, 0.75, 0, 1.999].map(duration), ['7h15', '8h', '45m', '0h', '2h']);
+});
+
 test('Phone app: resting heart rate is taken, and its item is added only if it was never in the list', function () {
   var hash = '#auto=' + Buffer.from(JSON.stringify({ v: 1, days: {
     '2026-03-01': { heart: 58, steps: 0 },

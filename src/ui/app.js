@@ -97,6 +97,7 @@
   /** `theme`: dark, light, or auto to follow the device. */
   function applyTheme(theme) {
     prefs.theme = ['dark', 'light'].indexOf(theme) === -1 ? 'auto' : theme;
+    if (phone && phone.theme) phone.theme(prefs.theme); // its own screens follow
     var info = phone ? phoneInfo() : {};
     var isDark = typeof info.dark === 'boolean' ? info.dark : darkQuery.matches;
     var shown = prefs.theme === 'auto' ? (isDark ? 'dark' : 'light') : prefs.theme;
@@ -788,9 +789,12 @@
 
   /** The same, to read: 7h15, 45m, 8h. */
   function formatDuration(v) {
-    var minutes = Math.round(Number(v) * 60);
-    var hours = Math.floor(minutes / 60);
-    return hours === 0 && minutes > 0 ? minutes + 'm' : hours + 'h' + (minutes % 60 ? String(minutes % 60).padStart(2, '0') : '');
+    return I18n.duration(v);
+  }
+
+  /** A number of the statistics with its unit. */
+  function withUnit(v, unit) {
+    return unit === 'h' ? formatDuration(v) : formatNumber(v) + unit;
   }
 
   /** `field`: sleep_hours, screen_hours or item:<id>. */
@@ -808,6 +812,24 @@
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Change {name}', { name: esc(name) }) + '">' + tr('Change') + '</button>' +
       '</div></div>'
     );
+  }
+
+  /** The same line while the value is on its way, or when nothing came that day. */
+  function renderMissingValue(name, field, note) {
+    return (
+      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
+      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '<small>' +
+      (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
+      '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** Empty, but it usually arrives from the watch or the phone: nobody has to type it, unless they want to. */
+  function isOnItsWay(core, dayLog, field) {
+    var value = field.indexOf('item:') === 0 ? Number(dayLog[field.slice(5)] || 0) || '' : core[field];
+    return !state.demo && !Analytics.hasValue(value) && !state.autoEdit[state.selectedDate + ' ' + field] &&
+      (Auto.parseAuto(core.auto).typed || []).indexOf(field) === -1 && Analytics.arrivesByItself(state.coreMap, state.selectedDate, field);
   }
 
   /** The goal of the day of a number, green once it is kept. */
@@ -837,6 +859,7 @@
         var field = 'item:' + v.item_id;
         var note = goalNote(v, val > 0 ? val : '');
         if (v.input_type === 'number' && showsAutoValue(core, dayLog, field)) return renderAutoValue(v.name, field, formatHoursValue(val), note);
+        if (v.input_type === 'number' && isOnItsWay(core, dayLog, field)) return renderMissingValue(v.name, field, note);
         var body = v.input_type === 'number'
           ? '<div class="stepper-row">' +
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="-1" aria-label="' + tr('Decrease {name}', { name: esc(v.name) }) + '">−1</button>' +
@@ -1128,6 +1151,8 @@
     var screenHtml = '';
     if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && showsAutoValue(core, dayLog, 'screen_hours')) {
       screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatDuration(core.screen_hours), goalNote(screenCfg, core.screen_hours));
+    } else if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && isOnItsWay(core, dayLog, 'screen_hours')) {
+      screenHtml = renderMissingValue(screenCfg.name, 'screen_hours', goalNote(screenCfg, ''));
     } else if (screenCfg && screenCfg.active) {
       var screenVal = Analytics.hasValue(core.screen_hours) ? core.screen_hours : '';
       if (screenCfg.input_type === 'boolean') {
@@ -1295,16 +1320,21 @@
     var moreParts = [allActiveSymptoms.length > 0 ? tr('symptoms') : '', extraMetrics ? tr('numbers') : '', tr('note')].filter(Boolean);
     var lastPart = moreParts.pop();
     var moreTitle = moreParts.length > 0 ? tr('{list} and {last}', { list: moreParts.join(', '), last: lastPart }) : lastPart;
+    var sleepName = isToday ? tr('Sleep (last night)') : tr('Sleep (the night before)');
     var sleepHtml = showsAutoValue(core, dayLog, 'sleep_hours')
-      ? renderAutoValue(tr('Sleep (last night)'), 'sleep_hours', formatDuration(sleepVal))
+      ? renderAutoValue(sleepName, 'sleep_hours', formatDuration(sleepVal))
+      : isOnItsWay(core, dayLog, 'sleep_hours')
+      ? renderMissingValue(sleepName, 'sleep_hours')
       : '<div class="metric-box with-chips">' +
-        '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
+        '<div class="metric-box-head"><span class="metric-label">' + sleepName + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
         '<div class="stepper-row">' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="-0.5" aria-label="' + tr('Remove half an hour') + '">−30m</button>' +
         '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatClock(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="0.5" aria-label="' + tr('Add half an hour') + '">+30m</button>' +
         '</div>' +
         '<div class="quick-chips">' + sleepChips + '</div>' +
+        (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours')
+          ? '<div class="auto-none"><span>' + tr('Sleep is allowed, but nothing arrives from the watch.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 
     return (
@@ -1385,7 +1415,7 @@
         .map(Number);
       if (vals.length === 0) return '—';
       var mean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
-      return tr('Average') + '<br/><strong>' + num(mean, 1) + suffix + '</strong>';
+      return tr('Average') + '<br/><strong>' + (suffix === 'h' ? formatDuration(mean) : num(mean, 1) + suffix) + '</strong>';
     }
 
     function buildRowsForBlock(items, sectionTitle) {
@@ -1614,16 +1644,15 @@
   function renderStatsNumbers(range, allDates) {
     var report = Analytics.computeNumbersReport(range.dates, range.prevDates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
     var cards = report.rows.filter(function (r) { return r.id !== 'mood'; }).map(function (r) {
-      var unit = r.unit;
       var diff = r.prevAvg !== null ? r.avg - r.prevAvg : null;
       var small = diff !== null && Math.abs(diff) < Math.max(0.05, r.avg * 0.005);
       return (
         '<section class="card"><div class="card-header keep-row"><div><h3 class="card-title">' + esc(r.name) + '</h3>' +
         '<div class="card-subtitle">' + esc(range.label) + ' · ' + trn(r.count, '{n} day', '{n} days') + '</div></div>' +
-        '<div class="number-now"><strong>' + formatNumber(r.avg) + unit + '</strong><small>' +
-        (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: formatNumber(Math.abs(diff)) + unit })) + '</small></div></div>' +
-        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, unit, isPhone()), 'num:' + r.id) : '') +
-        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: formatNumber(r.min) + unit, max: formatNumber(r.max) + unit }) + '</div>' +
+        '<div class="number-now"><strong>' + withUnit(r.avg, r.unit) + '</strong><small>' +
+        (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: withUnit(Math.abs(diff), r.unit) })) + '</small></div></div>' +
+        (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, r.unit, isPhone()), 'num:' + r.id) : '') +
+        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + '</div>' +
         (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + tr('{n} of {total} days', { n: r.goalDays, total: r.count }) + '</strong></div>' : '') +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
@@ -1652,7 +1681,7 @@
           sum += m.avg * m.count;
           count += m.count;
         });
-        return '<td' + (count > 0 ? ' title="' + trn(count, '{n} day', '{n} days') + '"' : '') + '>' + (count > 0 ? formatNumber(sum / count) + r.unit : '—') + '</td>';
+        return '<td' + (count > 0 ? ' title="' + trn(count, '{n} day', '{n} days') + '"' : '') + '>' + (count > 0 ? withUnit(sum / count, r.unit) : '—') + '</td>';
       }).join('') + '</tr>';
     }
 
@@ -1786,10 +1815,10 @@
     var logRows = rep.episodesLog.length === 0
       ? '<div class="card-subtitle">' + tr('Never logged in this period.') + '</div>'
       : '<div style="overflow-x:auto;"><table class="data-table stack-table"><thead><tr>' +
-        '<th>' + tr('Date') + '</th><th>' + tr('Intensity') + '</th><th>' + tr('When') + '</th><th>' + tr('Sleep (last night / before)') + '</th><th>' + tr('Context and details') + '</th>' +
+        '<th>' + tr('Date') + '</th><th>' + tr('Intensity') + '</th><th>' + tr('When') + '</th><th>' + tr('Sleep (that night / the one before)') + '</th><th>' + tr('Context and details') + '</th>' +
         '</tr></thead><tbody>' +
         rep.episodesLog.slice(0, state.expanded.episodes ? undefined : 5).map(function (ep) {
-          var sleepStr = (ep.sleepHours !== null ? formatHoursValue(ep.sleepHours) + 'h' : '—') + ' / ' + (ep.prevSleepHours !== null ? formatHoursValue(ep.prevSleepHours) + 'h' : '—');
+          var sleepStr = (ep.sleepHours !== null ? formatDuration(ep.sleepHours) : '—') + ' / ' + (ep.prevSleepHours !== null ? formatDuration(ep.prevSleepHours) : '—');
           var details = [];
           if (ep.context) details.push(ep.context);
           if (ep.themes.length > 0) details.push(tr('Details') + ': ' + ep.themes.join(', '));
@@ -1799,7 +1828,7 @@
             '<td><strong>' + esc(formatShortDate(ep.date)) + '</strong></td>' +
             '<td data-label="' + tr('Intensity') + '">' + (isScale(focus) ? ep.level + '/' + Analytics.scaleMax(focus) : tr('Yes')) + '</td>' +
             '<td data-label="' + tr('When') + '">' + esc(timeLabel(ep.time)) + '</td>' +
-            '<td data-label="' + tr('Sleep (last night / before)') + '">' + esc(sleepStr) + '</td>' +
+            '<td data-label="' + tr('Sleep (that night / the one before)') + '">' + esc(sleepStr) + '</td>' +
             '<td class="wide-cell">' + (details.length > 0 ? esc(details.join(' · ')) : '<span style="color:var(--text-dim);">' + tr('No notes') + '</span>') + '</td>' +
             '</tr>'
           );
@@ -1882,9 +1911,9 @@
       if (now === null) return ''; // never logged in the period: a dash would only take room
       var before = avg(range.prevDates, field);
       var diff = before !== null ? now - before : null;
-      var sub = diff === null ? '' : Math.abs(diff) < 0.05 ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: num(Math.abs(diff), 1) + unit });
+      var sub = diff === null ? '' : Math.abs(diff) < 0.05 ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: unit === 'h' ? formatDuration(Math.abs(diff)) : num(Math.abs(diff), 1) });
       return '<div class="kpi-box"><div class="kpi-label">' + label + '</div><div class="kpi-val">' +
-        num(now, 1) + (unit || '<small> / 5</small>') + '</div><div class="kpi-sub">' + sub + '</div></div>';
+        (unit === 'h' ? formatDuration(now) : num(now, 1) + '<small> / 5</small>') + '</div><div class="kpi-sub">' + sub + '</div></div>';
     }
     var compiled = range.dates.filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); }).length;
     return (
@@ -2212,7 +2241,7 @@
     // Only the boxes with something to say.
     var boxes =
       (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 2) + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '') + num(weekly.deltaMood, 2) }) : tr('First period')) + '</div></div>') +
-      (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + num(weekly.avgSleep, 1) + 'h</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '') + num(weekly.deltaSleep, 1) + 'h' }) : tr('First period')) + '</div></div>') +
+      (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '−') + formatDuration(Math.abs(weekly.deltaSleep)) }) : tr('First period')) + '</div></div>') +
       (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
     var weeklyBody = !weekly.hasEnoughData
       ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.'))
@@ -2487,7 +2516,7 @@
     var moments = [['14:00', tr('After lunch')], ['21:00', tr('After dinner')], ['22:30', tr('Before bed')], ['', tr('Never')]];
     return (
       '<div class="card-subtitle">' + tr('A notification you can answer without opening the app. Nothing to write.') + '</div>' +
-      '<div class="export-formats" role="group" aria-label="' + tr('Evening reminder') + '">' + moments.map(function (m) {
+      '<div class="export-formats" role="group" aria-label="' + tr('Reminder') + '">' + moments.map(function (m) {
         return '<button type="button" class="export-format" data-action="remind-at" data-time="' + m[0] + '" aria-pressed="' + (state.remindAt === m[0]) + '"><strong>' + m[1] + '</strong>' + (m[0] ? '<small>' + m[0] + '</small>' : '') + '</button>';
       }).join('') + '</div>'
     );
@@ -2533,16 +2562,29 @@
   function renderPhoneSources(info) {
     var h = info.health || {};
     var rows = [
-      [tr('Sleep'), h.sleep], [tr('Steps'), h.steps], [tr('Resting heart rate'), h.heart], [tr('Time in the apps you choose'), info.usage]
+      [tr('Sleep'), h.sleep, 'sleep_hours'], [tr('Steps'), h.steps, 'item:met_steps'], [tr('Resting heart rate'), h.heart, 'item:met_heart'],
+      [tr('Time in the apps you choose'), info.usage, 'screen_hours']
     ];
+    // Allowed is not the same as arriving: the app of the watch may not be sharing.
+    function stateOf(r) {
+      if (!r[1]) return tr('off');
+      if (state.demo) return '✓ ' + tr('on');
+      var item = { 'item:met_steps': 'met_steps', 'item:met_heart': 'met_heart', screen_hours: 'met_screen' }[r[2]];
+      if (item && !(getItemById(item) || {}).active) return tr('allowed, but not in your items');
+      return Analytics.arrivesByItself(state.coreMap, state.today, r[2]) ? '✓ ' + tr('it arrives') : '⚠ ' + tr('allowed, but nothing arrives');
+    }
     return (
       '<div class="card-subtitle">' + tr('Your watch or band and the phone can fill in these by themselves. A value you type is never replaced.') + '</div>' +
       '<ul class="source-list">' + rows.map(function (r) {
-        return '<li class="' + (r[1] ? 'on' : '') + '">' + r[0] + '<span>' + (r[1] ? '✓ ' + tr('on') : tr('off')) + '</span></li>';
+        var text = stateOf(r);
+        return '<li class="' + (text.charAt(0) === '✓' ? 'on' : '') + '">' + r[0] + '<span>' + text + '</span></li>';
       }).join('') + '</ul>' +
+      (rows.slice(0, 3).some(function (r) { return stateOf(r).charAt(0) === '⚠'; })
+        ? '<div class="setting-warn">' + tr('Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.') + '</div>' : '') +
       '<div class="toolbar-group"><button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button></div>'
     );
   }
+
 
   function renderSettingsView() {
     var isAndroid = /Android/i.test(navigator.userAgent);
@@ -2555,19 +2597,19 @@
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
       renderAppLock(info) +
       (root.TRACKER_INFO_BOX && !state.demo
-        ? '<label class="setting-row"><strong>' + tr('Show the info box') + '</strong><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
+        ? '<label class="setting-row"><span><strong>' + tr('Contacts for help') + '</strong><small>' + tr('Phone numbers to talk to someone. They appear in Today only when you log certain symptoms') + '</small></span><input type="checkbox" class="switch" role="switch" id="pref-support"' + (prefs.hideSupportBox ? '' : ' checked') + '/></label>'
         : '') +
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
 
     var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
     var reminder = !phone && cloudIsOn() && !state.demo && reminderThere
-      ? settingsCard(tr('Evening reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
+      ? settingsCard(tr('Reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
         renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
       : phone
-      ? settingsCard(tr('Evening reminder'), renderReminder(info) + renderWidgetRow(info))
+      ? settingsCard(tr('Reminder'), renderReminder(info) + renderWidgetRow(info))
       : state.mode === 'gas'
       ? settingsCard(tr('Reminder, watch and phone'),
-        '<div class="card-subtitle">' + tr('The time of the evening reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
+        '<div class="card-subtitle">' + tr('The time of the reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
 
@@ -2629,7 +2671,7 @@
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + (phone ? settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) : '') + look + data +
+      '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data +
       (rows.length > 0 ? settingsCard(tr('Delete and start over'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
@@ -2896,7 +2938,8 @@
     if (target) target.classList.add('tour-target');
     var html = '<section class="tour-card" aria-label="' + tr('Guided tour') + '"><div class="tour-top"><span>' + tr('{n} of {total}', { n: n + 1, total: TOUR.length }) + '</span>' +
       (n < TOUR.length - 1 ? '<button type="button" class="btn btn-sm" data-action="tour-end">' + (isFirstRun() ? tr('Skip') : tr('Close')) + '</button>' : '') + '</div>' +
-      '<h2 id="tour-title" tabindex="-1">' + tr(step.title) + '</h2><p>' + tr(step.text) + '</p>' +
+      '<h2 id="tour-title" tabindex="-1">' + tr(step.title) + '</h2><p>' + tr(step.text) +
+      (phone && step.target === '.mood-card' ? ' ' + tr('With a watch or band the sleep fills in by itself: turn it on in Settings (⚙).') : '') + '</p>' +
       '<div class="tour-foot">' + (n > 0 ? '<button type="button" class="btn" data-action="tour-step" data-delta="-1">' + tr('Back') + '</button>' : '') +
       (n < TOUR.length - 1
         ? '<button type="button" class="btn btn-solid" data-action="tour-step" data-delta="1">' + tr('Next') + '</button>'
@@ -4032,6 +4075,9 @@
       removeDetail(getItemById(el.getAttribute('data-id')));
     } else if (action === 'close-settings') {
       showTab(state.previousTab);
+    } else if (action === 'see-sources') {
+      showTab('settings');
+      document.getElementById('phone-sources').scrollIntoView();
     } else if (action === 'phone-settings') {
       phone.openSettings();
     } else if (action === 'remind-at') {
