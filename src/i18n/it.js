@@ -379,6 +379,7 @@
     'Mood the day after': 'Umore il giorno dopo',
 
     /* Stats: impacts */
+    'A link is shown as clear only when chance would rarely give it, among all the comparisons made here. Something else may still explain it.': 'Un legame è mostrato come chiaro solo se il caso lo darebbe di rado, tra tutti i confronti fatti qui. Può comunque dipendere da altro.',
     'Average on days with and without each factor. It shows what goes together, not what causes what': 'Media dei giorni con e senza ogni fattore. Mostra cosa va insieme, non cosa causa cosa',
     'How': 'Confronta',
     'All factors': 'Tutti i fattori',
@@ -509,6 +510,15 @@
     'Mood and sleep are always there. A short list is easier to keep up, and you can change it any time.': 'Umore e sonno ci sono sempre. Una lista corta è più facile da seguire, e puoi cambiarla quando vuoi.',
     'Removing an item does not delete the days already logged.': 'Togliere una voce non cancella i giorni già segnati.',
     'Welcome!': 'Ciao!',
+    'The days saved here could not be read.': 'I giorni salvati qui non si potevano leggere.',
+    'They are back from the last sync.': 'Sono tornati dall’ultima sincronizzazione.',
+    'They are back as they were when you opened the app on {date}: check the last ones.': 'Sono tornati come erano quando hai aperto l’app il {date}: controlla gli ultimi.',
+    'If you have a backup, restore it from the settings. The unreadable file is kept aside: download it before deleting it.': 'Se hai un backup, ripristinalo dalle impostazioni. Il file illeggibile è messo da parte: scaricalo prima di eliminarlo.',
+    'Check your days': 'Controlla i tuoi giorni',
+    'Download the unreadable file': 'Scarica il file illeggibile',
+    'Unreadable file': 'File illeggibile',
+    'Delete the unreadable file? It cannot be undone.': 'Eliminare il file illeggibile? Non si può annullare.',
+    'Download': 'Scarica',
     'A minute a day to log how it went, and in time you see what goes with your better days.': 'Un minuto al giorno per segnare com’è andata, e col tempo vedi cosa accompagna i giorni migliori.',
     'Habits to keep, and things to avoid': 'Abitudini da tenere e cose da evitare',
     'Mood, sleep and, if you want, symptoms': 'Umore, sonno e, se vuoi, sintomi',

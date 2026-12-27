@@ -236,7 +236,8 @@
   function generateDemoDataset(anchorDateStr, days) {
     var totalDays = typeof days === 'number' && days > 0 ? days : 30;
     var anchor = anchorDateStr || formatYMDLocal(new Date());
-    var rand = mulberry32(20261273); // chosen so that no good habit seems to do harm, whatever day of the week it is
+    // Chosen so that, whatever day of the week it is, the links that look clear are true: those written in DEMO_HABITS.
+    var rand = mulberry32(20286309);
     var updatedAt = new Date().toISOString();
     var dailyCore = [];
     var dailyLog = [];

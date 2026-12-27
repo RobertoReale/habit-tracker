@@ -5,6 +5,7 @@
 
 # Files exported from the app
 tracker_backup_*.json
+tracker_unreadable_*.txt
 tracker_demo_*.json
 tracker_export_*.csv
 habit-tracker*_20*.csv

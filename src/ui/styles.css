@@ -1059,6 +1059,7 @@ a {
 
 .text-input,
 .select-input {
+  max-width: 100%;
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1310,7 +1311,7 @@ a {
 
 .stats-grid-2 {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -1380,6 +1381,13 @@ a {
 }
 
 .impact-name,
+.factor-line > span,
+.activity-line strong,
+.goal-name,
+.list-item-title,
+.metric-label,
+.pill-badge,
+.card-subtitle,
 .kpi-label,
 .kpi-sub,
 .card-title,
@@ -1424,6 +1432,7 @@ a {
 }
 
 .diverge-fill {
+  background: var(--text-dim);
   position: absolute;
   top: 0;
   bottom: 0;

@@ -51,16 +51,76 @@
   // Two groups of that size: below it no link can be clear.
   var MIN_DAYS_FOR_LINKS = 10;
 
+  // Of the links shown as clear, about how many may still be chance.
+  var FALSE_LINKS = 0.05;
+
+  /** How likely chance alone is to give a difference of `t` standard errors or more, with few days too (Student's t). */
+  function chanceOf(t, free) {
+    // The same place on the normal curve (Wallace), then its two tails.
+    var z = (8 * free + 1) / (8 * free + 3) * Math.sqrt(free * Math.log(1 + t * t / free));
+    var x = z / Math.SQRT2;
+    var k = 1 / (1 + x / 2);
+    var tail = [1.00002368, 0.37409196, 0.09678418, -0.18628806, 0.27886807, -1.13520398, 1.48851587, -0.82215223, 0.17087277]
+      .reduceRight(function (sum, c) { return (sum + c) * k; }, 0);
+    return Math.min(1, k * Math.exp(-x * x - 1.26551223 + tail));
+  }
+
+  /** How much each day looks like the one before, 0-1. `values` are distances from their average. */
+  function persistence(days, values) {
+    var squares = 0;
+    var products = 0;
+    var pairs = 0;
+    for (var i = 0; i < days.length; i++) {
+      squares += values[i] * values[i];
+      if (i === 0 || days[i].at !== days[i - 1].at + 1) continue;
+      products += values[i] * values[i - 1];
+      pairs++;
+    }
+    if (pairs < 5 || squares === 0) return 0;
+    var r = products / pairs / (squares / days.length);
+    return Math.max(0, Math.min(0.9, r + (1 + 3 * r) / pairs)); // on few days it always comes out too small
+  }
+
   /**
-   * Whether a difference between two groups of days is more than chance. With about twenty comparisons at a
-   * time, a small difference on few days would often look like a link, so it takes 2.33 standard errors with
-   * many days (once in fifty by chance) and more with few, like Student's t.
-   * @param {number} spread the variance of the values inside the two groups
+   * The average of a value on the days with something and on those without it, and how likely chance alone is to put
+   * them that far apart. A bad week often comes with a habit that is on hold for a week: when both last for days,
+   * those days say less than as many days apart, so they count for fewer.
+   * @param {Array<{at: number, isWith: boolean, value: number}>} days in order; `at` is dayNumber()
    */
-  function isClearDifference(difference, spread, nA, nB) {
-    var free = Math.max(1, nA + nB - 2);
-    var errors = 2.33 * (1 + 1.7 / free + 3 / (free * free));
-    return Math.abs(difference) > 0 && Math.abs(difference) >= errors * Math.sqrt(spread * (1 / nA + 1 / nB));
+  function compareDays(days) {
+    var n = { true: 0, false: 0 };
+    var sum = { true: 0, false: 0 };
+    days.forEach(function (d) {
+      n[d.isWith]++;
+      sum[d.isWith] += d.value;
+    });
+    var out = {
+      nWith: n.true, nWithout: n.false, meanWith: sum.true / n.true, meanWithout: sum.false / n.false,
+      lowSample: n.true < MIN_GROUP || n.false < MIN_GROUP, chance: 1, isClear: false
+    };
+    if (n.true === 0 || n.false === 0) return out;
+    var share = n.true / days.length;
+    var left = days.map(function (d) { return d.value - (d.isWith ? out.meanWith : out.meanWithout); });
+    var both = persistence(days, left) * persistence(days, days.map(function (d) { return (d.isWith ? 1 : 0) - share; }));
+    var worth = days.length * (1 - both) / (1 + both);
+    var squares = left.reduce(function (total, v) { return total + v * v; }, 0);
+    // Answers are whole numbers: ten days all the same do not mean that nothing ever varies.
+    var spread = Math.max(1 / 12, squares / Math.max(1, days.length - 2));
+    var error = Math.sqrt(spread * (1 / n.true + 1 / n.false) * days.length / worth);
+    out.chance = chanceOf(Math.abs(out.meanWith - out.meanWithout) / error, Math.max(1, worth - 2));
+    return out;
+  }
+
+  /**
+   * Decides which of these comparisons are clear. Twenty at a time would always show something: the more there are, the
+   * further from chance each one has to be (Benjamini and Hochberg), so somebody whose habits change nothing sees a
+   * link about once in twenty times, or in ten when good and bad spells last for long.
+   */
+  function markClear(comparisons) {
+    var ranked = comparisons.filter(function (c) { return !c.lowSample; }).sort(function (a, b) { return a.chance - b.chance; });
+    var count = 0;
+    ranked.forEach(function (c, i) { if (c.chance <= FALSE_LINKS * (i + 1) / ranked.length) count = i + 1; });
+    comparisons.forEach(function (c) { c.isClear = ranked.indexOf(c) !== -1 && ranked.indexOf(c) < count; });
   }
 
   function isDoubtful(factor) {
@@ -88,6 +148,10 @@
     return (root.TrackerI18n || require('./i18n.js')).decimal(value);
   }
 
+  function duration(hours) {
+    return (root.TrackerI18n || require('./i18n.js')).duration(hours);
+  }
+
   /** @param {number} m 1-12 */
   function monthName(m) {
     return tr(MONTH_NAMES[m - 1]);
@@ -95,6 +159,17 @@
 
   function monthShort(m) {
     return monthName(m).slice(0, 3);
+  }
+
+  /** A number of the log. 0 there is "no answer", so a zero somebody wrote is -1, like a habit not done. null without an answer. */
+  function loggedNumber(v) {
+    var n = Number(v) || 0;
+    return n === 0 ? null : Math.max(0, n);
+  }
+
+  /** The way back, for a number typed or '' to clear it. */
+  function numberToLog(v) {
+    return !hasValue(v) ? 0 : Number(v) === 0 ? -1 : Number(v);
   }
 
   function hasValue(v) {
@@ -131,6 +206,29 @@
     var dt = new Date(parsed.date.getTime());
     dt.setDate(dt.getDate() + delta);
     return formatYMD(dt);
+  }
+
+  /** Days one after the other have numbers one after the other. */
+  function dayNumber(ymd) {
+    return Math.round(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10))) / 86400000);
+  }
+
+  function median(values) {
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length === 0 ? null : sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  /** Whether that day is above the usual, the median of these days: { limit, test(day) }, or null without values. */
+  function aboveUsual(dates, read) {
+    var limit = median(dates.map(read).filter(function (v) { return v !== null; }));
+    return limit === null ? null : {
+      limit: Math.round(limit * 100) / 100,
+      test: function (d) {
+        var v = read(d);
+        return v === null ? null : v > limit;
+      }
+    };
   }
 
   function listDatesBetween(startYMD, endYMD) {
@@ -1055,10 +1153,14 @@
     };
   }
 
+  /**
+   * What goes with better and worse days. All the factors are always compared, also when only one kind is asked for:
+   * otherwise the same link would be clear or not depending on the filter.
+   */
   function computeImpacts(params) {
     var p = params || {};
     var dates = p.dates || [];
-    var factorCategory = p.factorCategory || 'habits';
+    var factorCategory = p.factorCategory || 'all';
     var outcomeTarget = p.outcomeTarget || 'mood';
     var lagDays = p.lagDays === 1 ? 1 : 0;
     var configItems = p.configItems || [];
@@ -1128,31 +1230,25 @@
 
     var predictors = [];
 
-    if (factorCategory === 'habits' || factorCategory === 'all') {
-      var habitItems = getFilteredItems(configItems, {
-        block: 'habits',
-        includeHidden: includeHidden,
-        includeChildren: true
+    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: true }).forEach(function (item) {
+      predictors.push({
+        id: item.item_id,
+        label: item.name,
+        category: 'habits',
+        evalDay: itemPredicate(item.item_id)
       });
-      habitItems.forEach(function (item) {
-        predictors.push({
-          id: item.item_id,
-          label: item.name,
-          category: 'habits',
-          evalDay: itemPredicate(item.item_id)
-        });
-      });
-    }
+    });
 
     // On the same day the symptoms are what the total is made of.
-    if ((factorCategory === 'symptoms' || factorCategory === 'all') && !(lagDays === 0 && outcomeTarget === 'symptom_index')) {
+    if (!(lagDays === 0 && outcomeTarget === 'symptom_index')) {
       var symItems = getFilteredItems(configItems, {
         block: 'symptoms',
         includeHidden: includeHidden,
         includeChildren: true
       });
       symItems.forEach(function (item) {
-        if (lagDays === 0 && item.item_id === outcomeTarget) return;
+        // A detail is there only with its symptom: that is not a discovery.
+        if (lagDays === 0 && (item.item_id === outcomeTarget || item.parent_id === outcomeTarget || (targetItem && targetItem.parent_id === item.item_id))) return;
         predictors.push({
           id: item.item_id,
           label: item.parent_id && byId[item.parent_id]
@@ -1164,183 +1260,87 @@
       });
     }
 
-    if (factorCategory === 'sleep' || factorCategory === 'all') {
-      var sleepBuckets = [
-        { id: 'sleep_lt_6', label: tr('Sleep') + ' < 6h', test: function (h) { return h < 6; } },
-        { id: 'sleep_6_7', label: tr('Sleep') + ' 6–7h', test: function (h) { return h >= 6 && h < 7; } },
-        { id: 'sleep_7_8', label: tr('Sleep') + ' 7–8h', test: function (h) { return h >= 7 && h <= 8; } },
-        { id: 'sleep_gt_8', label: tr('Sleep') + ' > 8h', test: function (h) { return h > 8; } }
-      ];
-      sleepBuckets.forEach(function (sb) {
-        predictors.push({
-          id: sb.id,
-          label: sb.label,
-          category: 'sleep',
-          evalDay: function (d) {
-            var core = coreMap[d];
-            if (!core || !hasValue(core.sleep_hours)) return null;
-            var hrs = Number(core.sleep_hours);
-            if (Number.isNaN(hrs)) return null;
-            return sb.test(hrs);
-          }
-        });
+    [
+      { id: 'sleep_lt_6', label: tr('Sleep') + ' < 6h', test: function (h) { return h < 6; } },
+      { id: 'sleep_6_7', label: tr('Sleep') + ' 6–7h', test: function (h) { return h >= 6 && h < 7; } },
+      { id: 'sleep_7_8', label: tr('Sleep') + ' 7–8h', test: function (h) { return h >= 7 && h <= 8; } },
+      { id: 'sleep_gt_8', label: tr('Sleep') + ' > 8h', test: function (h) { return h > 8; } }
+    ].forEach(function (sb) {
+      predictors.push({
+        id: sb.id,
+        label: sb.label,
+        category: 'sleep',
+        evalDay: function (d) {
+          var hours = coreNumber(d, 'sleep_hours');
+          return hours === null ? null : sb.test(hours);
+        }
       });
+    });
+
+    function coreNumber(d, field) {
+      var core = coreMap[d];
+      return core && hasValue(core[field]) && !Number.isNaN(Number(core[field])) ? Number(core[field]) : null;
     }
 
-    // Metrics added by the user: days above their own median against the others.
-    if (factorCategory === 'metrics' || factorCategory === 'all') {
-      getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden })
-        .filter(function (item) { return item.item_id !== 'met_screen'; })
-        .forEach(function (item) {
-          if (item.input_type !== 'number') {
-            predictors.push({
-              id: item.item_id,
-              label: item.name,
-              category: 'metrics',
-              evalDay: itemPredicate(item.item_id)
-            });
-            return;
-          }
-          var recorded = dates
-            .map(function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); })
-            .filter(function (v) { return v > 0; })
-            .sort(function (a, b) { return a - b; });
-          if (recorded.length === 0) return;
-          var mid = Math.floor(recorded.length / 2);
-          var median = recorded.length % 2 ? recorded[mid] : (recorded[mid - 1] + recorded[mid]) / 2;
-          predictors.push({
-            id: item.item_id,
-            label: item.name + ' > ' + decimal(Math.round(median * 100) / 100),
-            category: 'metrics',
-            evalDay: function (d) {
-              var v = Number((logMap[d] && logMap[d][item.item_id]) || 0);
-              return v > 0 ? v > median : null;
-            }
-          });
-        });
+    /** A number: the days above the usual for this person against the others. */
+    function addNumber(id, category, name, read, show) {
+      var above = aboveUsual(dates, read);
+      if (above) predictors.push({ id: id, label: name + ' > ' + show(above.limit), category: category, evalDay: above.test });
     }
+
+    getFilteredItems(configItems, { block: 'metrics', includeHidden: includeHidden })
+      .filter(function (item) { return item.item_id !== 'met_screen'; })
+      .forEach(function (item) {
+        if (item.input_type === 'number') {
+          addNumber(item.item_id, 'metrics', item.name, function (d) { return loggedNumber((logMap[d] || {})[item.item_id]); }, decimal);
+          return;
+        }
+        predictors.push({ id: item.item_id, label: item.name, category: 'metrics', evalDay: itemPredicate(item.item_id) });
+      });
 
     var screenCfg = byId['met_screen'];
-    if (screenCfg && (screenCfg.active || includeHidden) && (factorCategory === 'screen_hours' || factorCategory === 'all')) {
+    if (screenCfg && (screenCfg.active || includeHidden)) {
+      var readScreen = function (d) { return coreNumber(d, 'screen_hours'); };
       if (screenCfg.input_type === 'boolean') {
         predictors.push({
           id: 'screen_bool_yes',
           label: screenCfg.name + ': ' + tr('Yes'),
           category: 'screen_hours',
-          evalDay: function (d) {
-            var core = coreMap[d];
-            if (!core || !hasValue(core.screen_hours)) return null;
-            return Number(core.screen_hours) > 0;
-          }
+          evalDay: function (d) { return readScreen(d) === null ? null : readScreen(d) > 0; }
         });
       } else {
-        predictors.push({
-          id: 'screen_low',
-          label: screenCfg.name + ' ≤ 1h',
-          category: 'screen_hours',
-          evalDay: function (d) {
-            var core = coreMap[d];
-            if (!core || !hasValue(core.screen_hours)) return null;
-            return Number(core.screen_hours) <= 1;
-          }
-        });
-        predictors.push({
-          id: 'screen_high',
-          label: screenCfg.name + ' > 1h',
-          category: 'screen_hours',
-          evalDay: function (d) {
-            var core = coreMap[d];
-            if (!core || !hasValue(core.screen_hours)) return null;
-            return Number(core.screen_hours) > 1;
-          }
-        });
+        addNumber('screen_high', 'screen_hours', screenCfg.name, readScreen, duration);
       }
     }
 
-    var evaluatedOutcomeDays = 0;
-    for (var di = 0; di < dates.length; di++) {
-      var dOutCheck = lagDays === 1 ? addDays(dates[di], 1) : dates[di];
-      if (readOutcome(dOutCheck) !== null) evaluatedOutcomeDays++;
-    }
+    var outcomes = dates.map(function (d) { return readOutcome(lagDays === 1 ? addDays(d, 1) : d); });
+    var evaluatedOutcomeDays = outcomes.filter(function (v) { return v !== null; }).length;
+    var numbers = dates.map(dayNumber);
+    // From the worst to the best the outcome can be: the length of the bars.
+    var range = outcomeTarget === 'mood' ? 4 : maxScale;
 
     var results = [];
-    for (var pi = 0; pi < predictors.length; pi++) {
-      var pred = predictors[pi];
-      var sumWith = 0;
-      var nWith = 0;
-      var sumWithout = 0;
-      var nWithout = 0;
-      var squares = 0;
-
-      for (var dIdx = 0; dIdx < dates.length; dIdx++) {
-        var dIn = dates[dIdx];
-        var dOut = lagDays === 1 ? addDays(dIn, 1) : dIn;
-        var outVal = readOutcome(dOut);
-        if (outVal === null) continue;
-        var flag = pred.evalDay(dIn);
-        if (flag === null) continue;
-        squares += outVal * outVal;
-        if (flag) {
-          sumWith += outVal;
-          nWith++;
-        } else {
-          sumWithout += outVal;
-          nWithout++;
-        }
-      }
-
-      if (nWith === 0 || nWithout === 0) continue;
-
-      var meanWith = sumWith / nWith;
-      var meanWithout = sumWithout / nWithout;
-      var deltaAbs = meanWith - meanWithout;
-      var spread = Math.max(0, squares - nWith * meanWith * meanWith - nWithout * meanWithout * meanWithout) / Math.max(1, nWith + nWithout - 2);
-
-      // With a baseline close to zero the percentage would explode: the share of the scale is
-      // used for sorting only, and the interface shows points.
-      var pctIsMeaningful = outcomeTarget === 'mood' || meanWithout >= 0.25;
-      var deltaPct;
-      if (outcomeTarget === 'mood') {
-        deltaPct = meanWithout > 0 ? ((meanWith - meanWithout) / meanWithout) * 100 : 0;
-      } else if (meanWithout >= 0.25) {
-        deltaPct = ((meanWith - meanWithout) / meanWithout) * 100;
-        if (deltaPct > 200) deltaPct = 200;
-        if (deltaPct < -200) deltaPct = -200;
-      } else {
-        deltaPct = ((meanWith - meanWithout) / maxScale) * 100;
-      }
-
-      var isImprovement = null;
-      if (Math.abs(deltaAbs) >= 0.005) {
-        isImprovement = higherIsBetter ? deltaAbs > 0 : deltaAbs < 0;
-      }
-
-      var orientedEffectPct = higherIsBetter ? deltaPct : -deltaPct;
-
-      results.push({
-        id: pred.id,
-        label: pred.label,
-        category: pred.category,
-        nWith: nWith,
-        nWithout: nWithout,
-        meanWith: meanWith,
-        meanWithout: meanWithout,
-        deltaAbs: deltaAbs,
-        deltaPct: deltaPct,
-        pctIsMeaningful: pctIsMeaningful,
-        orientedEffectPct: orientedEffectPct,
-        isImprovement: isImprovement,
-        lowSample: nWith < MIN_GROUP || nWithout < MIN_GROUP,
-        isClear: isClearDifference(deltaAbs, spread, nWith, nWithout)
+    predictors.forEach(function (pred) {
+      var days = [];
+      dates.forEach(function (d, i) {
+        var isWith = outcomes[i] === null ? null : pred.evalDay(d);
+        if (isWith !== null) days.push({ at: numbers[i], isWith: isWith, value: outcomes[i] });
       });
-    }
+      var found = compareDays(days);
+      if (found.nWith === 0 || found.nWithout === 0) return;
+      var deltaAbs = found.meanWith - found.meanWithout;
+      results.push(Object.assign({ id: pred.id, label: pred.label, category: pred.category }, found, {
+        deltaAbs: deltaAbs,
+        effect: (higherIsBetter ? 1 : -1) * deltaAbs / range, // -1 to 1, above zero when it goes better
+        isImprovement: Math.abs(deltaAbs) < 0.005 ? null : higherIsBetter ? deltaAbs > 0 : deltaAbs < 0
+      }));
+    });
+    markClear(results);
 
     // Comparisons with little data go last: the most extreme, but also the least reliable.
-    results.sort(function (a, b) {
+    results = results.filter(function (f) { return factorCategory === 'all' || f.category === factorCategory; }).sort(function (a, b) {
       if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
-      var diff = Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
-      if (Math.abs(diff) > 0.01) return diff;
-      return Math.abs(b.deltaAbs) - Math.abs(a.deltaAbs);
+      return Math.abs(b.effect) - Math.abs(a.effect);
     });
 
     return {
@@ -1529,43 +1529,10 @@
       };
     });
 
-    var impHab = computeImpacts({
-      dates: dates,
-      factorCategory: 'habits',
-      outcomeTarget: 'symptom_index',
-      lagDays: 0,
-      configItems: configItems,
-      coreMap: coreMap,
-      logMap: logMap,
-      includeHidden: includeHidden
-    });
-    var impSleep = computeImpacts({
-      dates: dates,
-      factorCategory: 'sleep',
-      outcomeTarget: 'symptom_index',
-      lagDays: 0,
-      configItems: configItems,
-      coreMap: coreMap,
-      logMap: logMap,
-      includeHidden: includeHidden
-    });
-    var impScreen = computeImpacts({
-      dates: dates,
-      factorCategory: 'screen_hours',
-      outcomeTarget: 'symptom_index',
-      lagDays: 0,
-      configItems: configItems,
-      coreMap: coreMap,
-      logMap: logMap,
-      includeHidden: includeHidden
-    });
-
-    var combinedFactors = impHab.factors.concat(impSleep.factors, impScreen.factors).filter(function (f) {
-      return !f.lowSample && f.isClear && f.isImprovement !== null;
-    });
-    combinedFactors.sort(function (a, b) {
-      return Math.abs(b.orientedEffectPct) - Math.abs(a.orientedEffectPct);
-    });
+    var topFactors = computeImpacts({
+      dates: dates, factorCategory: 'all', outcomeTarget: 'symptom_index', lagDays: 0,
+      configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+    }).factors.filter(function (f) { return f.isClear && f.isImprovement !== null && f.category !== 'metrics'; });
 
     return {
       compiledCount: compiledDates.length,
@@ -1573,7 +1540,7 @@
       symptomFreePct: compiledDates.length > 0 ? Math.round((symptomFreeDays / compiledDates.length) * 100) : 0,
       confirmedNoneDays: confirmedNoneDays,
       breakdown: breakdown,
-      topFactors: combinedFactors.slice(0, 6),
+      topFactors: topFactors.slice(0, 6),
       hasEnoughData: compiledDates.length >= 2,
       missingDays: Math.max(0, 2 - compiledDates.length)
     };
@@ -1680,7 +1647,7 @@
     };
   }
 
-  /** Month by month and overall averages of the days that have a value. Zero means "nothing noted". */
+  /** Month by month and overall averages of the days that have a value. */
   function averageByMonth(values) {
     var months = {};
     values.forEach(function (v) {
@@ -1722,8 +1689,7 @@
     }
     function fromLog(id) {
       return function (d) {
-        var v = Number((logMap[d] && logMap[d][id]) || 0);
-        return v > 0 ? v : null;
+        return loggedNumber((logMap[d] || {})[id]);
       };
     }
     function valuesOn(days, read) {
@@ -1872,21 +1838,24 @@
           var c = coreMap[prevD];
           return c && hasValue(c.sleep_hours) ? Number(c.sleep_hours) < 6 : null;
         }
-      },
-      {
-        id: 'risk_high_screen',
-        label: (byId['met_screen'] ? byId['met_screen'].name : tr('Screen time')) +
-          (byId['met_screen'] && byId['met_screen'].input_type === 'boolean' ? ': ' + tr('Yes') : ' > ' + decimal(1.5) + 'h'),
-        type: 'trigger',
-        evalFn: function (d) {
-          var c = coreMap[d];
-          if (!c || !hasValue(c.screen_hours)) return null;
-          var screenCfg = byId['met_screen'];
-          if (screenCfg && screenCfg.input_type === 'boolean') return Number(c.screen_hours) > 0;
-          return Number(c.screen_hours) > 1.5;
-        }
       }
     ];
+
+    var screenCfg = byId['met_screen'];
+    var screenOf = function (d) {
+      var c = coreMap[d];
+      return c && hasValue(c.screen_hours) ? Number(c.screen_hours) : null;
+    };
+    var usualScreen = aboveUsual(compiledDates, screenOf);
+    if (usualScreen) {
+      var isTick = screenCfg && screenCfg.input_type === 'boolean';
+      candidateRisks.push({
+        id: 'risk_high_screen',
+        label: (screenCfg ? screenCfg.name : tr('Screen time')) + (isTick ? ': ' + tr('Yes') : ' > ' + duration(usualScreen.limit)),
+        type: 'trigger',
+        evalFn: isTick ? function (d) { return screenOf(d) === null ? null : screenOf(d) > 0; } : usualScreen.test
+      });
+    }
 
     getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
       if (isAvoid(habit)) {
@@ -1936,114 +1905,62 @@
     });
 
     var triggerFactors = [];
-    if (episodeDates.length > 0 && calmDates.length > 0) {
-      for (var ri = 0; ri < candidateRisks.length; ri++) {
-        var rf = candidateRisks[ri];
-        var epTrue = 0;
-        var epValid = 0;
-        var calmTrue = 0;
-        var calmValid = 0;
-
-        for (var eIdx = 0; eIdx < episodeDates.length; eIdx++) {
-          var ev = rf.evalFn(episodeDates[eIdx]);
-          if (ev !== null) {
-            epValid++;
-            if (ev) epTrue++;
-          }
-        }
-        for (var cIdx = 0; cIdx < calmDates.length; cIdx++) {
-          var cv = rf.evalFn(calmDates[cIdx]);
-          if (cv !== null) {
-            calmValid++;
-            if (cv) calmTrue++;
-          }
-        }
-
-        if (epValid === 0 || calmValid === 0 || epTrue === 0) continue;
-
-        var pctInEpisodes = Math.round((epTrue / epValid) * 100);
-        var pctInCalm = Math.round((calmTrue / calmValid) * 100);
-        var diffPct = pctInEpisodes - pctInCalm;
-        if (diffPct <= 0) continue;
-
-        var totalPresent = epTrue + calmTrue;
-        var share = totalPresent / (epValid + calmValid);
-
-        triggerFactors.push({
-          id: rf.id,
-          label: rf.label,
-          type: rf.type,
-          epTrue: epTrue,
-          epValid: epValid,
-          calmTrue: calmTrue,
-          calmValid: calmValid,
-          pctInEpisodes: pctInEpisodes,
-          pctInCalm: pctInCalm,
-          diffPct: diffPct,
-          lowSample: totalPresent < MIN_GROUP || epValid < MIN_GROUP || calmValid < MIN_GROUP,
-          isClear: isClearDifference(epTrue / epValid - calmTrue / calmValid, share * (1 - share), epValid, calmValid)
-        });
-      }
-
-      triggerFactors.sort(function (a, b) {
-        if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
-        if (b.diffPct !== a.diffPct) return b.diffPct - a.diffPct;
-        return b.pctInEpisodes - a.pctInEpisodes;
+    candidateRisks.forEach(function (rf) {
+      var days = [];
+      compiledDates.forEach(function (d) {
+        var isThere = rf.evalFn(d);
+        if (isThere !== null) days.push({ at: dayNumber(d), isWith: Number((logMap[d] || {})[symptomId] || 0) > 0, value: isThere ? 1 : 0 });
       });
-    }
+      var found = compareDays(days);
+      if (found.nWith === 0 || found.nWithout === 0) return;
+      var present = days.filter(function (d) { return d.value; }).length;
+      var pctInEpisodes = Math.round(found.meanWith * 100);
+      var pctInCalm = Math.round(found.meanWithout * 100);
+      triggerFactors.push({
+        id: rf.id,
+        label: rf.label,
+        type: rf.type,
+        isDetail: Boolean(byId[rf.id]) && byId[rf.id].parent_id === symptomId,
+        epTrue: Math.round(found.meanWith * found.nWith),
+        epValid: found.nWith,
+        calmTrue: Math.round(found.meanWithout * found.nWithout),
+        calmValid: found.nWithout,
+        pctInEpisodes: pctInEpisodes,
+        pctInCalm: pctInCalm,
+        diffPct: pctInEpisodes - pctInCalm,
+        chance: found.chance,
+        lowSample: found.lowSample || present < MIN_GROUP
+      });
+    });
+    // Its own details are there only with it: apart, or they would make the others look clearer than they are.
+    [true, false].forEach(function (isDetail) {
+      markClear(triggerFactors.filter(function (f) { return f.isDetail === isDetail; }));
+    });
+    triggerFactors = triggerFactors.filter(function (f) { return f.diffPct > 0; }).sort(function (a, b) {
+      if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
+      return b.diffPct - a.diffPct || b.pctInEpisodes - a.pctInEpisodes;
+    });
 
     // Protective factors (same day and next day)
     var protectiveFactors = [];
-    var protectConfigs = [
-      { category: 'habits', lagDays: 0, lagLabel: 'Same day' },
-      { category: 'habits', lagDays: 1, lagLabel: 'Next day' },
-      { category: 'sleep', lagDays: 0, lagLabel: 'Last night' },
-      { category: 'sleep', lagDays: 1, lagLabel: 'Next day' },
-      { category: 'screen_hours', lagDays: 0, lagLabel: 'Same day' }
-    ];
-
-    var seenProt = {};
-    for (var pc = 0; pc < protectConfigs.length; pc++) {
-      var cfg = protectConfigs[pc];
-      var imp = computeImpacts({
-        dates: dates,
-        factorCategory: cfg.category,
-        outcomeTarget: symptomId,
-        lagDays: cfg.lagDays,
-        configItems: configItems,
-        coreMap: coreMap,
-        logMap: logMap,
-        includeHidden: includeHidden
-      });
-      for (var fi = 0; fi < imp.factors.length; fi++) {
-        var f = imp.factors[fi];
-        if (!f.isImprovement) continue;
+    [0, 1].forEach(function (lagDays) {
+      computeImpacts({
+        dates: dates, factorCategory: 'all', outcomeTarget: symptomId, lagDays: lagDays,
+        configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+      }).factors.forEach(function (f) {
         // Short sleep is never listed as protective
-        if (f.id === 'sleep_lt_6') continue;
-        var key = f.id + '_' + cfg.lagDays;
-        if (seenProt[key]) continue;
-        seenProt[key] = true;
-        protectiveFactors.push({
-          id: f.id,
-          label: f.label,
-          lagDays: cfg.lagDays,
-          lagLabel: cfg.lagLabel,
-          meanWith: f.meanWith,
-          meanWithout: f.meanWithout,
-          deltaPct: f.deltaPct,
-          pctIsMeaningful: f.pctIsMeaningful,
-          orientedEffectPct: f.orientedEffectPct,
-          nWith: f.nWith,
-          nWithout: f.nWithout,
-          lowSample: f.lowSample,
-          isClear: f.isClear
-        });
-      }
-    }
+        if (!f.isImprovement || f.id === 'sleep_lt_6') return;
+        if (f.category !== 'habits' && f.category !== 'sleep' && !(f.category === 'screen_hours' && lagDays === 0)) return;
+        protectiveFactors.push(Object.assign({}, f, {
+          lagDays: lagDays,
+          lagLabel: lagDays === 1 ? 'Next day' : f.category === 'sleep' ? 'Last night' : 'Same day'
+        }));
+      });
+    });
 
     protectiveFactors.sort(function (a, b) {
       if (isDoubtful(a) !== isDoubtful(b)) return isDoubtful(a) ? 1 : -1;
-      return b.orientedEffectPct - a.orientedEffectPct;
+      return b.effect - a.effect;
     });
 
     // Episode log (most recent first)
@@ -2459,7 +2376,7 @@
     obj.configItems.forEach(function (v, i) {
       var id = v && v.item_id ? String(v.item_id) : '';
       if (!id || ids[id]) return;
-      ids[id] = v.block || 'habits';
+      ids[id] = true;
       config.push({
         item_id: id,
         name: String(v.name || id),
@@ -2476,6 +2393,10 @@
         daily_goal: numberInRange(v.daily_goal, 0, 100000)
       });
     });
+
+    // -1 is "not done" for a habit and zero for a number, see loggedNumber.
+    var takesNo = {};
+    config.forEach(function (v) { takesNo[v.item_id] = v.block === 'habits' || v.input_type === 'number'; });
 
     var days = {};
     var coreByDate = {};
@@ -2501,7 +2422,7 @@
     obj.dailyLog.forEach(function (l) {
       if (!l || !parseYMD(l.date) || !ids[l.item_id]) return;
       var val = Number(l.value);
-      if (!Number.isFinite(val) || val === 0 || (val < 0 && ids[l.item_id] !== 'habits')) return;
+      if (!Number.isFinite(val) || val === 0 || (val < 0 && !takesNo[l.item_id])) return;
       if (val < 0) val = -1;
       days[l.date] = true;
       logByKey[l.date + '|' + l.item_id] = {
@@ -2640,6 +2561,9 @@
     symptomTime: symptomTime,
     withSymptomTime: withSymptomTime,
     hasValue: hasValue,
+    loggedNumber: loggedNumber,
+    numberToLog: numberToLog,
+    chanceOf: chanceOf,
     parseYMD: parseYMD,
     formatYMD: formatYMD,
     todayYMD: todayYMD,

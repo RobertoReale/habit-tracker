@@ -1,0 +1,431 @@
+  /* ================= VIEW 1: TODAY ================= */
+
+  var ICON_YES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>';
+  var ICON_NO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
+  /** Answer for a habit: >0 done, -1 explicitly not done, 0 no answer. */
+  function habitValue(itemId, ymd) {
+    return Number((state.logMap[ymd] && state.logMap[ymd][itemId]) || 0);
+  }
+
+  /** Tap after tap: empty → ✓ → ✗ → empty (scales go through 1, 2, 3). The good answer comes first, so to avoid it is ✗. */
+  function nextHabitValue(item, value) {
+    if (Analytics.isAvoid(item)) return value === 0 ? -1 : value < 0 ? 1 : item.input_type === 'scale_0_3' && value < 3 ? value + 1 : 0;
+    if (value < 0) return 0;
+    if (item.input_type === 'scale_0_3') return value < 3 ? value + 1 : -1;
+    return value === 0 ? 1 : -1;
+  }
+
+  function isScale(item) {
+    return Boolean(item) && Analytics.scaleMax(item) > 1;
+  }
+
+  /** Eleven values are too many to reach tap after tap: the 0-10 scale opens a number pad. */
+  function usesPad(item) {
+    return Boolean(item) && item.input_type === 'scale_0_10';
+  }
+
+  function habitMark(item, value) {
+    if (value < 0) return ICON_NO;
+    if (value === 0) return '';
+    return isScale(item) ? String(value) : ICON_YES;
+  }
+
+  /** ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week. */
+  function habitClass(item, value) {
+    return value === 0 ? '' : Analytics.isGood(item, value) ? ' yes' : Analytics.isAvoid(item) && item.weekly_goal ? ' some' : ' no';
+  }
+
+  function habitAnswerText(item, value) {
+    if (value < 0 && Analytics.isAvoid(item)) return tr('avoided');
+    if (value > 0 && isScale(item)) return tr('{value} out of {max}', { value: value, max: Analytics.scaleMax(item) });
+    if (value > 0 && Analytics.isAvoid(item)) return tr('it happened');
+    return value > 0 ? tr('done') : value < 0 ? tr('not done') : tr('not answered');
+  }
+
+  /** How many days the Today grid shows at once. */
+  function homeColumns() {
+    if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    if (state.tour && window.innerHeight <= 480) return 5; // the card of the tour is beside them
+    if (window.innerWidth >= 1100) return Math.min(14, Math.floor(((Math.min(1280, window.innerWidth) - 54) * 0.56 - 210) / 42)); // half of the page, see .today-cols
+    // On a tablet, an open foldable or a phone on its side the names need room too.
+    return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
+  }
+
+  /** Small line under the name: weekly goal or current streak. */
+  function habitHint(item, ymd) {
+    var target = Number(item.weekly_goal);
+    if (target > 0) {
+      var monday = Analytics.getWeekMonday(ymd);
+      var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
+        return habitValue(item.item_id, d) > 0;
+      }).length;
+      return Analytics.isAvoid(item) ? tr('{done} this week, at most {target}', { done: done, target: target }) : tr('{done}/{target} this week', { done: done, target: target });
+    }
+    if (Analytics.isAvoid(item)) {
+      var without = Analytics.daysWithout(item.item_id, ymd, state.logMap);
+      return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
+    }
+    var cursor = habitValue(item.item_id, ymd) === 0 ? Analytics.addDays(ymd, -1) : ymd;
+    var run = 0;
+    while (run < 999 && habitValue(item.item_id, cursor) > 0) {
+      run += 1;
+      cursor = Analytics.addDays(cursor, -1);
+    }
+    return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
+  }
+
+  /** Moves the day below, where someone who wants to correct yesterday is looking. */
+  function renderDayNav(ymd) {
+    var label = ymd === state.today ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
+    return (
+      '<div class="day-nav">' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="-1" aria-label="' + tr('Day before') + '">‹</button>' +
+      '<span aria-live="polite">' + label + '</span>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (ymd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '</div>'
+    );
+  }
+
+  /** How many days since the last one with something in it, if today is still empty. */
+  function daysAway() {
+    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return 0;
+    var last = '';
+    Object.keys(state.coreMap).concat(Object.keys(state.logMap)).forEach(function (d) {
+      if (d > last && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap)) last = d;
+    });
+    return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
+  }
+
+  /** How the boxes work, for these habits. */
+  function tapText(habits) {
+    var avoid = habits.filter(Analytics.isAvoid).length;
+    return [
+      avoid < habits.length ? tr('Tap a box once for ✓, twice for ✗, three times to clear it.') : '',
+      avoid > 0 ? tr('For the things to avoid it starts from ✗, which is the green one.') : ''
+    ].filter(Boolean).join(' ');
+  }
+
+  /** The tip stays for the first days, or until somebody has gone through all the taps. */
+  function knowsTaps() {
+    return prefs.tipDone || Analytics.countCheckinsAfter('', state.coreMap, state.logMap) > 3;
+  }
+
+  function renderHabitCard(ymd, isToday) {
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
+    var cols = homeColumns();
+    state.shownColumns = cols;
+    var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
+    var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
+    var done = habits.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
+    var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var hasAvoid = habits.some(Analytics.isAvoid);
+    var canUndo = state.undo && state.undo.date === ymd;
+    var tip = habits.length === 0 || state.demo ? ''
+      : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
+      : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
+
+    var head = dates.map(function (d) {
+      var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
+      return (
+        '<button type="button" class="day-head' + (d === ymd ? ' selected' : '') + '" data-action="select-day" data-date="' + d + '" aria-pressed="' + (d === ymd) + '" aria-label="' + esc(formatDisplayDate(d)) + '">' +
+        '<span>' + tr(Analytics.WEEKDAY_SHORT[Analytics.getWeekdayIndexMondayFirst(d)]) + '</span>' +
+        '<strong>' + Number(d.slice(8, 10)) + '</strong>' +
+        '<i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' +
+        '</button>'
+      );
+    }).join('');
+
+    var rows = habits.map(function (h) {
+      var hint = habitHint(h, ymd);
+      return (
+        '<div class="habit-row"><button type="button" class="habit-name" data-action="item-menu" data-id="' + esc(h.item_id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(h.name) }) + '">' +
+        '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
+        dates.map(function (d) {
+          var value = habitValue(h.item_id, d);
+          return (
+            '<button type="button" class="day-cell' + habitClass(h, value) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(h, value)) + '"><span>' + habitMark(h, value) + '</span></button>'
+          );
+        }).join('') +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<section class="card habit-card">' +
+      '<div class="week-top-row">' +
+      '<div class="date-heading">' + esc(formatDisplayDate(ymd)) + (isToday ? '<span class="today-sep"> · </span><span class="today-tag">' + tr('Today') + '</span>' : '') + '</div>' +
+      '<div class="week-controls">' +
+      (!isToday ? '<button type="button" class="btn btn-sm btn-primary" data-action="go-today">' + tr('Today') + '</button>' : '') +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="shift-week" data-delta="-' + cols + '" aria-label="' + tr('Previous days') + '">‹</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="shift-week" data-delta="' + cols + '" aria-label="' + tr('Next days') + '"' + (end >= state.today ? ' disabled' : '') + '>›</button>' +
+      '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
+      '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
+      '</div></div>' +
+      (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
+      (habits.length > 0
+        ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / habits.length) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: habits.length }) + '</span></div>' +
+          '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
+        : '<div class="empty-chart-box">' + tr('Add the first thing to tick every day.') + '</div>') +
+      '<div class="habit-foot">' +
+      '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
+      (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
+        : open > 1 && open === habits.length && habits.some(canFill)
+        ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + (hasAvoid ? tr('All as planned') : tr('All done')) + '</button>'
+        : open > 0 && open < habits.length
+        ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
+        : '') +
+      '</div>' +
+      '</section>'
+    );
+  }
+  /** Whether “All done” can answer for it: not how much, on a scale. */
+  function canFill(item) {
+    return Analytics.isAvoid(item) || !isScale(item);
+  }
+
+  function renderTodayView() {
+    var ymd = state.selectedDate;
+    var core = state.coreMap[ymd] || {};
+    var dayLog = state.logMap[ymd] || {};
+    var isToday = ymd === state.today;
+
+    // Mood buttons (1-5)
+    var selectedMood = Analytics.hasValue(core.mood) ? Number(core.mood) : 0;
+    var moodOrder = [1, 2, 3, 4, 5];
+    var moodBtns = moodOrder.map(function (val) {
+      var meta = Seed.MOOD_BY_VALUE[val];
+      var isSel = selectedMood === val;
+      var style = isSel
+        ? ' style="background:' + meta.bg + ';border-color:' + meta.border + '"'
+        : '';
+      return (
+        '<button type="button" class="mood-btn' + (isSel ? ' selected' : '') + '" data-action="set-mood" data-mood="' + val + '" aria-pressed="' + isSel + '"' + style + '>' +
+        Charts.renderMoodFaceSvg(val, 28) +
+        '<span class="mood-btn-label">' + esc(tr(meta.label)) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    // Sleep & screen time
+    var sleepVal = Analytics.hasValue(core.sleep_hours) ? core.sleep_hours : '';
+    var sleepChips = [6, 6.5, 7, 7.5, 8, 8.5].map(function (h) {
+      var act = sleepVal !== '' && Math.abs(Number(sleepVal) - h) < 0.01;
+      return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-sleep" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
+    }).join('');
+
+    var screenCfg = getItemById('met_screen');
+    var screenHtml = '';
+    if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && showsAutoValue(core, dayLog, 'screen_hours')) {
+      screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatDuration(core.screen_hours), goalNote(screenCfg, core.screen_hours));
+    } else if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && isOnItsWay(core, dayLog, 'screen_hours')) {
+      screenHtml = renderMissingValue(screenCfg.name, 'screen_hours', goalNote(screenCfg, ''));
+    } else if (screenCfg && screenCfg.active) {
+      var screenVal = Analytics.hasValue(core.screen_hours) ? core.screen_hours : '';
+      if (screenCfg.input_type === 'boolean') {
+        var screenYes = screenVal !== '' && Number(screenVal) > 0;
+        var screenNo = screenVal !== '' && Number(screenVal) === 0;
+        screenHtml =
+          '<div class="metric-box">' +
+          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">' + tr('Yes / No') + '</span></div>' +
+          '<div class="quick-chips">' +
+          '<button type="button" class="btn btn-sm ' + (screenNo ? 'btn-positive' : '') + '" data-action="set-screen" data-val="0">' + tr('No / A little') + '</button>' +
+          '<button type="button" class="btn btn-sm ' + (screenYes ? 'btn-primary' : '') + '" data-action="set-screen" data-val="1">' + tr('Yes') + '</button>' +
+          '</div>' +
+          '</div>';
+      } else {
+        var screenChips = [0, 0.5, 1, 1.5, 2, 3].map(function (h) {
+          var act = screenVal !== '' && Math.abs(Number(screenVal) - h) < 0.01;
+          return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-screen" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
+        }).join('');
+        screenHtml =
+          '<div class="metric-box with-chips">' +
+          '<div class="metric-box-head"><div><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span>' + goalNote(screenCfg, screenVal) + '</div></div>' +
+          '<div class="stepper-row">' +
+          '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
+          '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatClock(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
+          '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="0.25" aria-label="' + tr('Add 15 minutes') + '">+15m</button>' +
+          '</div>' +
+          '<div class="quick-chips">' + screenChips + '</div>' +
+          '</div>';
+      }
+    }
+
+    var noteHtml =
+      '<div class="note-box"><label class="metric-label" for="daily-note-input">' + tr('Daily note') + '</label>' +
+      '<textarea class="note-textarea" id="daily-note-input" placeholder="' + tr('Something worth remembering') + '">' + esc(core.note || '') + '</textarea></div>';
+
+    function renderGroups(items, block, renderChip) {
+      return splitByGroup(items, block).map(function (g, idx, all) {
+        return (
+          '<div class="habit-group">' +
+          (all.length > 1 ? '<div class="habit-group-title">' + esc(g.label) + '</div>' : '') +
+          '<div class="chips-grid">' + g.items.map(renderChip).join('') + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    // Symptoms (one tap + intensity, collapses on a calm day)
+    var allActiveSymptoms = Analytics.getFilteredItems(state.configItems, {
+      block: 'symptoms',
+      includeHidden: false
+    });
+    var mainSymptoms = allActiveSymptoms.filter(function (s) { return !s.parent_id; });
+    var anySymptomPositive = allActiveSymptoms.some(function (s) {
+      return Number(dayLog[s.item_id] || 0) > 0;
+    });
+    var isCalmCollapsed =
+      Boolean(core.no_symptoms_confirmed) &&
+      !anySymptomPositive &&
+      !state.symptomsExpandedOverride[ymd];
+
+    var symptomsBodyHtml = '';
+    if (isCalmCollapsed) {
+      symptomsBodyHtml =
+        '<div class="calm-banner">' +
+        '<span class="calm-banner-text">' + tr('✓ No symptoms') + '</span>' +
+        '<button type="button" class="btn btn-sm" data-action="expand-symptoms">' + tr('Edit') + '</button>' +
+        '</div>';
+    } else {
+      var renderSymptomChip = function (sym) {
+        var val = Number(dayLog[sym.item_id] || 0);
+        var isOn = val > 0;
+        var activeClass = '';
+        if (isOn) {
+          activeClass = ' active-lvl-' + Analytics.scaleLevel(sym, val);
+        }
+        var intensityBar = '';
+        if (sym.input_type === 'scale_0_3' && isOn) {
+          var sLabels = Seed.SCALE_0_3_LABELS.negative;
+          intensityBar =
+            '<div class="intensity-bar">' +
+            [1, 2, 3].map(function (lvl) {
+              return '<button type="button" class="int-btn' + (val === lvl ? ' selected' : '') + '" data-action="set-item-val" data-id="' + esc(sym.item_id) + '" data-val="' + lvl + '">' + esc(tr(sLabels[lvl])) + '</button>';
+            }).join('') +
+            '<button type="button" class="int-btn-clear" data-action="set-item-val" data-id="' + esc(sym.item_id) + '" data-val="0" aria-label="' + tr('Clear') + '">✕</button>' +
+            '</div>';
+        }
+
+        var chipHtml =
+          '<div class="tap-chip sym-chip' + activeClass + '">' +
+          '<button type="button" class="tap-chip-main" data-action="toggle-item" data-id="' + esc(sym.item_id) + '" aria-pressed="' + isOn + '">' +
+          '<span class="tap-chip-left">' +
+          '<span class="check-circle">' + (isOn ? (isScale(sym) ? val : '✓') : '') + '</span>' +
+          '<span class="tap-chip-name">' + esc(sym.name) + '</span>' +
+          '</span>' +
+          (isOn && sym.input_type === 'scale_0_3'
+            ? '<span class="pill-badge warn">' + esc(tr(Seed.SCALE_0_3_LABELS.negative[val] || String(val))) + '</span>'
+            : isOn && usesPad(sym) ? '<span class="pill-badge warn">' + val + ' / 10</span>' : '') +
+          '</button>' +
+          intensityBar +
+          '</div>';
+
+        // Sub-theme chips right under any parent with active children.
+        // They only appear when relevant, so ordinary days stay short.
+        var kids = allActiveSymptoms.filter(function (k) { return k.parent_id === sym.item_id; });
+        if (kids.length > 0 && isOn) {
+          chipHtml +=
+            '<div class="subthemes-box">' +
+            '<span class="subthemes-label">' + tr('About what?') + '</span>' +
+            kids.map(function (kid) {
+              var kOn = Number(dayLog[kid.item_id] || 0) > 0;
+              return (
+                '<button type="button" class="subtheme-chip' + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(sym.item_id) + '" aria-pressed="' + kOn + '">' +
+                (kOn ? '✓ ' : '') + esc(kid.name) +
+                '</button>'
+              );
+            }).join('') +
+            '</div>';
+        }
+        return chipHtml;
+      };
+
+      symptomsBodyHtml = renderGroups(mainSymptoms, 'symptoms', renderSymptomChip);
+    }
+
+    // Context (shown when a symptom is present)
+    var contextHtml = '';
+    if (anySymptomPositive) {
+      contextHtml =
+        '<div class="symptom-context-box">' +
+        '<div class="symptom-context-title">' + tr('When was it? (optional)') + '</div>' +
+        mainSymptoms.filter(function (s) { return Number(dayLog[s.item_id] || 0) > 0; }).map(function (s) {
+          var at = Analytics.symptomTime(core, s.item_id);
+          return (
+            '<div class="symptom-when" role="group" aria-label="' + esc(s.name) + '"><span>' + esc(s.name) + '</span><div>' +
+            Seed.TIMES_OF_DAY.map(function (m) {
+              return (
+                '<button type="button" class="qchip' + (at === m.key ? ' active' : '') + '" data-action="set-symptom-time" data-id="' + esc(s.item_id) + '" data-moment="' + m.key + '" aria-pressed="' + (at === m.key) + '">' +
+                esc(tr(m.label)) +
+                '</button>'
+              );
+            }).join('') +
+            '</div></div>'
+          );
+        }).join('') +
+        '<label class="symptom-context-title" for="symptom-context-input">' + tr('What was going on that day? (optional)') + '</label>' +
+        '<input type="text" class="text-input" id="symptom-context-input" value="' + esc(core.symptom_context || '') + '" placeholder="' + tr('E.g. after a long day, skipped lunch...') + '" />' +
+        '<div class="card-subtitle">' + tr('You find both in Stats → Symptoms, for each symptom.') + '</div>' +
+        '</div>';
+    }
+
+
+    var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
+    var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
+      (core.note && core.note.trim() !== '' ? 1 : 0);
+    var moreOpen = Boolean(prefs.moreOpen);
+    var moreParts = [allActiveSymptoms.length > 0 ? tr('symptoms') : '', extraMetrics ? tr('numbers') : '', tr('note')].filter(Boolean);
+    var lastPart = moreParts.pop();
+    var moreTitle = moreParts.length > 0 ? tr('{list} and {last}', { list: moreParts.join(', '), last: lastPart }) : lastPart;
+    var sleepName = isToday ? tr('Sleep (last night)') : tr('Sleep (the night before)');
+    var sleepHtml = showsAutoValue(core, dayLog, 'sleep_hours')
+      ? renderAutoValue(sleepName, 'sleep_hours', formatDuration(sleepVal))
+      : isOnItsWay(core, dayLog, 'sleep_hours')
+      ? renderMissingValue(sleepName, 'sleep_hours')
+      : '<div class="metric-box with-chips">' +
+        '<div class="metric-box-head"><span class="metric-label">' + sleepName + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
+        '<div class="stepper-row">' +
+        '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="-0.5" aria-label="' + tr('Remove half an hour') + '">−30m</button>' +
+        '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatClock(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
+        '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="0.5" aria-label="' + tr('Add half an hour') + '">+30m</button>' +
+        '</div>' +
+        '<div class="quick-chips">' + sleepChips + '</div>' +
+        (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours') &&
+          Analytics.hasArrived(state.coreMap, 'sleep_hours') // without a watch there is nothing to look into
+          ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
+        '</div>';
+
+    return (
+      renderLocalBanner() +
+      '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
+
+      '<section class="card mood-card">' +
+      '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
+      '<div class="mood-row">' + moodBtns + '</div>' +
+      sleepHtml +
+      '</section>' +
+
+      '<button type="button" class="more-toggle" data-action="toggle-details" aria-expanded="' + moreOpen + '">' +
+      '<span><strong>' + esc(capitalize(moreTitle)) + '</strong><small>' + tr('Optional') + (noted > 0 ? ' · ' + trn(noted, '{n} thing noted', '{n} things noted') : '') + '</small></span>' +
+      '<i aria-hidden="true">' + (moreOpen ? '▴' : '▾') + '</i></button>' +
+      (moreOpen
+        ? (allActiveSymptoms.length > 0
+            ? '<section class="card' + (isCalmCollapsed ? ' calm' : '') + '">' +
+              '<div class="card-header keep-row">' +
+              '<div><h2 class="card-title">' + tr('Symptoms') + (isToday ? '' : ' · ' + esc(formatShortDate(ymd))) + '</h2>' + (isCalmCollapsed ? '' : '<div class="card-subtitle">' + tr('Tap the ones you had, then pick how strong') + '</div>') + '</div>' +
+              '<button type="button" class="btn btn-sm ' + (core.no_symptoms_confirmed && !anySymptomPositive ? 'btn-positive' : '') + '" data-action="all-calm-today" aria-pressed="' + Boolean(core.no_symptoms_confirmed && !anySymptomPositive) + '">' + (isToday ? tr('None today') : tr('None that day')) + '</button>' +
+              '</div>' +
+              symptomsBodyHtml +
+              contextHtml +
+
+              (isCalmCollapsed ? '' : '<div class="habit-foot"><button type="button" class="btn btn-sm" data-action="open-add-item" data-block="symptoms">' + tr('+ Add') + '</button>' +
+                '<button type="button" class="btn btn-sm" data-action="edit-list" data-block="symptoms">' + tr('Edit or delete') + '</button></div>') +
+              '</section>'
+            : '') +
+          '<section class="card">' + (extraMetrics ? '<div class="metrics-split">' + extraMetrics + '</div>' : '') + noteHtml + '</section>'
+        : '') +
+      '</div></div>'
+    );
+  }

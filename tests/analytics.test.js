@@ -79,7 +79,6 @@ test('Local dates and resolveDateRange have no UTC shift', function () {
 });
 
 test('Mood stats: timeline, counts, weekdays, stability and often together', function () {
-  var cfg = seed.cloneInitialConfigItems();
   // Constant mood = stability 100
   var coreConst = [
     { date: '2026-12-21', mood: 4 },
@@ -212,7 +211,7 @@ test('Impacts: same day, next day, fewer symptoms count as better, never NaN/Inf
   assert.equal(exerciseHeadache.meanWith, 0);
   assert.equal(exerciseHeadache.meanWithout, 1);
   assert.equal(exerciseHeadache.isImprovement, true);
-  assert.ok(Number.isFinite(exerciseHeadache.deltaPct));
+  assert.ok(exerciseHeadache.effect > 0 && exerciseHeadache.effect <= 1);
 
   // Edge case meanWithout === 0: no NaN/Infinity
   var impEdge = analytics.computeImpacts({
@@ -225,8 +224,7 @@ test('Impacts: same day, next day, fewer symptoms count as better, never NaN/Inf
     logMap: maps.logMap
   });
   impEdge.factors.forEach(function (f) {
-    assert.ok(Number.isFinite(f.deltaPct), 'finite deltaPct even with meanWithout === 0');
-    assert.ok(Number.isFinite(f.orientedEffectPct), 'finite orientedEffectPct');
+    assert.ok(Number.isFinite(f.effect) && Number.isFinite(f.chance), 'finite even with meanWithout === 0');
   });
 
   // Sub-themes are not counted twice in symptom_index on 2026-12-14: headache (2) + fatigue (2) = 4 (not 6)
@@ -584,8 +582,12 @@ test('The demo makes sense on every day of the week', () => {
     const dates = Object.keys(maps.coreMap).sort().slice(-30);
     const mood = analytics.computeImpacts({ dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0, configItems: demo.configItems, coreMap: maps.coreMap, logMap: maps.logMap, includeHidden: false }).factors;
     const symptoms = analytics.computeSymptomsReport(dates, demo.configItems, maps.coreMap, maps.logMap, false).topFactors;
-    const strange = mood.concat(symptoms).filter((f) => /^hab_(exercise|food|walk|read|friends)$/.test(f.id) && !f.isImprovement && Math.abs(f.orientedEffectPct) > 5);
+    const strange = mood.concat(symptoms).filter((f) => /^hab_(exercise|food|walk|read|friends)$/.test(f.id) && !f.isImprovement && Math.abs(f.effect) > 0.04);
     assert.deepEqual(strange.map((f) => f.id), [], today);
+    // The links it shows are those it was made with: water and cleaning change nothing in DEMO_HABITS.
+    const clear = mood.filter((f) => f.isClear);
+    assert.deepEqual(clear.filter((f) => /^hab_/.test(f.id) && !/_(exercise|walk|friends|junk)$/.test(f.id)).map((f) => f.id), [], today);
+    assert.ok(clear.some((f) => f.id === 'hab_exercise') && clear.some((f) => f.isImprovement === false), today);
     // A note is about something done that day.
     demo.dailyCore.filter((c) => /workout|gym/.test(c.note)).forEach((c) => assert.equal(maps.logMap[c.date].hab_exercise, 1));
     demo.dailyCore.filter((c) => /friend/.test(c.note)).forEach((c) => assert.equal(maps.logMap[c.date].hab_friends, 1));
@@ -632,6 +634,59 @@ test('A difference that may be chance is not shown as a link', () => {
   const few = run([[1, 2], [1, 3], [1, 4], [0, 5], [0, 5], [0, 4]]);
   assert.equal(few.isClear, false);
   assert.equal(few.lowSample, true);
+});
+
+/** Somebody whose mood has nothing to do with anything: `lasts` is how much each day looks like the one before. */
+function randomPerson(random, days, lasts, lift) {
+  const gauss = () => Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random());
+  const now = {};
+  const next = (k) => (now[k] = now[k] === undefined ? gauss() : lasts * now[k] + Math.sqrt(1 - lasts * lasts) * gauss());
+  const configItems = [];
+  for (let i = 0; i < 12; i++) configItems.push({ item_id: 'h' + i, name: 'h' + i, block: 'habits', input_type: 'boolean', active: true, order: i, polarity: 'positive' });
+  const often = configItems.map(() => 1.8 * random() - 0.9);
+  const dates = analytics.listDatesBetween('2026-01-01', analytics.addDays('2026-01-01', days - 1));
+  const coreMap = {};
+  const logMap = {};
+  dates.forEach((d) => {
+    logMap[d] = {};
+    configItems.forEach((v, i) => { logMap[d][v.item_id] = next(v.item_id) + often[i] > 0 ? 1 : -1; });
+    const mood = 3.4 + 0.9 * next('mood') + (logMap[d].h0 > 0 ? lift : 0);
+    coreMap[d] = { date: d, mood: Math.max(1, Math.min(5, Math.round(mood))), sleep_hours: Math.round((7 + next('sleep')) * 4) / 4 };
+  });
+  return { dates, configItems, coreMap, logMap };
+}
+
+test('Links: chance alone rarely shows one, and a true one is found', () => {
+  let seed = 7;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const clearOf = (days, lasts, lift) => analytics.computeImpacts(Object.assign({ outcomeTarget: 'mood' }, randomPerson(random, days, lasts, lift))).factors.filter((f) => f.isClear);
+  const people = 150;
+  const share = (test) => Array.from({ length: people }).filter(test).length / people;
+  // With a threshold for one comparison at a time these were from 25% to 66%.
+  assert.ok(share(() => clearOf(30, 0, 0).length > 0) < 0.12);
+  assert.ok(share(() => clearOf(90, 0.3, 0).length > 0) < 0.12);
+  assert.ok(share(() => clearOf(90, 0.6, 0).length > 0) < 0.2);
+  assert.ok(share(() => clearOf(90, 0.3, 1).some((f) => f.id === 'h0' && f.isImprovement)) > 0.75);
+});
+
+test('Links: the chances are those of the tables of Student, and the filter does not change what is clear', () => {
+  [[2.306, 8, 0.05], [3.355, 8, 0.01], [2.045, 29, 0.05], [1.96, 100000, 0.05], [2.776, 4, 0.05], [0, 10, 1]].forEach((r) => {
+    assert.ok(Math.abs(analytics.chanceOf(r[0], r[1]) - r[2]) < 0.002, r.join(' '));
+  });
+  const demo = seed.generateDemoDataset('2026-12-23', 60);
+  const maps = analytics.buildMaps(demo.dailyCore, demo.dailyLog);
+  const run = (factorCategory) => analytics.computeImpacts({ dates: Object.keys(maps.coreMap).sort(), factorCategory, outcomeTarget: 'mood', configItems: demo.configItems, coreMap: maps.coreMap, logMap: maps.logMap }).factors;
+  const all = run('all');
+  ['habits', 'symptoms', 'sleep', 'metrics', 'screen_hours'].forEach((c) => assert.deepEqual(run(c), all.filter((f) => f.category === c), c));
+});
+
+test('Links: screen time is compared with what is usual for this person, once', () => {
+  const dates = analytics.listDatesBetween('2026-03-01', '2026-03-20');
+  const coreMap = {};
+  dates.forEach((date, i) => { coreMap[date] = { date, mood: i % 2 ? 2 : 4, screen_hours: i % 2 ? 6 : 3 }; });
+  const items = [{ item_id: 'met_screen', name: 'Screen', block: 'metrics', input_type: 'number', active: true, polarity: 'negative' }];
+  const found = analytics.computeImpacts({ dates, factorCategory: 'screen_hours', outcomeTarget: 'mood', configItems: items, coreMap, logMap: {} }).factors;
+  assert.deepEqual(found.map((f) => [f.label, f.nWith, f.isImprovement, f.isClear]), [['Screen > 4h30', 10, false, true]]);
 });
 
 test('Long periods are drawn in groups of days, with the year', () => {

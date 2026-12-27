@@ -124,6 +124,22 @@ test('Numbers: a goal of the day is something to reach or a limit', function () 
   assert.deepEqual([row.goalDays, row.count], [2, 3]);
 });
 
+test('Numbers: a zero that was written counts, a day without an answer does not', function () {
+  var coffee = item('met_coffee', { block: 'metrics', input_type: 'number', daily_goal: 2, polarity: 'negative' });
+  assert.deepEqual(['', 0, 3].map(analytics.numberToLog), [0, -1, 3]);
+  assert.deepEqual([undefined, 0, -1, 3].map(analytics.loggedNumber), [null, null, 0, 3]);
+  var dates = ['2026-02-02', '2026-02-03', '2026-02-04', '2026-02-05'];
+  var log = { '2026-02-02': { met_coffee: -1 }, '2026-02-03': { met_coffee: 4 }, '2026-02-04': { met_coffee: 2 } };
+  var row = analytics.computeNumbersReport(dates, [], [coffee], {}, log, false).rows[0];
+  assert.deepEqual([row.count, row.avg, row.min, row.goalDays], [3, 2, 0, 2]);
+  assert.equal(analytics.isCheckinDay('2026-02-02', {}, log), true);
+  var table = exporter.dayTable({ dates: dates, configItems: [coffee], coreMap: {}, logMap: log, includeHidden: false, symptoms: true, notes: true });
+  var at = table.columns.findIndex(function (c) { return c.key === 'met_coffee'; });
+  assert.deepEqual(table.rows.map(function (r) { return r[at]; }), [0, 4, 2]);
+  var back = analytics.normalizeBackup({ configItems: [coffee], dailyCore: [], dailyLog: [{ date: dates[0], item_id: 'met_coffee', value: -1 }] });
+  assert.equal(back.data.dailyLog[0].value, -1);
+});
+
 test('A goal of the day is kept by a backup, and a wrong one is dropped', function () {
   var goalAfter = function (goal) {
     return analytics.normalizeBackup({
@@ -159,7 +175,7 @@ test('The ready-made things to avoid exist and are such', function () {
 
 test('The phone app reads what the page sends', function () {
   // The names of the fields are written twice, in the page and in the Java of the app.
-  var page = fs.readFileSync(path.join(__dirname, '../src/ui/app.js'), 'utf8');
+  var page = require('../scripts/build.js').appJs();
   var app = ['Today', 'PageBridge', 'TrackerActivity'].map(function (f) {
     return fs.readFileSync(path.join(__dirname, '../android/java/io/github/habittracker/' + f + '.java'), 'utf8');
   }).join('\n');

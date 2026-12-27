@@ -18,6 +18,27 @@ jobs:
       - run: npm test
       - run: npm run check
 
+  # The page in real browsers: a computer, an Android phone and WebKit, the one of the iPhone.
+  interface:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: interface
+          path: node_modules/.cache/ui-tests
+          include-hidden-files: true
+          retention-days: 7
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -29,3 +50,28 @@ jobs:
       - run: npm run build:apk -- --debug
         env:
           JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
+
+  # The tracker and its privacy page at the address in "homepage" of package.json, only after the tests of the code and of the interface have passed.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, interface]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp dist/tracker.html site/index.html
+      # A page left open asks for it, to say that there is a new version.
+      - run: node -p "require('./package.json').version" > site/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: publish
+        uses: actions/deploy-pages@v4

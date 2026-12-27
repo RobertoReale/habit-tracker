@@ -1,0 +1,197 @@
+  function reloadFrom(data) {
+    state.mode = data.mode;
+    state.demo = Boolean(data.demo);
+    if (!state.demo) state.tour = null;
+    state.configItems = localizeItems(data.configItems);
+    state.dailyCore = data.dailyCore;
+    state.dailyLog = data.dailyLog;
+    rebuildMaps();
+    render();
+  }
+
+  /** Number with a fixed count of decimals. */
+  function num(v, decimals) {
+    return I18n.decimal(Number(v).toFixed(decimals));
+  }
+
+  function capitalize(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  /** morning → "Morning" */
+  function timeLabel(key) {
+    var found = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === key; })[0];
+    return found ? tr(found.label) : '—';
+  }
+
+  /** 2026-12 → "December 2026" */
+  function monthYear(ym) {
+    return Analytics.monthName(Number(ym.slice(5, 7))) + ' ' + ym.slice(0, 4);
+  }
+
+  /** Short enough for a cell or a box: 6432, 58, 7.4. */
+  function formatNumber(v) {
+    return I18n.decimal(Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
+  }
+
+  function formatHoursValue(v) {
+    return Analytics.hasValue(v) ? I18n.decimal(Math.round(Number(v) * 100) / 100) : '';
+  }
+
+  /** A length of time to edit: 7.25 → 7:15. */
+  function formatClock(v) {
+    if (!Analytics.hasValue(v)) return '';
+    var minutes = Math.round(Number(v) * 60);
+    return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  /** The same, to read: 7h15, 45m, 8h. */
+  function formatDuration(v) {
+    return I18n.duration(v);
+  }
+
+  /** A number of the statistics with its unit. */
+  function withUnit(v, unit) {
+    return unit === 'h' ? formatDuration(v) : formatNumber(v) + unit;
+  }
+
+  /** `field`: sleep_hours, screen_hours or item:<id>. */
+  function autoPill(core, dayLog, field) {
+    return Auto.isAutomatic(core, dayLog, field)
+      ? ' <span class="pill-badge auto-pill" title="' + tr('Filled in automatically. Change it and your value stays.') + '">auto</span>'
+      : '';
+  }
+
+  /** A value that came by itself needs one line, not the controls to type it. */
+  function renderAutoValue(name, field, value, note) {
+    return (
+      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
+      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '</div><strong>' + value + '</strong>' +
+      '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Change {name}', { name: esc(name) }) + '">' + tr('Change') + '</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** The same line while the value is on its way, or when nothing came that day. */
+  function renderMissingValue(name, field, note) {
+    return (
+      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
+      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '<small>' +
+      (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
+      '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
+      '</div></div>'
+    );
+  }
+
+  /** Empty, but it usually arrives from the watch or the phone: nobody has to type it, unless they want to. */
+  function isOnItsWay(core, dayLog, field) {
+    var value = field.indexOf('item:') === 0 ? Number(dayLog[field.slice(5)] || 0) || '' : core[field];
+    return !state.demo && !Analytics.hasValue(value) && !state.autoEdit[state.selectedDate + ' ' + field] &&
+      (Auto.parseAuto(core.auto).typed || []).indexOf(field) === -1 && Analytics.arrivesByItself(state.coreMap, state.selectedDate, field);
+  }
+
+  /** The goal of the day of a number, green once it is kept. */
+  function goalNote(item, value) {
+    var goal = Analytics.dailyGoal(item);
+    if (!goal) return '';
+    var met = Analytics.meetsGoal(item, value);
+    var cls = met ? ' met' : met === false && !goal.atLeast ? ' over' : '';
+    return '<small class="goal-note' + cls + '">' + (met ? '✓ ' : '') + goalText(item, goal) + '</small>';
+  }
+
+  function goalText(item, goal) {
+    var n = item.item_id === 'met_screen' ? formatDuration(goal.value) : formatHoursValue(goal.value);
+    return goal.atLeast ? tr('at least {n}', { n: n }) : tr('at most {n}', { n: n });
+  }
+
+  function showsAutoValue(core, dayLog, field) {
+    return Auto.isAutomatic(core, dayLog, field) && !state.autoEdit[state.selectedDate + ' ' + field];
+  }
+
+  /** Metrics added by the user: values live in Daily_Log like any other item. */
+  function renderCustomMetrics(core, dayLog) {
+    return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
+      .filter(function (v) { return v.item_id !== 'met_screen'; })
+      .map(function (v) {
+        var isNumber = v.input_type === 'number';
+        var val = isNumber ? Analytics.loggedNumber(dayLog[v.item_id]) : Number(dayLog[v.item_id] || 0);
+        var field = 'item:' + v.item_id;
+        var note = goalNote(v, val);
+        if (isNumber && showsAutoValue(core, dayLog, field)) return renderAutoValue(v.name, field, formatHoursValue(val), note);
+        if (isNumber && isOnItsWay(core, dayLog, field)) return renderMissingValue(v.name, field, note);
+        var body = isNumber
+          ? '<div class="stepper-row">' +
+            '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="-1" aria-label="' + tr('Decrease {name}', { name: esc(v.name) }) + '">−1</button>' +
+            '<input type="text" inputmode="decimal" autocomplete="off" class="stepper-input" data-metric-id="' + esc(v.item_id) + '" id="metric-' + esc(v.item_id) + '" value="' + esc(formatHoursValue(val)) + '" placeholder="—" aria-label="' + esc(v.name) + '" />' +
+            '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
+            '</div>'
+          : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, field) + '</span>' + note + '</div></div>' + body + '</div>';
+      }).join('');
+  }
+
+  /* ================= SHARED PIECES ================= */
+  var phoneQuery = window.matchMedia('(max-width: 640px)');
+
+  function isPhone() {
+    return phoneQuery.matches;
+  }
+
+  /** Chart plus a line describing the tapped point (phones have no hover). */
+  /** For a comparison that is not to be trusted yet. */
+  function doubtBadge(f) {
+    var text = f.lowSample ? tr('Little data') : !f.isClear ? tr('Could be chance') : '';
+    return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
+  }
+
+  /** Rows of factors: those that may be chance wait behind a button. */
+  function factorRows(key, factors, toRow) {
+    var clear = factors.filter(function (f) { return !f.lowSample && f.isClear; }).length;
+    return (clear === 0 ? '<div class="card-subtitle" style="margin-bottom:10px;">' + tr('Nothing clear yet in this period.') + '</div>' : '') +
+      limitRows(key, factors.map(toRow), Math.min(4, clear));
+  }
+
+  function chartWrap(svg, id) {
+    return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div>' + exportButton(id) + '</div></div>';
+  }
+
+  /** Shows the first `max` rows; the others behind a button. */
+  function limitRows(key, rows, max) {
+    if (rows.length === 0 || (max > 0 && rows.length <= max + 1)) return rows.join('');
+    var open = Boolean(state.expanded[key]);
+    return (
+      (open ? rows : rows.slice(0, max)).join('') +
+      '<button type="button" class="btn btn-sm show-more" data-action="toggle-more" data-key="' + key + '" aria-expanded="' + open + '">' +
+      (open ? tr('Show less') : max === 0 ? tr('Show ({n})', { n: rows.length }) : tr('Show all ({n})', { n: rows.length })) +
+      '</button>'
+    );
+  }
+
+  /** Writes the data of the point closest to the tap under the chart. */
+  function showChartTip(area, x, y) {
+    var best = null;
+    var bestDist = Infinity;
+    Array.prototype.forEach.call(area.querySelectorAll('svg title, i[data-tip]'), function (t) {
+      var shape = t.tagName.toLowerCase() === 'title' ? t.parentNode : t;
+      var r = shape.getBoundingClientRect();
+      var dx = r.left + r.width / 2 - x;
+      var dy = r.top + r.height / 2 - y;
+      // On time charts the day matters most, so horizontal distance weighs more.
+      var dist = shape === t ? dx * dx + dy * dy : dx * dx + dy * dy / 400;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = shape;
+      }
+    });
+    if (!best) return;
+    var titleEl = best.querySelector('title');
+    var text = titleEl ? titleEl.textContent : best.getAttribute('data-tip');
+    var date = text.slice(0, 10);
+    var old = area.querySelector('.picked');
+    if (old) old.classList.remove('picked');
+    best.classList.add('picked');
+    var tip = area.querySelector('.chart-tip');
+    tip.classList.remove('hint');
+    tip.innerHTML = '<span><strong>' + esc(formatDisplayDate(date)) + '</strong>' + esc(text.slice(10)) + '</span>' +
+      '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(date) + '">' + tr('Open') + '</button>';
+  }

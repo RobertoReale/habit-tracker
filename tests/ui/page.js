@@ -1,0 +1,77 @@
+/** What the tests of the interface have in common. */
+'use strict';
+
+const base = require('@playwright/test');
+
+const DAYS = 'tracker_local_db_v3';
+
+/** The page, which fails the test if anything goes wrong inside it or if it asks something to the outside. */
+const test = base.test.extend({
+  page: async ({ page, baseURL }, use) => {
+    const wrong = [];
+    page.on('pageerror', (e) => wrong.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|network connection|Internet/i.test(m.text())) wrong.push(m.text()); });
+    page.asked = []; // the questions of the browser, always answered yes
+    page.on('dialog', (d) => { page.asked.push(d.message()); d.accept(); });
+    page.on('request', (r) => { if (!r.url().startsWith(baseURL) && /^http/.test(r.url())) wrong.push('asks ' + r.url()); });
+    await use(page);
+    base.expect(wrong).toEqual([]);
+  }
+});
+
+/** Opens the page and gets past the welcome, with the list it offers. */
+async function start(page) {
+  await page.goto('/');
+  await page.locator('[data-action=skip-welcome]').click();
+  await page.locator('[data-action=save-picker]').click();
+  await base.expect(page.locator('[data-mood="4"]').first()).toBeVisible();
+}
+
+async function go(page, tab) {
+  const nav = page.locator(tab === 'settings' ? '.header-actions [data-nav=settings]' : '[data-nav=' + tab + ']:visible').first();
+  await nav.click();
+}
+
+/** The statistics, on two months of invented days. */
+async function openDemo(page) {
+  await start(page);
+  await go(page, 'stats');
+  await page.locator('[data-action=load-demo]').click();
+  await go(page, 'stats');
+}
+
+/** The days as they are kept in the browser. */
+function saved(page) {
+  return page.evaluate((key) => {
+    const raw = localStorage.getItem(key);
+    return raw ? TrackerPack.unpack(JSON.parse(raw)) : null;
+  }, DAYS);
+}
+
+/** Restores a backup made of these days, in the way a person would. */
+async function restore(page, db) {
+  await go(page, 'settings');
+  await page.locator('#import-json-input').setInputFiles({
+    name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(typeof db === 'string' ? db : JSON.stringify(db))
+  });
+}
+
+/** YYYY-MM-DD, that many days ago, in the time zone of the page. */
+function daysAgo(page, n) {
+  return page.evaluate((back) => TrackerAnalytics.addDays(TrackerAnalytics.todayYMD(), -back), n);
+}
+
+function lastDays(page, n) {
+  return page.evaluate((count) => {
+    const today = TrackerAnalytics.todayYMD();
+    return TrackerAnalytics.listDatesBetween(TrackerAnalytics.addDays(today, 1 - count), today);
+  }, n);
+}
+
+/** The numbers, the note and the symptoms are behind a button. */
+async function openDetails(page) {
+  const more = page.locator('[data-action=toggle-details]');
+  if (await more.count() && await more.getAttribute('aria-expanded') !== 'true') await more.click();
+}
+
+module.exports = { test, expect: base.expect, DAYS, start, go, openDemo, saved, restore, daysAgo, lastDays, openDetails };

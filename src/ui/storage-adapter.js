@@ -19,6 +19,12 @@
   var OLD_DB_KEY = 'tracker_local_db_v2';
   var OLD_SEEN_KEY = 'tracker_cloud_seen_v1';
   var MOVED_KEY = 'tracker_moved_v1';
+  var CLOUD_KEY = 'tracker_cloud_state_v1'; // of cloud.js
+  // In case the days can no longer be read: see rescueDays.
+  var COPY_KEY = 'tracker_local_copy_v1'; // as they were the first time the page was opened today
+  var COPY_DAY_KEY = 'tracker_local_copy_day_v1';
+  var DAMAGED_KEY = 'tracker_damaged_v1'; // the text that could not be read, as it was found
+  var DAMAGED_NOTE_KEY = 'tracker_damaged_note_v1'; // { from: 'copy', 'sync' or '', day, isSeen }
 
   var PARTS = ['core', 'log', 'auto'];
 
@@ -80,9 +86,98 @@
       delete memoryStore[key];
       return true;
     } catch (e) {
+      // The days come before their copy.
+      if (key === LOCAL_DB_KEY && readText(COPY_KEY)) {
+        forgetCopy();
+        if (!readText(COPY_KEY)) return writeJson(key, val);
+      }
       memoryStore[key] = raw;
       return false;
     }
+  }
+
+  /** What is written there, readable or not. '' when there is nothing, or no way to know. */
+  function readText(key) {
+    try {
+      return (phoneStore() ? phoneStore().read(key) : localStorage.getItem(key)) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** False when it does not fit: here it does not matter enough to bother anybody. */
+  function writeText(key, text) {
+    try {
+      if (phoneStore()) return phoneStore().write(key, text);
+      localStorage.setItem(key, text);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function readDaysFrom(text) {
+    try {
+      var db = root.TrackerPack.unpack(JSON.parse(text));
+      return isValidDb(db) ? db : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hasContent(db) {
+    return db.dailyCore.length > 0 || db.dailyLog.length > 0;
+  }
+
+  function forgetCopy() {
+    [COPY_KEY, COPY_DAY_KEY].forEach(removeKey);
+  }
+
+  function forgetDamaged() {
+    [DAMAGED_KEY, DAMAGED_NOTE_KEY].forEach(removeKey);
+  }
+
+  function localDay() {
+    var now = new Date();
+    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  }
+
+  /**
+   * Before anything else. Days that can no longer be read used to look like an empty list, and the first tap wrote over
+   * them. Now their text goes aside, and the copy of the last day they were opened takes their place. With the sync on
+   * there is something better, the last days seen: see recover() of cloud.js.
+   */
+  function rescueDays() {
+    var text = readText(LOCAL_DB_KEY);
+    if (!text) return;
+    var db = readDaysFrom(text);
+    if (db) {
+      keepCopy(text, db);
+      return;
+    }
+    var before = readText(DAMAGED_KEY);
+    var aside = before ? before + '\n' + text : text;
+    if (!writeText(DAMAGED_KEY, aside)) {
+      // No room for both: it moves, instead of being copied.
+      removeKey(LOCAL_DB_KEY);
+      if (!writeText(DAMAGED_KEY, aside)) {
+        writeText(LOCAL_DB_KEY, text);
+        return;
+      }
+    }
+    removeKey(LOCAL_DB_KEY);
+    var cloud = readJson(CLOUD_KEY, null) || {};
+    var isSynced = Boolean(cloud.on && !cloud.first && readJson(SEEN_KEY, null));
+    var copy = !isSynced && readText(COPY_KEY);
+    var isBack = Boolean(copy && readDaysFrom(copy)) && writeText(LOCAL_DB_KEY, copy);
+    writeJson(DAMAGED_NOTE_KEY, { from: isSynced ? 'sync' : isBack ? 'copy' : '', day: isBack ? readText(COPY_DAY_KEY) : '' });
+  }
+
+  /** Once a day, the days as they are before today's changes. */
+  function keepCopy(text, db) {
+    if (readText(COPY_DAY_KEY) === localDay()) return;
+    if (hasContent(db) && writeText(COPY_KEY, text)) writeText(COPY_DAY_KEY, localDay());
+    else forgetCopy();
   }
 
   function removeKey(key) {
@@ -255,7 +350,10 @@
       if (typeof statusListener === 'function') statusListener(status, detail || '');
     }
 
-    if (!gasMode) moveOldDays();
+    if (!gasMode) {
+      rescueDays();
+      moveOldDays();
+    }
 
     function newDb() {
       return { configItems: Seed.cloneInitialConfigItems(), dailyCore: [], dailyLog: [] };
@@ -282,6 +380,7 @@
     }
 
     function writeDays(db) {
+      if (!hasContent(db)) forgetCopy(); // deleted on another device: here too
       var unsaved = memoryStore[LOCAL_DB_KEY];
       if (writeJson(LOCAL_DB_KEY, db)) return true;
       if (unsaved === undefined) delete memoryStore[LOCAL_DB_KEY]; // what is on disk is still good
@@ -537,6 +636,7 @@
         removeKey(DEMO_DB_KEY);
         forgetOldDays();
         if (writeJson(LOCAL_DB_KEY, data)) {
+          forgetCopy();
           notify('saved');
           if (changeListener) changeListener();
           return Promise.resolve(snapshot(readDb()));
@@ -602,6 +702,8 @@
     function resetLocalData() {
       var db = readDb();
       forgetOldDays();
+      forgetCopy();
+      forgetDamaged();
       writeDb({ configItems: db.configItems, dailyCore: [], dailyLog: [] });
       return snapshot(readDb());
     }
@@ -612,6 +714,8 @@
       removeKey(DEMO_DB_KEY);
       removeKey(LOCAL_DB_KEY);
       forgetOldDays();
+      forgetCopy();
+      forgetDamaged();
       return Promise.resolve(snapshot(readDb()));
     }
 
@@ -658,6 +762,11 @@
       /** False when there is nothing here, or a file that can no longer be read. */
       hasDays: function () { return isValidDb(readJson(LOCAL_DB_KEY, null)); },
       writeDays: writeDays,
+      /** Days that could not be read when the page was opened: { from: 'copy', 'sync' or '', day, isSeen }, or null. */
+      damaged: function () { return gasMode || !readText(DAMAGED_KEY) ? null : readJson(DAMAGED_NOTE_KEY, null) || { from: '', day: '' }; },
+      damagedText: function () { return readText(DAMAGED_KEY); },
+      hideDamaged: function () { writeJson(DAMAGED_NOTE_KEY, Object.assign({}, readJson(DAMAGED_NOTE_KEY, null), { isSeen: true })); },
+      forgetDamaged: forgetDamaged,
       /** See applyAnswers. False when they are not saved: they have to be kept. */
       takeAnswers: function (answers) {
         var db = readJson(LOCAL_DB_KEY, null);

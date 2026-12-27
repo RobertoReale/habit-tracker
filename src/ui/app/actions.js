@@ -1,0 +1,458 @@
+  function handleAction(action, el) {
+    var ymd = state.selectedDate;
+    if (action !== 'undo-fill') state.undo = null;
+    var core = state.coreMap[ymd] || {};
+    var dayLog = state.logMap[ymd] || {};
+
+    if (action === 'edit-auto') {
+      state.autoEdit[ymd + ' ' + el.getAttribute('data-field')] = true;
+      render();
+    } else if (action === 'select-day') {
+      state.selectedDate = el.getAttribute('data-date');
+      render();
+    } else if (action === 'step-day') {
+      var other = Analytics.addDays(ymd, Number(el.getAttribute('data-delta')));
+      if (other > state.today) return;
+      state.selectedDate = other;
+      // The days above follow only when this one is no longer among them.
+      if (other > state.weekAnchorDate || other <= Analytics.addDays(state.weekAnchorDate, -homeColumns())) state.weekAnchorDate = other;
+      render();
+    } else if (action === 'shift-week') {
+      var delta = parseInt(el.getAttribute('data-delta'), 10);
+      state.weekAnchorDate = Analytics.addDays(state.weekAnchorDate || ymd, delta);
+      if (state.weekAnchorDate > state.today) state.weekAnchorDate = state.today;
+      state.selectedDate = state.weekAnchorDate;
+      render();
+    } else if (action === 'open-day') {
+      state.selectedDate = el.getAttribute('data-date');
+      state.weekAnchorDate = state.selectedDate;
+      state.activeTab = 'today';
+      render();
+      window.scrollTo(0, 0);
+    } else if (action === 'step-metric') {
+      var metricPatch = {};
+      var metricId = el.getAttribute('data-id');
+      var metricNow = Analytics.loggedNumber(dayLog[metricId]);
+      var metricNext = (metricNow || 0) + Number(el.getAttribute('data-delta'));
+      // Below zero there is only "no answer", unless there was none: then the first tap on − is the quick way to say zero.
+      metricPatch[metricId] = Analytics.numberToLog(metricNext >= 0 ? metricNext : metricNow === 0 ? '' : 0);
+      setLogValues(ymd, metricPatch, null);
+    } else if (action === 'reload-data') {
+      state.loading = true;
+      state.loadError = '';
+      render();
+      sync();
+    } else if (action === 'go-today') {
+      state.selectedDate = state.today;
+      state.weekAnchorDate = state.today;
+      render();
+    } else if (action === 'set-mood') {
+      var mv = Number(el.getAttribute('data-mood'));
+      var nextMood = Number(core.mood) === mv ? '' : mv;
+      setCoreFields(ymd, { mood: nextMood });
+    } else if (action === 'set-sleep') {
+      var sleepChip = Number(el.getAttribute('data-val'));
+      setSleep(ymd, Analytics.hasValue(core.sleep_hours) && Number(core.sleep_hours) === sleepChip ? '' : sleepChip);
+    } else if (action === 'step-sleep') {
+      var curS = Analytics.hasValue(core.sleep_hours) ? Number(core.sleep_hours) : 7;
+      var nextS = Math.max(0, Math.min(14, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      setSleep(ymd, nextS);
+    } else if (action === 'set-screen') {
+      var screenChip = Number(el.getAttribute('data-val'));
+      setCoreFields(ymd, { screen_hours: Analytics.hasValue(core.screen_hours) && Number(core.screen_hours) === screenChip ? '' : screenChip });
+    } else if (action === 'step-screen') {
+      var curY = Analytics.hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
+      var nextY = Math.max(0, Math.min(16, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      setCoreFields(ymd, { screen_hours: nextY });
+
+    } else if (action === 'toggle-item') {
+      var itemId = el.getAttribute('data-id');
+      var cfg = getItemById(itemId);
+      if (usesPad(cfg)) {
+        openScalePad(itemId, ymd);
+        return;
+      }
+      var curVal = Number(dayLog[itemId] || 0);
+      var nextVal;
+      if (curVal > 0) {
+        nextVal = 0;
+      } else {
+        nextVal = cfg && cfg.input_type === 'scale_0_3' && cfg.polarity === 'positive' ? 2 : 1;
+      }
+      var patch = {};
+      patch[itemId] = nextVal;
+      if (nextVal === 0 && cfg && cfg.block === 'symptoms') {
+        state.configItems.forEach(function (kid) {
+          if (kid.parent_id === itemId && Number(dayLog[kid.item_id] || 0) > 0) {
+            patch[kid.item_id] = 0;
+          }
+        });
+      }
+      var extraCore = cfg && cfg.block === 'symptoms' && nextVal > 0 ? { no_symptoms_confirmed: false } : null;
+      if (extraCore) state.symptomsExpandedOverride[ymd] = true;
+      setLogValues(ymd, patch, extraCore);
+    } else if (action === 'cycle-habit') {
+      var cycleDate = el.getAttribute('data-date');
+      var cycleItem = getItemById(el.getAttribute('data-id'));
+      if (usesPad(cycleItem)) {
+        openScalePad(cycleItem.item_id, cycleDate);
+        return;
+      }
+      var cyclePatch = {};
+      cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
+      // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
+      if (!prefs.tipDone && !state.demo && cyclePatch[cycleItem.item_id] === 0) { // seen them all, back to empty
+        prefs.tipDone = true;
+        share('tipDone', true);
+        adapter.savePrefs(prefs);
+      }
+      setLogValues(cycleDate, cyclePatch, null);
+    } else if (action === 'fill-no' || action === 'fill-yes') {
+      var fill = {};
+      Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
+        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
+      });
+      state.undo = { date: ymd, ids: Object.keys(fill) };
+      if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
+        prefs.tipDone = true;
+        share('tipDone', true);
+        adapter.savePrefs(prefs);
+      }
+      setLogValues(ymd, fill, null);
+    } else if (action === 'undo-fill') {
+      var cleared = {};
+      state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+      state.undo = null;
+      setLogValues(ymd, cleared, null);
+    } else if (action === 'toggle-details') {
+      prefs.moreOpen = !prefs.moreOpen;
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'set-item-val') {
+      var sId = el.getAttribute('data-id');
+      var sVal = Number(el.getAttribute('data-val'));
+      var sCfg = getItemById(sId);
+      var sPatch = {};
+      sPatch[sId] = sVal;
+      if (sVal === 0 && sCfg && sCfg.block === 'symptoms') {
+        state.configItems.forEach(function (kid) {
+          if (kid.parent_id === sId && Number(dayLog[kid.item_id] || 0) > 0) {
+            sPatch[kid.item_id] = 0;
+          }
+        });
+      }
+      setLogValues(ymd, sPatch, sCfg && sCfg.block === 'symptoms' && sVal > 0 ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'toggle-subtheme') {
+      var kId = el.getAttribute('data-id');
+      var pId = el.getAttribute('data-parent');
+      if (usesPad(getItemById(kId))) {
+        openScalePad(kId, ymd);
+        return;
+      }
+      var kCur = Number(dayLog[kId] || 0);
+      var subPatch = {};
+      subPatch[kId] = kCur > 0 ? 0 : 1;
+      if (kCur === 0 && Number(dayLog[pId] || 0) === 0) {
+        subPatch[pId] = 1;
+      }
+      setLogValues(ymd, subPatch, kCur === 0 ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'all-calm-today') {
+      var calmPatch = {};
+      state.configItems.forEach(function (v) {
+        if (v.block === 'symptoms' && Number(dayLog[v.item_id] || 0) > 0) {
+          calmPatch[v.item_id] = 0;
+        }
+      });
+      delete state.symptomsExpandedOverride[ymd];
+      setLogValues(ymd, calmPatch, {
+        no_symptoms_confirmed: true,
+        symptom_time: '',
+        symptom_context: ''
+      });
+    } else if (action === 'expand-symptoms') {
+      state.symptomsExpandedOverride[ymd] = true;
+      render();
+    } else if (action === 'set-symptom-time') {
+      var mom = el.getAttribute('data-moment');
+      var timedId = el.getAttribute('data-id');
+      setCoreFields(ymd, {
+        symptom_time: Analytics.withSymptomTime(core, timedId, Analytics.symptomTime(core, timedId) === mom ? '' : mom,
+          symptomsOf(ymd))
+      });
+
+    } else if (action === 'grid-shift-month') {
+      state.gridMonthYM = Analytics.shiftMonthYM(state.gridMonthYM, parseInt(el.getAttribute('data-delta'), 10));
+      render();
+    } else if (action === 'grid-current-month') {
+      state.gridMonthYM = state.today.slice(0, 7);
+      render();
+    } else if (action === 'grid-toggle' && usesPad(getItemById(el.getAttribute('data-id')))) {
+      openScalePad(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'grid-toggle' || action === 'pick-scale') {
+      var pad = action === 'pick-scale' ? state.scalePick : null;
+      var gd = pad ? pad.date : el.getAttribute('data-date');
+      var gid = pad ? pad.id : el.getAttribute('data-id');
+      var gCfg = getItemById(gid);
+      var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
+      var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
+      if (pad) {
+        // For a habit 0 means "not done"; an empty value clears the answer.
+        var picked = el.getAttribute('data-val');
+        gNext = picked === '0' && gCfg.block === 'habits' ? -1 : Number(picked);
+        closeModal();
+        if (gNext > 0 && gCfg.block === 'symptoms') state.symptomsExpandedOverride[gd] = true;
+      }
+      var gPatch = {};
+      gPatch[gid] = gNext;
+      if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) === 0) {
+        gPatch[gCfg.parent_id] = 1;
+      }
+      if (gNext === 0 && gCfg && gCfg.block === 'symptoms') {
+        state.configItems.forEach(function (kid) {
+          if (kid.parent_id === gid && Number((state.logMap[gd] && state.logMap[gd][kid.item_id]) || 0) > 0) {
+            gPatch[kid.item_id] = 0;
+          }
+        });
+      }
+      setLogValues(gd, gPatch, gCfg && gCfg.block === 'symptoms' && gNext > 0 ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'stats-subtab') {
+      state.statsSubtab = el.getAttribute('data-subtab');
+      render();
+    } else if (action === 'toggle-more') {
+      var moreKey = el.getAttribute('data-key');
+      state.expanded[moreKey] = !state.expanded[moreKey];
+      render();
+    } else if (action === 'stats-more') {
+      state.statsMoreOpen = !state.statsMoreOpen;
+      render();
+    } else if (action === 'list-open') {
+      var openId = el.getAttribute('data-id');
+      state.listOpenId = state.listOpenId === openId ? '' : openId;
+      state.detailFor = '';
+      render();
+    } else if (action === 'add-detail') {
+      state.detailFor = state.detailFor === el.getAttribute('data-id') ? '' : el.getAttribute('data-id');
+      render();
+      if (state.detailFor) document.getElementById('detail-name').focus();
+    } else if (action === 'remove-detail') {
+      removeDetail(getItemById(el.getAttribute('data-id')));
+    } else if (action === 'close-settings') {
+      showTab(state.previousTab);
+    } else if (action === 'see-sources') {
+      showTab('settings');
+      document.getElementById('phone-sources').scrollIntoView();
+    } else if (action === 'phone-settings') {
+      phone.openSettings();
+    } else if (action === 'remind-at') {
+      state.remindAt = el.getAttribute('data-time');
+      render();
+    } else if (action === 'add-widget') {
+      phone.addWidget();
+    } else if (action === 'finish-setup') {
+      if (state.remindAt && !(phoneInfo().reminder || {}).on) setReminder(true, state.remindAt);
+      state.phoneStep = false;
+      render();
+      window.scrollTo(0, 0);
+    } else if (action === 'pick-set') {
+      toggleSet(el.getAttribute('data-key'));
+      render();
+    } else if (action === 'year-shift') {
+      state.yearView += Number(el.getAttribute('data-shift'));
+      render();
+    } else if (action === 'chart-mode') {
+      state.moodChartMode = el.getAttribute('data-mode');
+      render();
+    } else if (action === 'often-mood') {
+      state.oftenMood = Number(el.getAttribute('data-mood'));
+      render();
+    } else if (action === 'report-shift-week') {
+      state.reportWeekMonday = Analytics.addDays(state.reportWeekMonday, parseInt(el.getAttribute('data-delta'), 10));
+      render();
+    } else if (action === 'open-add-item') {
+      var newSymptom = el.getAttribute('data-block') === 'symptoms';
+      state.modalItem = {
+        isNew: true,
+        item_id: '',
+        name: '',
+        block: newSymptom ? 'symptoms' : 'habits',
+        group: newSymptom ? '' : 'health',
+        input_type: newSymptom ? 'scale_0_3' : 'boolean',
+        polarity: newSymptom ? 'negative' : 'positive',
+        weekly_goal: '',
+        parent_id: ''
+      };
+      renderModal();
+    } else if (action === 'open-edit-item') {
+      var target = getItemById(el.getAttribute('data-id'));
+      if (target) {
+        state.itemMenu = '';
+        state.modalItem = Object.assign({ isNew: false }, target);
+        renderModal();
+      }
+    } else if (action === 'close-modal') {
+      closeModal();
+    } else if (action === 'edit-list') {
+      showTab('list');
+      var listCard = document.getElementById('list-' + el.getAttribute('data-block'));
+      if (listCard) listCard.scrollIntoView();
+    } else if (action === 'answer') {
+      var answer = {};
+      answer[el.getAttribute('data-id')] = Number(el.getAttribute('data-val'));
+      closeModal();
+      setLogValues(ymd, answer, null);
+    } else if (action === 'item-menu') {
+      state.itemMenu = el.getAttribute('data-id');
+      renderModal();
+    } else if (action === 'delete-item') {
+      deleteItem(getItemById(el.getAttribute('data-id')));
+    } else if (action === 'toggle-archive') {
+      if (state.itemMenu) closeModal();
+      var tItem = getItemById(el.getAttribute('data-id'));
+      if (tItem) {
+        var hiddenAt = tItem.archived_at;
+        setItemActive(tItem, !tItem.active);
+        // Details follow their symptom: alone they would not show up in Today.
+        state.configItems.forEach(function (kid) {
+          // Those removed before their symptom was hidden stay removed.
+          if (kid.parent_id === tItem.item_id && !(tItem.active && kid.archived_at < hiddenAt)) setItemActive(kid, tItem.active);
+          if (tItem.active && kid.item_id === tItem.parent_id) setItemActive(kid, true);
+        });
+        adapter.saveConfigItems(state.configItems);
+        render();
+      }
+    } else if (action === 'move-item') {
+      var mId = el.getAttribute('data-id');
+      var dir = parseInt(el.getAttribute('data-dir'), 10);
+      var mItem = getItemById(mId);
+      if (mItem) {
+        // Make every order number unique, hidden items included, then swap the two.
+        renumber(mItem.block);
+        var siblings = getSiblings(mItem);
+        var pos = siblings.findIndex(function (x) { return x.item_id === mId; });
+        var swapPos = pos + dir;
+        if (pos !== -1 && swapPos >= 0 && swapPos < siblings.length) {
+          var tmpOrd = siblings[pos].order;
+          siblings[pos].order = siblings[swapPos].order;
+          siblings[swapPos].order = tmpOrd;
+          adapter.saveConfigItems(state.configItems);
+          render();
+        }
+      }
+    } else if (action === 'bulk-symptoms-mode') {
+      var newMode = el.getAttribute('data-mode');
+      var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
+      if (!changeInputType(bulkItems, newMode)) return;
+      adapter.saveConfigItems(state.configItems);
+      render();
+    } else if (action === 'toggle-hidden-section') {
+      state.hiddenSectionOpen = !state.hiddenSectionOpen;
+      render();
+    } else if (action === 'export-json') {
+      if (!phone) markBackup();
+      downloadFile((state.demo ? 'tracker_demo_' : 'tracker_backup_') + state.today + '.json', backupText(), 'application/json');
+      render();
+    } else if (action === 'lock-open') {
+      state.locking = {};
+      renderModal();
+    } else if (action === 'update-look') {
+      lookForUpdate(true);
+      render();
+    } else if (action === 'update-install') {
+      commitTyping();
+      if (phone) phone.update(true);
+      else {
+        adapter.flush();
+        location.reload();
+      }
+    } else if (action === 'update-later') {
+      prefs.updateLater = state.update.version;
+      adapter.savePrefs(prefs);
+      state.update = null;
+      render();
+    } else if (action === 'damaged-save') {
+      downloadFile('tracker_unreadable_' + state.today + '.txt', adapter.damagedText(), 'text/plain');
+    } else if (action === 'damaged-hide') {
+      adapter.hideDamaged();
+      render();
+    } else if (action === 'damaged-delete') {
+      if (!window.confirm(tr('Delete the unreadable file? It cannot be undone.'))) return;
+      adapter.forgetDamaged();
+      render();
+    } else if (action === 'backup-later') {
+      prefs.backupLater = state.today;
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'export-open') {
+      openExport('report', state.statsPeriod);
+    } else if (action === 'export-all') {
+      openExport('sheet', 'all');
+    } else if (action === 'export-chart') {
+      openExport('picture', state.statsPeriod, el.getAttribute('data-chart'));
+    } else if (action === 'export-format') {
+      setExport('format', el.getAttribute('data-format'));
+    } else if (action === 'export-save' || action === 'export-share') {
+      saveExport(action === 'export-share');
+    } else if (action === 'set-language') {
+      chooseLanguage(el.getAttribute('data-key'));
+    } else if (action === 'skip-welcome') {
+      leaveWelcome();
+    } else if (action === 'tour-start') {
+      startTour();
+    } else if (action === 'tour-step') {
+      showTourStep(state.tour.step + Number(el.getAttribute('data-delta')));
+    } else if (action === 'tour-end') {
+      endTour();
+    } else if (action === 'load-demo') {
+      state.picker = null;
+      state.tour = null;
+      delete prefs.tourStep;
+      adapter.savePrefs(prefs);
+      state.activeTab = 'today';
+      reloadFrom(adapter.startDemo(state.today));
+      window.scrollTo(0, 0);
+    } else if (action === 'open-picker') {
+      openPicker(false);
+      render();
+      window.scrollTo(0, 0);
+    } else if (action === 'cancel-picker') {
+      state.picker = null;
+      render();
+    } else if (action === 'pick-item') {
+      togglePick(el.getAttribute('data-id'), el);
+    } else if (action === 'save-picker') {
+      savePicker();
+    } else if (action === 'restore-merge' || action === 'restore-replace') {
+      finishRestore(action === 'restore-merge');
+    } else if (action === 'restore-list') {
+      if (window.confirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.'))) {
+        restoreInitialList();
+      }
+    } else if (action === 'stop-demo') {
+      if (state.tour) endTour();
+      else leaveDemo();
+    } else if (action === 'cloud-connect') {
+      connectCloud();
+    } else if (action === 'cloud-sync') {
+      // Only a click can open the window of Google.
+      if ((cloud.status().problem || {}).code === 'signin') connectCloud();
+      else cloud.sync();
+    } else if (action === 'cloud-stop') {
+      if (window.confirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.'))) cloud.disconnect();
+    } else if (action === 'reset-all') {
+      state.resetting = true;
+      renderModal();
+    } else if (action === 'reset-here' || action === 'reset-everywhere') {
+      resetAll(action === 'reset-everywhere');
+    } else if (action === 'reset-local') {
+      if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
+          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''))) {
+        replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
+          reloadFrom(adapter.resetLocalData());
+          tellLogged();
+        }).catch(notDeleted);
+      }
+    }
+  }
+
+  var commitTyping = null; // see setupListeners
+  var lastTyped = 0;

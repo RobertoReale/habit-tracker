@@ -294,7 +294,6 @@
     var bg = [];
     for (var lvl = 1; lvl <= 5; lvl++) {
       var y = yFor(lvl);
-      var meta = Seed && Seed.MOOD_BY_VALUE ? Seed.MOOD_BY_VALUE[lvl] : null;
       bg.push(
         '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
         renderMoodFaceSvg(lvl, 16).replace('<svg ', '<svg x="' + (compact ? 0 : 7) + '" y="' + (y - 8).toFixed(1) + '" ')

@@ -1,0 +1,181 @@
+  var isStarted = false; // before, it is not known yet whether the items have been chosen
+  var lastLogged = null;
+  var answeredDay = ''; // when it is today: only answered outside of the page
+  var lastAsk = '';
+
+  /**
+   * The Android app does not remind of a day that is already filled in, and in the reminder it asks for what is
+   * still missing: the mood, then the habits that are only done or not done.
+   */
+  function tellLogged() {
+    if (!phone || !isStarted || state.demo || state.picker) return;
+    // Habits ticked in the widget during the day do not take away the reminder of the evening: it asks what is left.
+    var logged = answeredDay !== state.today && Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    if (logged !== lastLogged) phone.logged(logged);
+    lastLogged = logged;
+    if (!phone.ask) return;
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
+    var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
+    if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
+    var values = {}; // for the widget
+    done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
+    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) {
+      return Analytics.isAvoid(h) ? { id: h.item_id, name: h.name, avoid: true } : { id: h.item_id, name: h.name };
+    }) });
+    if (ask === lastAsk) return;
+    lastAsk = ask;
+    phone.ask(ask);
+  }
+
+  /** The answers given in the reminder. The app keeps them until they are among the days. */
+  function takeAnswers() {
+    if (!phone || !phone.answers || state.picker) return;
+    var answers = JSON.parse(phone.answers());
+    if (!answers.length || !adapter.takeAnswers(answers)) return;
+    phone.tookAnswers(answers.length);
+    if (lastLogged !== state.today) answeredDay = state.today;
+    keepDraft(function () { reloadFrom(adapter.snapshot()); });
+    if (cloud) cloud.changed();
+  }
+
+  function setCoreFields(ymd, patch, skipRender) {
+    var rec = getOrCreateCore(ymd);
+    Object.assign(rec, patch, { updated_at: new Date().toISOString() });
+    adapter.queueDayPatch(ymd, patch, null);
+    if (ymd === state.today) answeredDay = '';
+    tellLogged();
+    if (!skipRender) render();
+  }
+
+  function setLogValues(ymd, logPatch, extraCorePatch, skipRender) {
+    if (!state.logMap[ymd]) state.logMap[ymd] = {};
+    var keys = Object.keys(logPatch);
+    var nowIso = new Date().toISOString();
+
+    for (var i = 0; i < keys.length; i++) {
+      var itemId = keys[i];
+      var val = Number(logPatch[itemId]);
+      if (Number.isNaN(val)) val = 0;
+
+      if (val !== 0) {
+        state.logMap[ymd][itemId] = val;
+        var found = false;
+        for (var j = 0; j < state.dailyLog.length; j++) {
+          if (state.dailyLog[j].date === ymd && state.dailyLog[j].item_id === itemId) {
+            state.dailyLog[j].value = val;
+            state.dailyLog[j].updated_at = nowIso;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          state.dailyLog.push({ date: ymd, item_id: itemId, value: val, updated_at: nowIso });
+        }
+      } else {
+        delete state.logMap[ymd][itemId];
+        state.dailyLog = state.dailyLog.filter(function (row) {
+          return !(row.date === ymd && row.item_id === itemId);
+        });
+      }
+    }
+
+    // Without the symptom, when it was goes too; with none left, also what was going on has nothing to be about.
+    var core = state.coreMap[ymd];
+    if (core && (core.symptom_time || core.symptom_context) && keys.some(function (id) { return isSymptom(id) && !(state.logMap[ymd][id] > 0); })) {
+      var left = symptomsOf(ymd);
+      extraCorePatch = Object.assign(left.length === 0 ? { symptom_time: '', symptom_context: '' }
+        : { symptom_time: Analytics.withSymptomTime(core, '', '', left) }, extraCorePatch);
+    }
+    if (extraCorePatch) {
+      var rec = getOrCreateCore(ymd);
+      Object.assign(rec, extraCorePatch, { updated_at: nowIso });
+    }
+
+    adapter.queueDayPatch(ymd, extraCorePatch || null, logPatch);
+    if (ymd === state.today) answeredDay = '';
+    tellLogged();
+    if (!skipRender) render();
+  }
+
+  function formatDisplayDate(ymd) {
+    var p = Analytics.parseYMD(ymd);
+    if (!p) return ymd;
+    var dow = tr(Analytics.WEEKDAY_SHORT[Analytics.getWeekdayIndexMondayFirst(ymd)]);
+    var mName = Analytics.monthName(p.m);
+    return dow + ' ' + p.d + ' ' + mName + ' ' + p.y;
+  }
+
+  function formatShortDate(ymd) {
+    return ymd ? Number(ymd.slice(8, 10)) + ' ' + Analytics.monthShort(Number(ymd.slice(5, 7))) : '';
+  }
+
+  /** The headings of a block. Those of a list of your own do not appear in the demo. */
+  function groupsOf(block) {
+    return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
+  }
+
+  /** Splits items into the groups of their block; ungrouped ones go last, then the habits to avoid. */
+  function splitByGroup(items, block) {
+    var defs = groupsOf(block);
+    var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
+    var other = { label: defs.length > 0 ? tr('Other') : '', items: [] };
+    var avoid = { label: tr('To avoid'), items: [] };
+    items.forEach(function (v) {
+      var idx = defs.findIndex(function (g) { return g.key === v.group; });
+      (Analytics.isAvoid(v) ? avoid : idx === -1 ? other : out[idx]).items.push(v);
+    });
+    return out.concat([other, avoid]).filter(function (g) { return g.items.length > 0; });
+  }
+
+  function setItemActive(item, active) {
+    if (item.active === active) return;
+    item.active = active;
+    item.archived_at = active ? '' : new Date().toISOString();
+  }
+
+  /** The symptoms logged on a day. */
+  function symptomsOf(ymd) {
+    var log = state.logMap[ymd] || {};
+    return Object.keys(log).filter(function (id) { return isSymptom(id) && log[id] > 0; });
+  }
+
+  function isSymptom(id) {
+    var item = getItemById(id);
+    return Boolean(item) && item.block === 'symptoms';
+  }
+
+  /** The numbers follow the order shown in Items, by group, so Today and Month have the same one. */
+  function renumber(block) {
+    var n = 0;
+    splitByGroup(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
+      g.items.forEach(function (v) { v.order = ++n; });
+    });
+  }
+
+  function getItemById(id) {
+    for (var i = 0; i < state.configItems.length; i++) {
+      if (state.configItems[i].item_id === id) return state.configItems[i];
+    }
+    return null;
+  }
+
+  function renderNavState() {
+    var btns = document.querySelectorAll('[data-nav]');
+    for (var i = 0; i < btns.length; i++) {
+      var target = btns[i].getAttribute('data-nav');
+      btns[i].classList.toggle('active', target === state.activeTab);
+      if (target === state.activeTab) btns[i].setAttribute('aria-current', 'page');
+      else btns[i].removeAttribute('aria-current');
+    }
+  }
+
+  function renderLocalBanner() {
+    if (state.mode !== 'local') return '';
+    if (!state.demo) return renderBackupBanner();
+    if (state.tour) return ''; // the card of the tour says it
+    return (
+      '<div class="local-banner">' +
+      '<div>' + tr('<strong>You are viewing sample data.</strong> Your real data is untouched.') + '</div>' +
+      '</div>'
+    );
+  }

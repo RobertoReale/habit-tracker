@@ -30,6 +30,21 @@ function inject(template, placeholder, content) {
   return template.replace(placeholder, function () { return content; });
 }
 
+/** The interface: the pieces of src/ui/app/, put together in this order inside one function, so they see each other. */
+var APP_PARTS = [
+  'state', 'shared', 'google', 'days', 'notices', 'format', 'today', 'month', 'stats', 'items', 'settings', 'item-menu', 'welcome', 'tour',
+  'picker', 'dialogs', 'export-dialog', 'render', 'actions', 'listeners', 'backup', 'start'
+];
+
+function appJs() {
+  var there = fs.readdirSync(path.join(ROOT, 'src/ui/app')).filter(function (f) { return /\.js$/.test(f); }).sort();
+  var listed = APP_PARTS.map(function (name) { return name + '.js'; }).sort();
+  if (there.join() !== listed.join()) throw new Error('src/ui/app/ and APP_PARTS are not the same list');
+  return "(function (root) {\n  'use strict';\n\n" +
+    APP_PARTS.map(function (name) { return read('src/ui/app/' + name + '.js'); }).join('\n') +
+    "})(typeof globalThis !== 'undefined' ? globalThis : this);\n";
+}
+
 function personalExtra(customConfig) {
   return customConfig && fs.existsSync(PERSONAL_EXTRA) ? '\n' + fs.readFileSync(PERSONAL_EXTRA, 'utf8').replace(/\r\n/g, '\n') : '';
 }
@@ -58,7 +73,7 @@ function buildHtml(customConfig) {
   html = inject(html, '/* __INJECT_CHARTS_JS__ */', read('src/ui/charts.js') + '\n' + read('src/core/export.js') + '\n' + read('src/ui/exporter.js'));
   html = inject(html, '/* __INJECT_STORAGE_JS__ */', read('src/ui/storage-adapter.js') + personalExtra(customConfig));
   html = inject(html, '/* __INJECT_SYNC_JS__ */', read('src/core/sync.js') + '\n' + read('src/ui/cloud.js'));
-  html = inject(html, '/* __INJECT_APP_JS__ */', read('src/ui/app.js'));
+  html = inject(html, '/* __INJECT_APP_JS__ */', appJs());
 
   html.replace(/<script>([\s\S]*?)<\/script>/g, function (_, code) {
     new vm.Script(code); // a syntax error stops the build
@@ -136,4 +151,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { buildFiles: buildFiles };
+module.exports = { buildFiles: buildFiles, appJs: appJs, APP_PARTS: APP_PARTS };

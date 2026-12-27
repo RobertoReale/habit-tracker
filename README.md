@@ -47,7 +47,7 @@ Every habit and every day, with sleep and mood lined up below, so a bad week is 
 
 - **Your year in color**: one square for each day.
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
-- **Impacts**: how your days go with and without each habit, symptom or amount of sleep. Differences that may be chance, or rest on too few days, are kept apart.
+- **Impacts**: how your days go with and without each habit, symptom or amount of sleep. With many comparisons some would always look like a link by chance, so the bar rises with their number, and what does not pass it is kept apart.
 - **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
 - **Weekly summary** and all your **notes** in one list, with search.
 
@@ -85,7 +85,7 @@ Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
 | | How | Where your days are |
 | :--- | :--- | :--- |
 | **Android 14 or later** | [Download the app](https://github.com/RobertoReale/habit-tracker/releases/latest/download/habit-tracker.apk) and open the file. Android asks once to allow installing from your browser | On the phone |
-| **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, but no reminder, no widget and no automatic values | In that browser |
+| **Computer, iPhone, older Android** | Open [the page](https://robertoreale.github.io/habit-tracker/). Nothing to install, and after the first time it opens without a network too. No reminder, no widget and no automatic values | In that browser |
 | **Your own Google Sheet** | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) | In a Google Sheet, to read and edit them there too |
 
 The first time, a tour of six short steps shows how it works on sample data. You can skip it, and see it again from **⚙ → Your data**. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
@@ -94,7 +94,7 @@ The first time, a tour of six short steps shows how it works on sample data. You
 
 Press **⚙ → Sync with Google** in the app and on the page, with the same account. While both are open, a change on one appears on the other within a few seconds. Language, reminder time and the other settings that make sense on both follow too. The copy is a private file in your own Google Drive. The sync is new: keep a backup during the first days.
 
-In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you.
+In the browser, clearing your browsing data deletes your days too: after two weeks of days without a backup, the page reminds you. If the saved days ever become unreadable, the app says so, keeps the file aside and goes back to the copy it makes once a day.
 
 ## What you can track
 
@@ -117,7 +117,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
 - The Android app uses the internet for the sync, if you turn it on, and a few times a day to ask GitHub whether there is a new version, without sending anything about you. A new version is told in the app and with a notification, which you can turn off. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
-- A backup can be **encrypted with a password** you choose. If you forget it, nobody can open the file. The normal backup and the data in the browser are not encrypted: anyone using your device can read them.
+- A backup can be **encrypted with a password** you choose. If you forget it, nobody can open the file. The normal backup and the data in the browser are not encrypted: anyone using your device can read them. A browser keeps the data by address, so the other pages published at `robertoreale.github.io`, all by the author of this one, could read them too.
 
 ## Limits
 
@@ -125,19 +125,22 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 - On iPhone and iPad, add the page to the Home Screen before you start: in Safari the days could be deleted after a week without opening it.
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
-- Not a medical tool. "Impacts" show what goes together, not what causes what, and with few days they can be random.
+- Not a medical tool. "Impacts" show what goes together, not what causes what. Even with nothing to find, about one person in twenty sees a link that is only chance, up to one in ten when good and bad spells last for days.
 - If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.
 
 ## Development
 
-Only Node.js 20 or later is needed; there are no dependencies to install.
+The app has no dependencies: Node.js 20 or later is enough to build it and to run its main tests. The tests in real browsers and the search for mistakes need `npm ci`, and once `npx playwright install chromium webkit`.
 
 ```bash
 npm test         # stats, automatic values, translations, storage, sync and backend tests
 SEEDS=2000 node --test tests/sync-chaos.test.js   # the sync in thousands of random situations
 npm run build    # rebuilds dist/
 npm run check    # checks that dist/ matches the sources
+npm run lint     # names that do not exist, values nobody uses
+npm run test:ui  # the page in real browsers: computer, Android phone, and WebKit as on an iPhone
+npm run verify   # all of the above, before a commit
 npm run build:apk   # Android app; needs a JDK and the Android SDK
 ```
 
@@ -146,11 +149,13 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 | `src/core/` | Calculations, file parsing and the rule for automatic values, no interface |
 | `src/i18n/` | Translations |
 | `src/data/` | Initial items and demo data |
-| `src/ui/` | Interface, SVG charts and browser storage |
+| `src/ui/` | Interface (`app/`, one file for each part), SVG charts and browser storage |
 | `src/gas/` | Google Apps Script backend |
 | `server/` | Optional: one small function that renews the access to Google in the browser ([how to put it online](server/README.md)) |
 | `android/` | Android app, in Java without libraries: it shows the page of `dist/` packed inside |
 | `dist/` | Ready-to-use files, generated by the build |
+| `site/` | What is published next to the page: privacy, the return from Google, and `sw.js`, which lets the page open without a network |
+| `tests/` | Tests of the calculations, the storage and the sync; in `tests/ui/`, those of the interface |
 
 <details>
 <summary><b>How it works inside, and how to change it</b></summary>
@@ -164,6 +169,12 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 **Automatic values.** Sleep, screen time and numbers can be filled in by the code, through `queueAutoValues` in [`src/ui/storage-adapter.js`](src/ui/storage-adapter.js). [`src/core/auto.js`](src/core/auto.js) decides, the same in the page and in `Code.gs`: a field follows the automatic value only while it is empty or still equal to the previous automatic value, so a typed value, or an automatic one you emptied, stays. Phone and PC screen time are added up; sleep is rounded to a quarter of an hour. The last automatic value of each source is kept, as JSON, in the `auto` column of `Daily_Core`, with the list of the fields changed by hand (`typed`). Such values are one line in **Today**, with a button to correct them, and a day with only automatic values does not count as logged. The Online Time Diary import (`parseTimeDiaryBackup` in [`src/core/analytics.js`](src/core/analytics.js)) queues PC screen time this way, and so do the values of the Android app (`parsePhoneValues`).
 
 **Sync.** [`src/core/sync.js`](src/core/sync.js) keeps the time of each value and puts two copies together by taking the newest of each; [`src/ui/cloud.js`](src/ui/cloud.js) decides when. [`tests/sync-chaos.test.js`](tests/sync-chaos.test.js) runs up to three devices through failing networks, lost and late answers, damaged files and wrong clocks, and checks that they end up with the same days and that nothing the user chose is lost.
+
+**Interface.** The files of `src/ui/app/` are put together by the build, in the order of `APP_PARTS` in [`scripts/build.js`](scripts/build.js), inside one function: they see each other's names. The public page is published only after the tests have passed.
+
+**Impacts.** `compareDays` in [`src/core/analytics.js`](src/core/analytics.js) compares the days with and without a factor with a test like Student's, in which days that look like the one before count for less; `markClear` then decides which links are clear among all those compared (Benjamini–Hochberg, 5%). A test checks how often people made of random numbers see one.
+
+**Numbers.** In the log 0 is "no answer", so a zero somebody wrote is kept as -1, like a habit not done: `loggedNumber` and `numberToLog`.
 
 **Storage.** Browsers give a page about 5 MB. [`src/core/pack.js`](src/core/pack.js) writes the days in about a fifth of the space, enough for many years, and compresses the copy in Google when it gets large. [`src/core/lock.js`](src/core/lock.js) encrypts a backup with AES-256-GCM and a key made from the password (PBKDF2, 600,000 rounds).
 

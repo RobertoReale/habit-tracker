@@ -1,0 +1,83 @@
+  /* ================= HIDE OR DELETE AN ITEM ================= */
+
+  /** The item with its details, which go wherever it goes. */
+  function withDetails(item) {
+    return [item.item_id].concat(state.configItems.filter(function (v) { return v.parent_id === item.item_id; }).map(function (v) { return v.item_id; }));
+  }
+
+  function daysLogged(item) {
+    var ids = withDetails(item);
+    var days = {};
+    state.dailyLog.forEach(function (row) { if (ids.indexOf(row.item_id) !== -1) days[row.date] = true; });
+    return Object.keys(days).length;
+  }
+
+  /** Why an item can only be hidden, or ''. What the phone fills in would come back at the next value. */
+  function whyOnlyHidden(item) {
+    var isFilledIn = item.item_id === 'met_screen' ? itemHasData(item.item_id) : state.dailyCore.some(function (c) {
+      return c.auto && root.TrackerAuto.parseAuto(c.auto)['item:' + item.item_id] !== undefined;
+    });
+    return isFilledIn ? tr('It cannot be deleted because the phone or a file fills it in: hide it instead.') : '';
+  }
+
+  /** The answers of the chosen day by name, for who does not want to count the taps. The good one comes first. */
+  function renderAnswers(item) {
+    var ymd = state.selectedDate;
+    var value = habitValue(item.item_id, ymd);
+    var answers = (Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0]);
+    return (
+      '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><small>' + esc(formatDisplayDate(ymd)) + '</small><div>' + answers.map(function (v) {
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
+          (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
+      }).join('') + '</div></div>'
+    );
+  }
+
+  /** From the name of an item in Today: what can be done with it, and what happens to its days. */
+  function renderItemMenu(rootEl) {
+    var item = getItemById(state.itemMenu);
+    var days = daysLogged(item);
+    var onlyHidden = whyOnlyHidden(item);
+    function choice(action, cls, label, note) {
+      return '<div class="restore-choice"><button type="button" class="btn' + cls + '" data-action="' + action + '" data-id="' + esc(item.item_id) + '">' + label + '</button><small>' + note + '</small></div>';
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), tr('Name, times a week, how you log it.')) +
+      choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
+      (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
+        : choice('delete-item', ' btn-danger', tr('Delete'), days > 0
+          ? trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.')
+          : tr('It has no logged days: nothing is lost.'))) +
+      '</div></div>';
+    rootEl.querySelector('[data-action="open-edit-item"]').focus();
+  }
+
+  /** For good, with its details and everything logged on them. */
+  function deleteItem(item) {
+    var why = whyOnlyHidden(item);
+    if (why) {
+      window.alert(why);
+      return;
+    }
+    var days = daysLogged(item);
+    if (days > 0 && !window.confirm(tr('Delete “{name}”?', { name: item.name }) + ' ' +
+      trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.'))) return;
+    var ids = withDetails(item);
+    var byDate = {};
+    state.dailyLog.forEach(function (row) {
+      if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
+    });
+    state.configItems = state.configItems.filter(function (v) { return ids.indexOf(v.item_id) === -1; });
+    if (days > 0) {
+      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+      rebuildMaps();
+    }
+    adapter.saveConfigItems(state.configItems);
+    closeModal();
+    render();
+  }

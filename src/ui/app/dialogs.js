@@ -1,0 +1,289 @@
+  /* ================= ADD / EDIT ITEM DIALOG ================= */
+
+  /** Whether the habit in the dialog is one to avoid. */
+  function modalAvoid() {
+    return modalBlock() === 'habits' && document.querySelector('input[name="m-aim"]:checked').value === 'avoid';
+  }
+
+  /** The times a week: how many to reach or, for something to avoid, how many are still fine. */
+  function goalOptions(isAvoid, chosen) {
+    var list = isAvoid
+      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), String(n)]; }))
+      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), n === 7 ? tr('Every day') : String(n)]; }));
+    return options(list, String(chosen || ''));
+  }
+
+  /** Shows only the fields the chosen block needs. */
+  function updateModalFields() {
+    var block = modalBlock();
+    var isAvoid = modalAvoid();
+    var type = document.getElementById('m-type');
+    function show(id, visible) {
+      document.getElementById(id).closest('.form-field').hidden = !visible;
+    }
+    var goal = document.getElementById('m-goal');
+    goal.innerHTML = goalOptions(isAvoid, goal.value);
+    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
+    show('m-aim-do', block === 'habits');
+    document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
+    var limit = document.getElementById('m-limit');
+    show('m-limit', block === 'metrics' && type.value !== 'boolean');
+    document.getElementById('m-limit-value').hidden = !limit.value;
+    var group = document.getElementById('m-group');
+    var groups = groupsOf(block);
+    var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
+    group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
+    var parent = document.getElementById('m-parent');
+    show('m-group', groups.length > 0 && !isAvoid && !(block === 'symptoms' && parent.value));
+    show('m-goal', block === 'habits');
+    show('m-parent', block === 'symptoms' && parent.options.length > 1);
+    Array.prototype.forEach.call(type.options, function (o) {
+      o.hidden = o.disabled = block === 'metrics' ? o.value.indexOf('scale_') === 0 : o.value === 'number';
+    });
+    if (type.selectedOptions[0] && type.selectedOptions[0].disabled) {
+      type.value = block === 'metrics' ? 'number' : 'boolean';
+    }
+    document.getElementById('m-block-hint').textContent = {
+      habits: tr('Something you do, or want to stop doing'),
+      symptoms: tr('Something you feel'),
+      metrics: tr('Hours or an amount')
+    }[block];
+  }
+
+  function closeModal() {
+    var from = state.modalFrom;
+    state.modalFrom = '';
+    state.modalItem = null;
+    state.scalePick = null;
+    state.itemMenu = '';
+    state.restoring = null;
+    state.resetting = false;
+    if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
+    state.exporting = null;
+    state.locking = null;
+    renderModal();
+    // Back to the button that opened it.
+    var opener = from && document.querySelector(from);
+    if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
+  }
+
+  /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
+  function renderResetChoice(rootEl) {
+    var days = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
+    var synced = cloudIsOn();
+    function choice(where, danger, label, note) {
+      return '<div class="restore-choice"><button type="button" class="btn' + (danger ? ' btn-danger' : '') + '" data-action="' + where + '">' + label + '</button>' +
+        (note ? '<small>' + note + '</small>' : '') + '</div>';
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Start again from zero') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p>' + tr('This deletes {days} days and {items} items. It cannot be undone.', { days: days, items: state.configItems.length }) +
+      (phone ? ' ' + tr('The values of the watch and the phone come back for the last 14 days, if they are still allowed.') : '') + '</p>' +
+      (days > 0 ? choice('export-json', false, tr('Download backup'), tr('To change your mind later: restoring it brings everything back.')) : '') +
+      (synced
+        ? choice('reset-here', true, tr('Delete only on this device'), tr('The sync stops here. Google and the other devices keep their days.')) +
+          choice('reset-everywhere', true, tr('Delete everywhere'), tr('Also in Google and on the other synced devices.'))
+        : choice('reset-here', true, tr('Delete everything'), state.mode === 'gas' ? tr('Also in your Google Sheet.') : '')) +
+      '</div></div>';
+    rootEl.querySelector('[data-action="close-modal"]').focus();
+  }
+
+  /** Google first: without it, days that this device has never seen would come back. */
+  function replaceCloud(db) {
+    return cloudIsOn() ? cloud.replace(db) : Promise.resolve();
+  }
+
+  function resetAll(everywhere) {
+    if (!window.confirm(tr('Really delete everything and start again?'))) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.modal-card button'), function (b) { b.disabled = true; });
+    var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
+    first.then(adapter.resetAll).then(function (data) {
+      ['setupDone', 'lastBackup', 'backupLater'].forEach(function (key) { delete prefs[key]; });
+      adapter.savePrefs(prefs);
+      if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
+      closeModal();
+      state.phoneStep = false;
+      state.remindAt = '21:00';
+      state.undo = null;
+      state.autoEdit = {};
+      state.expanded = {};
+      state.focusSymptomId = '';
+      state.noteQuery = '';
+      state.activeTab = 'today';
+      state.selectedDate = state.today;
+      state.weekAnchorDate = state.today;
+      reloadFrom(data);
+      tellLogged();
+      openPicker(true);
+      render();
+      window.scrollTo(0, 0);
+    }).catch(function (err) {
+      renderModal();
+      notDeleted(err);
+    });
+  }
+
+  function notDeleted(err) {
+    window.alert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
+  }
+
+  /** The file has days and so does this place: the user says what happens to them. */
+  function renderRestoreChoice(rootEl) {
+    var r = state.restoring;
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Restore backup') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p>' + tr('Days in the backup: {days}. Days you have here: {current}.', { days: r.days, current: r.current }) + '</p>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-primary" data-action="restore-merge">' + tr('Put them together') + '</button>' +
+      '<small>' + tr('Nothing is lost. Where both have a value for the same day, the one here stays.') + '</small></div>' +
+      '<div class="restore-choice"><button type="button" class="btn btn-danger" data-action="restore-replace">' + tr('Keep only the backup') + '</button>' +
+      '<small>' + (cloudIsOn() ? tr('What you have now is deleted, here and on the other synced devices.') : tr('What you have here now is deleted.')) + '</small></div>' +
+      '</div></div>';
+    rootEl.querySelector('[data-action="restore-merge"]').focus();
+  }
+
+  function openScalePad(itemId, ymd) {
+    state.scalePick = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  function renderScalePad(rootEl) {
+    var item = getItemById(state.scalePick.id);
+    var value = habitValue(item.item_id, state.scalePick.date);
+    var isHabit = item.block === 'habits';
+    var numbers = [];
+    for (var n = 0; n <= 10; n++) {
+      var selected = n === 0 ? value < 0 : value === n;
+      numbers.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit && !Analytics.isAvoid(item) ? ' positive' : '') +
+        (selected ? ' selected' : '') + '" data-action="pick-scale" data-val="' + n + '" aria-pressed="' + selected + '">' + n + '</button>');
+    }
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(state.scalePick.date)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<div class="scale-pad">' + numbers.join('') + '</div>' +
+      '<div class="scale-pad-ends"><span>0 = ' + (Analytics.isAvoid(item) ? tr('avoided') : isHabit ? tr('not done') : tr('none')) + '</span><span>10 = ' + tr('maximum') + '</span></div>' +
+      (isHabit && value !== 0 ? '<button type="button" class="btn btn-sm" data-action="pick-scale" data-val="">' + tr('Clear answer') + '</button>' : '') +
+      '</div></div>';
+    (rootEl.querySelector('.pad-btn.selected') || rootEl.querySelector('.pad-btn')).focus();
+  }
+
+  /**
+   * Changes how items are logged. Moving to or from the 0-10 scale also rewrites the days already
+   * logged, so old and new values stay comparable. Returns false if the user cancels.
+   */
+  function changeInputType(items, newType) {
+    var byDate = {};
+    var losesDetail = false;
+    items.forEach(function (item) {
+      var oldType = item.input_type;
+      if (oldType === newType || oldType === 'number' || newType === 'number') return;
+      state.dailyLog.forEach(function (row) {
+        if (row.item_id !== item.item_id) return;
+        var next = Analytics.convertScaleValue(row.value, oldType, newType);
+        if (next === Number(row.value)) return;
+        if (oldType === 'scale_0_10') losesDetail = true;
+        if (!byDate[row.date]) byDate[row.date] = {};
+        byDate[row.date][item.item_id] = next;
+      });
+    });
+    var days = Object.keys(byDate).length;
+    if (days > 0) {
+      var rule = losesDetail
+        ? tr('The values already logged ({n} days) will be converted to 3 levels: 1–3 → 1, 4–6 → 2, 7–10 → 3. The exact numbers cannot be recovered. Continue?', { n: days })
+        : tr('The values already logged ({n} days) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { n: days });
+      if (!window.confirm(rule)) return false;
+      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+      rebuildMaps();
+    }
+    items.forEach(function (item) { item.input_type = newType; });
+    return true;
+  }
+
+  function renderModal() {
+    var rootEl = document.getElementById('modal-root');
+    if (!rootEl) return;
+    if (!rootEl.firstChild) state.modalFrom = focusSelector(document.activeElement);
+    if (state.restoring) {
+      renderRestoreChoice(rootEl);
+      return;
+    }
+    if (state.resetting) {
+      renderResetChoice(rootEl);
+      return;
+    }
+    if (state.exporting) {
+      renderExport(rootEl);
+      return;
+    }
+    if (state.locking) {
+      renderLock(rootEl);
+      return;
+    }
+    if (state.scalePick) {
+      renderScalePad(rootEl);
+      return;
+    }
+    if (state.itemMenu) {
+      renderItemMenu(rootEl);
+      return;
+    }
+    if (!state.modalItem) {
+      rootEl.innerHTML = '';
+      return;
+    }
+    var m = state.modalItem;
+    var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
+    var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
+      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
+    });
+    // Screen time, items with details and those already logged cannot change block: their values would not fit.
+    var lockBlock = m.item_id === 'met_screen' || hasChildren || (!m.isNew && itemHasData(m.item_id));
+
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + (m.isNew ? tr('New item') : tr('Edit item')) + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<form id="item-modal-form">' +
+      '<div class="form-field"><label for="m-name">' + tr('Name') + '</label><input type="text" class="text-input" id="m-name" required maxlength="80" value="' + esc(m.name) + '" /></div>' +
+      '<fieldset class="form-field segmented"' + (lockBlock ? ' disabled' : '') + '><legend>' + tr('What is it?') + '</legend><div>' +
+      [['habits', tr('Habit')], ['symptoms', tr('Symptom')], ['metrics', tr('Number')]].map(function (b) {
+        return '<label><input type="radio" name="m-block" value="' + b[0] + '"' + (m.block === b[0] ? ' checked' : '') + ' /><span>' + b[1] + '</span></label>';
+      }).join('') + '</div><small id="m-block-hint"></small></fieldset>' +
+      '<fieldset class="form-field segmented two"><legend>' + tr('What is the aim?') + '</legend><div>' +
+      [['do', tr('To do')], ['avoid', tr('To avoid')]].map(function (a) {
+        return '<label><input type="radio" name="m-aim" id="m-aim-' + a[0] + '" value="' + a[0] + '"' + ((a[0] === 'avoid') === Analytics.isAvoid(m) ? ' checked' : '') + ' /><span>' + a[1] + '</span></label>';
+      }).join('') + '</div><small id="m-aim-hint"></small></fieldset>' +
+      '<div class="form-field"><label for="m-goal"></label><select class="select-input" id="m-goal">' + goalOptions(Analytics.isAvoid(m), m.weekly_goal) + '</select></div>' +
+      '<div class="form-field"><label for="m-limit">' + tr('Goal for each day (optional)') + '</label><div class="limit-row"><select class="select-input" id="m-limit">' +
+      options([['', tr('No goal')], ['least', tr('At least')], ['most', tr('At most')]], !Analytics.dailyGoal(m) ? '' : Analytics.dailyGoal(m).atLeast ? 'least' : 'most') + '</select>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="text-input" id="m-limit-value" aria-label="' + tr('Goal for each day (optional)') + '" placeholder="' + (m.item_id === 'met_screen' ? tr('hours') : '0') + '" value="' + esc(!Analytics.dailyGoal(m) ? '' : m.item_id === 'met_screen' ? formatClock(m.daily_goal) : formatHoursValue(m.daily_goal)) + '" /></div></div>' +
+      '<div class="form-field"><label for="m-parent">' + tr('Detail of') + '</label><select class="select-input" id="m-parent">' +
+      options([['', tr('None: a symptom of its own')]].concat(parentCandidates.map(function (p) { return [esc(p.item_id), p.name]; })), m.parent_id) +
+      '</select></div>' +
+      '<details class="more-options"><summary>' + tr('More options') + '</summary>' +
+      '<div class="form-field"><label for="m-type">' + tr('How you log it') + '</label><select class="select-input" id="m-type">' +
+      options([
+        ['boolean', tr('Tick (yes / no)')], ['scale_0_3', tr('Intensity scale (0–3)')],
+        ['scale_0_10', tr('Intensity scale (0–10)')], ['number', tr('Number (hours, amount)')]
+      ], m.input_type) + '</select></div>' +
+      '<div class="form-field"><label for="m-group">' + tr('Shown under') + '</label><select class="select-input" id="m-group"></select></div>' +
+      '</details>' +
+      '<div class="toolbar-group modal-actions">' +
+      (!m.isNew ? '<button type="button" class="btn btn-danger" data-action="delete-item" data-id="' + esc(m.item_id) + '">' + tr('Delete') + '</button>' : '') +
+      '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
+      '<button type="submit" class="btn btn-primary">' + tr('Save') + '</button>' +
+      '</div>' +
+      '</form>' +
+      '</div></div>';
+    updateModalFields();
+    if (m.isNew || !isPhone()) document.getElementById('m-name').focus();
+  }

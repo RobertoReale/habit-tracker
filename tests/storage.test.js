@@ -388,6 +388,93 @@ test('Answers are kept by the app until they are saved', function () {
   assert.equal(Pack.unpack(JSON.parse(files.tracker_local_db_v3)).dailyCore[0].mood, 4);
 });
 
+/* ---------- Days that can no longer be read ---------- */
+
+var DB = 'tracker_local_db_v3';
+var COPY = 'tracker_local_copy_v1';
+
+/** As if the page had last been opened on an earlier day. */
+function anotherDay(store) {
+  if (store.tracker_local_copy_day_v1) store.tracker_local_copy_day_v1 = '2026-01-01';
+}
+
+test('Unreadable days are never written over: they go aside, and the copy of the last day takes their place', function () {
+  var store = {};
+  openTab(store).adapter.queueDayPatch('2026-05-01', { mood: 3, note: 'first' }, null);
+  openTab(store).adapter.queueDayPatch('2026-05-02', { mood: 4, note: 'second' }, null); // this opening makes the copy
+  assert.ok(store[COPY].indexOf('second') === -1 && store[COPY].indexOf('first') !== -1);
+  var broken = store[DB] = store[DB].slice(0, -5);
+  var tab = openTab(store).adapter;
+  assert.deepEqual(plain(tab.getCachedBootstrap().dailyCore).map(function (c) { return c.note; }), ['first']);
+  assert.deepEqual([tab.damaged().from, tab.damagedText()], ['copy', broken]);
+  assert.match(tab.damaged().day, /^\d{4}-\d{2}-\d{2}$/);
+  tab.queueDayPatch('2026-05-03', { mood: 2 }, null);
+  assert.equal(openTab(store).adapter.damagedText(), broken, 'still there after a change');
+
+  // A second accident does not take away the first.
+  store[DB] = '{"half';
+  var again = openTab(store).adapter;
+  assert.equal(again.damagedText(), broken + '\n{"half');
+  again.hideDamaged();
+  assert.equal(openTab(store).adapter.damaged().isSeen, true);
+  again.forgetDamaged();
+  assert.equal(openTab(store).adapter.damaged(), null);
+});
+
+test('Unreadable days without a copy: the page starts empty, and the text is kept', function () {
+  ['{"packed":"days","core":[[', 'null', '{}', '[]', '"x"'].forEach(function (text) {
+    var store = {};
+    store[DB] = text;
+    var tab = openTab(store).adapter;
+    assert.equal(tab.getCachedBootstrap().dailyCore.length, 0);
+    assert.deepEqual([tab.damaged().from, tab.damagedText()], ['', text]);
+    tab.queueDayPatch('2026-05-03', { mood: 2 }, null);
+    assert.equal(tab.damagedText(), text);
+  });
+});
+
+test('Unreadable days with the sync on are left to the sync, which knows newer ones', function () {
+  var store = {};
+  openTab(store).adapter.queueDayPatch('2026-05-01', { mood: 3 }, null);
+  openTab(store);
+  assert.ok(store[COPY]);
+  store.tracker_cloud_state_v1 = JSON.stringify({ on: true });
+  store.tracker_cloud_seen_v2 = JSON.stringify({ 'core|2026-05-01|mood': [1777665600000, 3] });
+  store[DB] = 'x';
+  var tab = openTab(store).adapter;
+  assert.equal(tab.hasDays(), false);
+  assert.equal(tab.damaged().from, 'sync');
+});
+
+test('The copy is made once a day, gives up its place when there is no room, and goes with the days', function () {
+  var store = {};
+  openTab(store).adapter.queueDayPatch('2026-05-01', { note: 'one' }, null);
+  openTab(store).adapter.queueDayPatch('2026-05-01', { note: 'two' }, null);
+  openTab(store);
+  assert.ok(store[COPY].indexOf('one') !== -1, 'the same day it stays as it was');
+  anotherDay(store);
+  openTab(store);
+  assert.equal(store[COPY], store[DB]);
+
+  var used = Object.keys(store).reduce(function (n, k) { return n + store[k].length; }, 0);
+  var tight = openTab(store, { room: used + 20 }).adapter;
+  tight.queueDayPatch('2026-05-02', { note: 'a longer text than the room that is left' }, null);
+  assert.ok(store[DB].indexOf('a longer text') !== -1);
+  assert.equal(store[COPY], undefined);
+
+  ['resetLocalData', 'resetAll'].forEach(function (how) {
+    var full = {};
+    openTab(full).adapter.queueDayPatch('2026-05-01', { note: 'secret' }, null);
+    full.tracker_damaged_v1 = 'secret';
+    openTab(full).adapter[how]();
+    assert.equal(JSON.stringify(full).indexOf('secret'), -1, how + ' leaves nothing');
+  });
+  var other = {};
+  openTab(other).adapter.queueDayPatch('2026-05-01', { note: 'secret' }, null);
+  openTab(other).adapter.writeDays({ configItems: [], dailyCore: [], dailyLog: [] }); // deleted from another device
+  assert.equal(JSON.stringify(other).indexOf('secret'), -1);
+});
+
 /* ---------- The days of the versions before 1.9 ---------- */
 
 function oldDays() {
