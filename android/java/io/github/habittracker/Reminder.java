@@ -109,7 +109,8 @@ public final class Reminder extends BroadcastReceiver {
         show(context, store, day.toString());
     }
 
-    private static void show(Context context, Store store, String day) {
+    private static void show(Context received, Store store, String day) {
+        Context context = Language.of(received);
         if (store.page().isEmpty() && (store.logged().equals(day) || Questions.allAnswered(store, day))) return;
         clear(context); // one left there from the day before would only be changed, without ringing
         if (store.page().isEmpty() && Questions.ask(context, store, day, "")) return;

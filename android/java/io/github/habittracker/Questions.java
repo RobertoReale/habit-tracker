@@ -26,7 +26,8 @@ public final class Questions extends BroadcastReceiver {
     private static final int LATER = 102;
 
     @Override
-    public void onReceive(Context context, Intent intent) {
+    public void onReceive(Context received, Intent intent) {
+        Context context = Language.of(received);
         String day = intent.getStringExtra("day");
         String what = intent.getStringExtra("what");
         int value = intent.getIntExtra("value", SKIP);

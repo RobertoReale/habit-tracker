@@ -72,7 +72,7 @@ public final class Widget extends AppWidgetProvider {
 
     static void update(Context context) {
         if (!isThere(context)) return;
-        AppWidgetManager.getInstance(context).updateAppWidget(name(context), draw(context));
+        AppWidgetManager.getInstance(context).updateAppWidget(name(context), draw(Language.of(context)));
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         long midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000;
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0,
@@ -109,6 +109,7 @@ public final class Widget extends AppWidgetProvider {
         int mood = today.values.getOrDefault(Questions.MOOD, 0);
         for (int i = 0; i < Questions.FACES.length; i++) {
             view.setInt(Questions.FACES[i], "setImageAlpha", mood == 0 || mood == i + 1 ? CHOSEN : NOT_CHOSEN);
+            view.setInt(Questions.FACES[i], "setBackgroundResource", mood == i + 1 ? R.drawable.mood_chosen : 0);
             view.setOnClickPendingIntent(Questions.FACES[i], PendingIntent.getBroadcast(context, 0,
                 answer(context, day, Questions.MOOD, i + 1), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }

@@ -33,6 +33,7 @@
     <string name="sample_1">Attività fisica</string>
     <string name="sample_2">Lettura</string>
     <string name="sample_3">Tempo all\'aperto</string>
+    <string name="sample_4">Bere acqua</string>
     <string name="widget_done">fatta</string>
     <string name="widget_not_done">non fatta</string>
     <string name="widget_to_do">da fare</string>

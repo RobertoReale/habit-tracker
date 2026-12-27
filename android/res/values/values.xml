@@ -37,6 +37,7 @@
     <string name="sample_1">Exercise</string>
     <string name="sample_2">Reading</string>
     <string name="sample_3">Time outdoors</string>
+    <string name="sample_4">Drink water</string>
     <string name="widget_done">done</string>
     <string name="widget_not_done">not done</string>
     <string name="widget_to_do">to do</string>
@@ -95,6 +96,7 @@
     <color name="border">#cbd5e1</color>
     <color name="accent">#0c5f59</color>
     <color name="line">#94a3b8</color>
+    <color name="chosen">#dcefec</color>
     <color name="on_accent">#ffffff</color>
     <color name="mood_1">#dc2626</color>
     <color name="mood_2">#ea580c</color>

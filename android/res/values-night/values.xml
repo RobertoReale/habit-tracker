@@ -8,6 +8,7 @@
     <color name="border">#56627c</color>
     <color name="accent">#2dd4bf</color>
     <color name="line">#7c8aa5</color>
+    <color name="chosen">#24504f</color>
     <color name="on_accent">#0f172a</color>
     <color name="mood_1">#fb8a8a</color>
     <color name="mood_2">#fb9d50</color>

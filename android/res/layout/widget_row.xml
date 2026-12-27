@@ -7,8 +7,8 @@
     android:gravity="center_vertical"
     android:minHeight="44dp"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp">
+    android:paddingStart="8dp"
+    android:paddingEnd="4dp">
     <ImageView
         android:id="@+id/widget_tick"
         android:layout_width="26dp"
@@ -19,7 +19,7 @@
         android:id="@+id/widget_habit"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="10dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:maxLines="2"

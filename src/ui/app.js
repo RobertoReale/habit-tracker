@@ -269,7 +269,10 @@
       btn.title = offline ? tr('No connection: it tries again by itself.') : tr('Sync now');
     } else {
       btn.textContent = state.demo ? tr('Exit demo') : '✓ ' + tr('Saved');
-      if (state.demo) btn.title = tr('Exit demo');
+      if (state.demo) {
+        btn.className = 'sync-badge demo';
+        btn.title = tr('Exit demo');
+      }
     }
   }
 
@@ -603,7 +606,6 @@
     return (
       '<div class="local-banner">' +
       '<div>' + tr('<strong>You are viewing sample data.</strong> Your real data is untouched.') + '</div>' +
-      '<button type="button" class="btn btn-sm btn-primary" data-action="stop-demo">' + tr('Exit demo') + '</button>' +
       '</div>'
     );
   }
@@ -747,6 +749,20 @@
     return Analytics.hasValue(v) ? I18n.decimal(Math.round(Number(v) * 100) / 100) : '';
   }
 
+  /** A length of time to edit: 7.25 → 7:15. */
+  function formatClock(v) {
+    if (!Analytics.hasValue(v)) return '';
+    var minutes = Math.round(Number(v) * 60);
+    return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  /** The same, to read: 7h15, 45m, 8h. */
+  function formatDuration(v) {
+    var minutes = Math.round(Number(v) * 60);
+    var hours = Math.floor(minutes / 60);
+    return hours === 0 && minutes > 0 ? minutes + 'm' : hours + 'h' + (minutes % 60 ? String(minutes % 60).padStart(2, '0') : '');
+  }
+
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
@@ -886,6 +902,7 @@
   /** How many days the Today grid shows at once. */
   function homeColumns() {
     if (isPhone()) return window.innerWidth < 350 ? 4 : 5;
+    if (window.innerWidth >= 1100) return Math.min(14, Math.floor(((Math.min(1280, window.innerWidth) - 54) * 0.56 - 210) / 42)); // half of the page, see .today-cols
     // On a tablet, an open foldable or a phone on its side the names need room too.
     return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
   }
@@ -959,7 +976,7 @@
       var hint = habitHint(h, ymd);
       return (
         '<div class="habit-row"><button type="button" class="habit-name" data-action="item-menu" data-id="' + esc(h.item_id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(h.name) }) + '">' +
-        '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">⋯</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
+        '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
           return (
@@ -1026,13 +1043,13 @@
     var sleepVal = Analytics.hasValue(core.sleep_hours) ? core.sleep_hours : '';
     var sleepChips = [6, 6.5, 7, 7.5, 8, 8.5].map(function (h) {
       var act = sleepVal !== '' && Math.abs(Number(sleepVal) - h) < 0.01;
-      return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-sleep" data-val="' + h + '" aria-pressed="' + act + '">' + formatHoursValue(h) + 'h</button>';
+      return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-sleep" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
     }).join('');
 
     var screenCfg = getItemById('met_screen');
     var screenHtml = '';
     if (screenCfg && screenCfg.active && screenCfg.input_type !== 'boolean' && showsAutoValue(core, dayLog, 'screen_hours')) {
-      screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatHoursValue(core.screen_hours) + 'h');
+      screenHtml = renderAutoValue(screenCfg.name, 'screen_hours', formatDuration(core.screen_hours));
     } else if (screenCfg && screenCfg.active) {
       var screenVal = Analytics.hasValue(core.screen_hours) ? core.screen_hours : '';
       if (screenCfg.input_type === 'boolean') {
@@ -1049,14 +1066,14 @@
       } else {
         var screenChips = [0, 0.5, 1, 1.5, 2, 3].map(function (h) {
           var act = screenVal !== '' && Math.abs(Number(screenVal) - h) < 0.01;
-          return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-screen" data-val="' + h + '" aria-pressed="' + act + '">' + formatHoursValue(h) + 'h</button>';
+          return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="set-screen" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
           '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
-          '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatHoursValue(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
+          '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatClock(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="0.25" aria-label="' + tr('Add 15 minutes') + '">+15m</button>' +
           '</div>' +
           '<div class="quick-chips">' + screenChips + '</div>' +
@@ -1201,12 +1218,12 @@
     var lastPart = moreParts.pop();
     var moreTitle = moreParts.length > 0 ? tr('{list} and {last}', { list: moreParts.join(', '), last: lastPart }) : lastPart;
     var sleepHtml = showsAutoValue(core, dayLog, 'sleep_hours')
-      ? renderAutoValue(tr('Sleep (last night)'), 'sleep_hours', formatHoursValue(sleepVal) + 'h')
+      ? renderAutoValue(tr('Sleep (last night)'), 'sleep_hours', formatDuration(sleepVal))
       : '<div class="metric-box with-chips">' +
         '<div class="metric-box-head"><span class="metric-label">' + tr('Sleep (last night)') + autoPill(core, dayLog, 'sleep_hours') + '</span></div>' +
         '<div class="stepper-row">' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="-0.5" aria-label="' + tr('Remove half an hour') + '">−30m</button>' +
-        '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatHoursValue(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
+        '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="sleep-input" value="' + esc(formatClock(sleepVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('Hours of sleep, for example 7.5 or 7:30') + '" />' +
         '<button type="button" class="btn btn-sm" data-action="step-sleep" data-delta="0.5" aria-label="' + tr('Add half an hour') + '">+30m</button>' +
         '</div>' +
         '<div class="quick-chips">' + sleepChips + '</div>' +
@@ -1214,7 +1231,7 @@
 
     return (
       renderLocalBanner() +
-      renderHabitCard(ymd, isToday) +
+      '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
 
       '<section class="card">' +
       '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
@@ -1240,7 +1257,8 @@
                 '<button type="button" class="btn btn-sm" data-action="edit-list" data-block="symptoms">' + tr('Edit or delete') + '</button></div>') +
               '</section>'
             : '')
-        : '')
+        : '') +
+      '</div></div>'
     );
   }
 
@@ -1422,6 +1440,7 @@
         : '') +
       '</div>' +
       '</div>' +
+      (isNarrow ? '<div class="grid-swipe">' + tr('Swipe the table for the other days') + '</div>' : '') +
       '<div class="card-subtitle" style="margin-top:8px;">' + tr('Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer') + '</div>' +
       '</section>' +
 
@@ -1946,7 +1965,7 @@
       timelineCard +
       renderYearCard() +
       '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title">' + tr('How often') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') + '</div>' + (activitiesHtml || '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      '<section class="card"><h3 class="card-title">' + tr('How often') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + renderWeeklyCard() +
       (actRes.goals.length > 0 ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') + '</div>' +
       '</div>' +
@@ -2390,7 +2409,7 @@
       '<ul class="source-list">' + rows.map(function (r) {
         return '<li class="' + (r[1] ? 'on' : '') + '">' + r[0] + '<span>' + (r[1] ? '✓ ' + tr('on') : tr('off')) + '</span></li>';
       }).join('') + '</ul>' +
-      '<button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button>'
+      '<div class="toolbar-group"><button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button></div>'
     );
   }
 
@@ -3416,7 +3435,7 @@
       return;
     }
     document.body.classList.toggle('picking', Boolean(state.picker) || state.phoneStep);
-    rootEl.classList.toggle('wide', state.activeTab === 'month' && !state.picker);
+    rootEl.classList.toggle('wide', ['today', 'month'].indexOf(state.activeTab) !== -1 && !state.picker);
     if (state.picker) {
       rootEl.innerHTML = renderPicker();
       return;
@@ -4055,7 +4074,7 @@
       // No render(): this event fires while another button is already being tapped, and
       // replacing the HTML at that moment would lose the tap.
       el.removeAttribute('aria-invalid');
-      el.value = formatHoursValue(val);
+      el.value = isMetric ? formatHoursValue(val) : formatClock(val);
       var box = el.closest('.metric-box');
       Array.prototype.forEach.call(box.querySelectorAll('.qchip'), function (chip) {
         var on = val !== '' && Number(chip.getAttribute('data-val')) === val;

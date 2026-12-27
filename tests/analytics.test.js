@@ -637,7 +637,8 @@ test('Long periods are drawn in groups of days, with the year', () => {
   const count = (svg, tag) => svg.split('<' + tag + ' ').length - 1;
   const points = dates.map((d) => ({ date: d, mood: m.coreMap[d].mood, highlighted: m.logMap[d].hab_exercise > 0 }));
   for (const svg of [charts.renderMoodTimelineSvg(points, 'line', '', true), charts.renderFocusTimelineSvg('sym_headache', dates, m.coreMap, m.logMap, true, 3)]) {
-    assert.ok(count(svg, 'circle') < 60, 'points: ' + count(svg, 'circle'));
+    const points = count(svg.replace(/<svg x=.*?<\/svg>/g, ''), 'circle'); // without the faces of the scale
+    assert.ok(points < 60, 'points: ' + points);
     assert.match(svg, /2024<\/text>/);
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
   }

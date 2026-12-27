@@ -43,13 +43,17 @@
         android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp"
         android:layout_marginBottom="4dp" />
-    <ListView
+    <!-- Two columns where there is room, so that eight habits show without scrolling. -->
+    <GridView
         android:id="@+id/widget_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:divider="@null"
-        android:dividerHeight="0dp" />
+        android:columnWidth="140dp"
+        android:numColumns="auto_fit"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:stretchMode="columnWidth" />
     <TextView
         android:id="@+id/widget_text"
         android:layout_width="match_parent"
