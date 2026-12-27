@@ -769,7 +769,7 @@
     'A report to print, the charts as pictures, or every day in a spreadsheet.': 'Un resoconto da stampare, i grafici come immagini, oppure tutti i giorni in un foglio di calcolo.',
     'Tap a face in Today for a couple of days: its charts appear here.': 'Tocca una faccina in Oggi per un paio di giorni: i grafici compaiono qui.',
     'On iPhone and iPad, first add this page to the Home Screen.': 'Su iPhone e iPad, aggiungi prima questa pagina alla schermata Home.',
-    'Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.': 'Tocca Condividi, poi “Aggiungi alla schermata Home”, e aprila da lì. In Safari i tuoi giorni potrebbero essere cancellati dopo una settimana senza aprire la pagina.',
+    'Tap Share (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.': 'Tocca Condividi (può essere dentro il menu •••), poi “Aggiungi alla schermata Home”, e aprila da lì. In Safari i tuoi giorni potrebbero essere cancellati dopo una settimana senza aprire la pagina.',
     'Format': 'Formato',
     'Report': 'Resoconto',
     'Charts and tables, to print or show to someone': 'Grafici e tabelle, da stampare o mostrare a qualcuno',

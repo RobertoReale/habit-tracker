@@ -2787,7 +2787,7 @@
 
   function renderHomeScreenTip() {
     return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-      tr('Tap Share, then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '';
+      tr('Tap Share (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '';
   }
 
   /** The very first screen: a short tour, or straight to the choice of what to track. */
