@@ -85,7 +85,7 @@ The days are saved in the app's private storage, which other apps cannot read. I
 
 To see them on a computer you can:
 
-- **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://robertoreale.github.io/habit-tracker/) on the computer. The copy is in a private space of your Google Drive. While both are open, a change on one appears on the other within a few seconds; to look at once, pull the page down in the app;
+- **sync with Google**: press **⚙ → Sync with Google** in the app and choose the account, then do the same in [the page](https://habit-tracker.habit-tracker-application.workers.dev/) on the computer. The copy is in a private space of your Google Drive. While both are open, a change on one appears on the other within a few seconds; to look at once, pull the page down in the app;
 - **move them by hand**: download a backup on the phone and restore it in the page on the computer (**⚙ → Your data**), or the other way round;
 - **keep them in a spreadsheet**: set up the version that saves in your own Google Sheet, with the [setup guide](SETUP_GOOGLE_SHEETS.md).
 
