@@ -28,6 +28,7 @@ Free, with its source code public. No account, no ads, no tracking. In English a
 Start from a ready-made list or pick single items, then change them whenever you like. **Today** shows your habits next to the last few days, with mood and sleep right below. Symptoms, numbers and a note are optional, and stay closed until you open them.
 
 - **Your own items**: add, rename, reorder, hide or delete them. Hiding keeps the days already logged, deleting removes them too.
+- **Two ways to answer**: tap a box until it shows what you want, or tap the name and choose from the list.
 - **No backlog**: after some days away you start again from today, with nothing to catch up on.
 - **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
 - **Goals**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen.

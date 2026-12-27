@@ -3074,6 +3074,37 @@ button.habit-name:hover i {
   border-color: var(--danger);
 }
 
+.answers > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.answers .btn {
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px;
+  white-space: normal;
+}
+
+.answers small {
+  color: var(--text-muted);
+}
+
+.answers .btn.yes {
+  color: var(--positive);
+}
+
+.answers .btn.no {
+  color: var(--danger);
+}
+
+.answers .btn[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
 .item-taps {
   margin-bottom: 12px;
 }

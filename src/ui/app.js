@@ -1013,7 +1013,7 @@
     var canUndo = state.undo && state.undo.date === ymd;
     var tip = habits.length === 0 || state.demo ? ''
       : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
-      : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to edit or delete it.') : '';
+      : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -2669,6 +2669,19 @@
     return isFilledIn ? tr('It cannot be deleted because the phone or a file fills it in: hide it instead.') : '';
   }
 
+  /** The answers of the chosen day by name, for who does not want to count the taps. The good one comes first. */
+  function renderAnswers(item) {
+    var ymd = state.selectedDate;
+    var value = habitValue(item.item_id, ymd);
+    var answers = (Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0]);
+    return (
+      '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><small>' + esc(formatDisplayDate(ymd)) + '</small><div>' + answers.map(function (v) {
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
+          (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
+      }).join('') + '</div></div>'
+    );
+  }
+
   /** From the name of an item in Today: what can be done with it, and what happens to its days. */
   function renderItemMenu(rootEl) {
     var item = getItemById(state.itemMenu);
@@ -2682,7 +2695,7 @@
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
-      (item.block === 'habits' ? '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
+      (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
       choice('open-edit-item', ' btn-primary', tr('Edit'), tr('Name, times a week, how you log it.')) +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
@@ -3913,6 +3926,11 @@
       showTab('list');
       var listCard = document.getElementById('list-' + el.getAttribute('data-block'));
       if (listCard) listCard.scrollIntoView();
+    } else if (action === 'answer') {
+      var answer = {};
+      answer[el.getAttribute('data-id')] = Number(el.getAttribute('data-val'));
+      closeModal();
+      setLogValues(ymd, answer, null);
     } else if (action === 'item-menu') {
       state.itemMenu = el.getAttribute('data-id');
       renderModal();
