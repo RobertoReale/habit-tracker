@@ -46,13 +46,21 @@
     }).filter(Boolean).join(' ');
   }
 
+  // Fewer days than this with something, or without it, say little about it.
+  var MIN_GROUP = 5;
+  // Two groups of that size: below it no link can be clear.
+  var MIN_DAYS_FOR_LINKS = 10;
+
   /**
-   * Whether a difference between two groups of days is more than chance: at least twice its standard error.
-   * With about twenty comparisons at a time, a small difference on few days would often look like a link.
+   * Whether a difference between two groups of days is more than chance. With about twenty comparisons at a
+   * time, a small difference on few days would often look like a link, so it takes 2.33 standard errors with
+   * many days (once in fifty by chance) and more with few, like Student's t.
    * @param {number} spread the variance of the values inside the two groups
    */
   function isClearDifference(difference, spread, nA, nB) {
-    return Math.abs(difference) > 0 && Math.abs(difference) >= 2 * Math.sqrt(spread * (1 / nA + 1 / nB));
+    var free = Math.max(1, nA + nB - 2);
+    var errors = 2.33 * (1 + 1.7 / free + 3 / (free * free));
+    return Math.abs(difference) > 0 && Math.abs(difference) >= errors * Math.sqrt(spread * (1 / nA + 1 / nB));
   }
 
   function isDoubtful(factor) {
@@ -1322,7 +1330,7 @@
         pctIsMeaningful: pctIsMeaningful,
         orientedEffectPct: orientedEffectPct,
         isImprovement: isImprovement,
-        lowSample: nWith < 3 || nWithout < 3,
+        lowSample: nWith < MIN_GROUP || nWithout < MIN_GROUP,
         isClear: isClearDifference(deltaAbs, spread, nWith, nWithout)
       });
     }
@@ -1341,8 +1349,8 @@
       higherIsBetter: higherIsBetter,
       lagDays: lagDays,
       totalEvaluatedDays: evaluatedOutcomeDays,
-      hasEnoughData: evaluatedOutcomeDays >= 5,
-      missingDays: Math.max(0, 5 - evaluatedOutcomeDays),
+      hasEnoughData: evaluatedOutcomeDays >= MIN_DAYS_FOR_LINKS,
+      missingDays: Math.max(0, MIN_DAYS_FOR_LINKS - evaluatedOutcomeDays),
       factors: results
     };
   }
@@ -1972,7 +1980,7 @@
           pctInEpisodes: pctInEpisodes,
           pctInCalm: pctInCalm,
           diffPct: diffPct,
-          lowSample: totalPresent < 3 || epValid < 3 || calmValid < 3,
+          lowSample: totalPresent < MIN_GROUP || epValid < MIN_GROUP || calmValid < MIN_GROUP,
           isClear: isClearDifference(epTrue / epValid - calmTrue / calmValid, share * (1 - share), epValid, calmValid)
         });
       }

@@ -8,7 +8,7 @@ Free, with its source code public. No account, no ads, no tracking. In English a
 
 **[Get the Android app](#get-it)** · **[Open it in the browser](https://robertoreale.github.io/habit-tracker/)** · **[Privacy](#privacy)**
 
-<img src="docs/hero.png" alt="Charts and a year in color on the computer, today's habits on the phone" width="100%">
+<img src="docs/hero.png" alt="The mood chart, the habits and the goals of the week on the computer, today's habits on the phone" width="100%">
 
 </div>
 
@@ -43,7 +43,7 @@ Every habit and every day, with sleep and mood lined up below, so a bad week is 
 
 ## See what your better days have in common
 
-<img src="docs/stats.png" alt="A year in color, what goes with better and worse days, averages month by month" width="100%">
+<img src="docs/stats.png" alt="A year in color, what goes with better and worse days, the chart of the sleep" width="100%">
 
 - **Your year in color**: one square for each day.
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.

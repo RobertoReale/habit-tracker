@@ -52,13 +52,41 @@
     var timeline = Analytics.computeMoodTimeline(dates, what.coreMap, what.logMap, what.highlight ? what.highlight.item_id : '');
     if (timeline.hasEnoughData) {
       var isMarked = what.highlight && timeline.highlightedCount > 0;
-      add('mood', tr('Mood chart'), tr('Average') + ' ' + num(timeline.avgMood, 2) + '/5',
+      add('mood', tr('Mood chart'), tr('Average') + ' ' + num(timeline.avgMood, 1) + '/5',
         Charts.renderMoodTimelineSvg(timeline.points, what.mode, isMarked ? what.highlight.name : '', compact),
         moodLegend().concat(isMarked
           ? [{ color: what.mode === 'bar' ? 'var(--text)' : 'var(--accent)', ring: true, text: tr('Days with {name}', { name: what.highlight.name }) }]
           : []));
     }
 
+    var done = habits(what).filter(function (a) { return a.count > 0; });
+    if (done.length > 0) {
+      add('habits', tr('Habits'), tr('Days each one was done'), Charts.renderBarsSvg(done.map(function (a) {
+        return { name: habitName(a), pct: a.pct, text: trn(a.count, '{n} day', '{n} days') + ' · ' + a.pct + '%' };
+      }), 'var(--accent)', compact));
+    }
+
+    Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
+      if (r.id === 'mood' || r.count < 2) return;
+      add('num:' + r.id, r.name, tr('Average') + ' ' + withUnit(r.avg, r.unit) + ' · ' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) +
+        (r.goal ? ' · ' + tr('Goal reached on {n} of {total} days', { n: r.goalDays, total: r.count }) : ''),
+        Charts.renderNumberTrendSvg(r.series, r.unit, compact));
+    });
+
+    if (what.symptoms) {
+      var found = symptoms(what).breakdown.filter(function (b) { return b.daysCount > 0; });
+      if (found.length > 0) {
+        add('symptoms', tr('Symptoms'), tr('Days each one was there'), Charts.renderBarsSvg(found.map(function (b) {
+          return { name: (b.parent_id ? '↳ ' : '') + b.name, pct: b.pct, text: trn(b.daysCount, '{n} day', '{n} days') + ' · ' + b.pct + '%' };
+        }), 'var(--mood-2)', compact));
+      }
+      if (what.focus && found.some(function (b) { return b.item_id === what.focus.item_id; })) {
+        add('focus', what.focus.name, '', Charts.renderFocusTimelineSvg(what.focus.item_id, dates, what.coreMap, what.logMap, compact, Analytics.scaleMax(what.focus)), [
+          { color: 'var(--accent)', text: tr('Hours of sleep') },
+          { color: 'var(--mood-2)', text: Charts.groupSize(dates.length) > 1 ? tr('How often there was {name}', { name: what.focus.name }) : tr('Days with {name}', { name: what.focus.name }) }
+        ]);
+      }
+    }
     var counts = Analytics.computeMoodCounts(dates, what.coreMap);
     if (counts.hasEnoughData) {
       add('count', tr('Mood count'), '', Charts.renderMoodArcSvg(counts.levels, counts.total), counts.levels.map(function (l) {
@@ -85,34 +113,6 @@
       add('year:' + year, tr('Year in color: {year}', { year: year }), trn(Object.keys(rated[year]).length, '{n} day', '{n} days'), Charts.renderYearSvg(Number(year), rated[year], compact), moodLegend());
     });
 
-    Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
-      if (r.id === 'mood' || r.count < 2) return;
-      add('num:' + r.id, r.name, tr('Average') + ' ' + withUnit(r.avg, r.unit) + ' · ' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) +
-        (r.goal ? ' · ' + tr('Goal reached on {n} of {total} days', { n: r.goalDays, total: r.count }) : ''),
-        Charts.renderNumberTrendSvg(r.series, r.unit, compact));
-    });
-
-    var done = habits(what).filter(function (a) { return a.count > 0; });
-    if (done.length > 0) {
-      add('habits', tr('Habits'), tr('Days each one was done'), Charts.renderBarsSvg(done.map(function (a) {
-        return { name: habitName(a), pct: a.pct, text: trn(a.count, '{n} day', '{n} days') + ' · ' + a.pct + '%' };
-      }), 'var(--accent)', compact));
-    }
-
-    if (what.symptoms) {
-      var found = symptoms(what).breakdown.filter(function (b) { return b.daysCount > 0; });
-      if (found.length > 0) {
-        add('symptoms', tr('Symptoms'), tr('Days each one was there'), Charts.renderBarsSvg(found.map(function (b) {
-          return { name: (b.parent_id ? '↳ ' : '') + b.name, pct: b.pct, text: trn(b.daysCount, '{n} day', '{n} days') + ' · ' + b.pct + '%' };
-        }), 'var(--mood-2)', compact));
-      }
-      if (what.focus && found.some(function (b) { return b.item_id === what.focus.item_id; })) {
-        add('focus', what.focus.name, '', Charts.renderFocusTimelineSvg(what.focus.item_id, dates, what.coreMap, what.logMap, compact, Analytics.scaleMax(what.focus)), [
-          { color: 'var(--accent)', text: tr('Hours of sleep') },
-          { color: 'var(--mood-2)', text: Charts.groupSize(dates.length) > 1 ? tr('How often there was {name}', { name: what.focus.name }) : tr('Days with {name}', { name: what.focus.name }) }
-        ]);
-      }
-    }
     return out;
   }
 

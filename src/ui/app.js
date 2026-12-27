@@ -878,6 +878,13 @@
     return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
   }
 
+  /** Rows of factors: those that may be chance wait behind a button. */
+  function factorRows(key, factors, toRow) {
+    var clear = factors.filter(function (f) { return !f.lowSample && f.isClear; }).length;
+    return (clear === 0 ? '<div class="card-subtitle" style="margin-bottom:10px;">' + tr('Nothing clear yet in this period.') + '</div>' : '') +
+      limitRows(key, factors.map(toRow), Math.min(4, clear));
+  }
+
   function chartWrap(svg, id) {
     return '<div class="tip-area svg-chart-wrap">' + svg + '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap the chart to read a day') + '</div>' + exportButton(id) + '</div></div>';
   }
@@ -1336,8 +1343,7 @@
       '<span><strong>' + esc(capitalize(moreTitle)) + '</strong><small>' + tr('Optional') + (noted > 0 ? ' · ' + trn(noted, '{n} thing noted', '{n} things noted') : '') + '</small></span>' +
       '<i aria-hidden="true">' + (moreOpen ? '▴' : '▾') + '</i></button>' +
       (moreOpen
-        ? '<section class="card">' + (extraMetrics ? '<div class="metrics-split">' + extraMetrics + '</div>' : '') + noteHtml + '</section>' +
-          (allActiveSymptoms.length > 0
+        ? (allActiveSymptoms.length > 0
             ? '<section class="card' + (isCalmCollapsed ? ' calm' : '') + '">' +
               '<div class="card-header keep-row">' +
               '<div><h2 class="card-title">' + tr('Symptoms') + (isToday ? '' : ' · ' + esc(formatShortDate(ymd))) + '</h2>' + (isCalmCollapsed ? '' : '<div class="card-subtitle">' + tr('Tap the ones you had, then pick how strong') + '</div>') + '</div>' +
@@ -1349,7 +1355,8 @@
               (isCalmCollapsed ? '' : '<div class="habit-foot"><button type="button" class="btn btn-sm" data-action="open-add-item" data-block="symptoms">' + tr('+ Add') + '</button>' +
                 '<button type="button" class="btn btn-sm" data-action="edit-list" data-block="symptoms">' + tr('Edit or delete') + '</button></div>') +
               '</section>'
-            : '')
+            : '') +
+          '<section class="card">' + (extraMetrics ? '<div class="metrics-split">' + extraMetrics + '</div>' : '') + noteHtml + '</section>'
         : '') +
       '</div></div>'
     );
@@ -1645,8 +1652,8 @@
     }).join('');
 
     return (
-      renderMonthsTable(allDates) +
-      (cards || '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>')
+      (cards || '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>') +
+      renderMonthsTable(allDates)
     );
   }
 
@@ -1654,7 +1661,7 @@
   function renderMonthsTable(allDates) {
     var report = Analytics.computeNumbersReport(allDates, [], state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
     var months = report.months.slice().reverse();
-    if (months.length === 0) return '';
+    if (months.length < 2) return ''; // one month alone says what is already above
 
     function row(label, yms, isYear) {
       return '<tr' + (isYear ? ' class="year-line"' : '') + '><th scope="row">' + esc(label) + '</th>' + report.rows.map(function (r) {
@@ -1734,6 +1741,11 @@
         '</section>';
     }
 
+    if (rep.episodeCount === 0) {
+      return '<section class="card"><div class="card-header"><h3 class="card-title">' + name + '</h3>' + picker + '</div>' +
+        '<div class="card-subtitle">' + tr('Never logged in this period.') + '</div></section>';
+    }
+
     var kpis =
       '<div class="kpi-row">' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div></div>' +
@@ -1763,7 +1775,7 @@
 
     var triggersHtml = rep.triggerFactors.length === 0
       ? '<div class="card-subtitle">' + tr('No clear difference yet between days with it and the others.') + '</div>'
-      : limitRows('triggers', rep.triggerFactors.map(function (tf) {
+      : factorRows('triggers', rep.triggerFactors, function (tf) {
           return (
             '<div class="impact-row">' +
             '<div class="impact-head">' +
@@ -1776,11 +1788,11 @@
             '</div>' +
             '</div>'
           );
-        }), 4);
+        });
 
     var protectiveHtml = rep.protectiveFactors.length === 0
       ? '<div class="card-subtitle">' + tr('Keep logging habits and sleep to find what goes with better days.') + '</div>'
-      : limitRows('protective', rep.protectiveFactors.map(function (pf) {
+      : factorRows('protective', rep.protectiveFactors, function (pf) {
           var pct = Math.round(pf.orientedEffectPct);
           return (
             '<div class="impact-row">' +
@@ -1795,7 +1807,7 @@
             '</div>' +
             '</div>'
           );
-        }), 4);
+        });
 
     var logRows = rep.episodesLog.length === 0
       ? '<div class="card-subtitle">' + tr('Never logged in this period.') + '</div>'
@@ -1835,13 +1847,13 @@
       '</section>' +
 
       '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('When it happens (time of day)') + '</h3>' + timeBars + '</section>' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Frequency by weekday') + '</h3>' + weekdayBars + '</section>' +
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('What comes with it') + '</h3><div class="card-subtitle">' + tr('More common on days with it than on others. This is an association, not necessarily the cause') + '</div></div></div>' + triggersHtml + '</section>' +
+      '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('When there is less') + '</h3><div class="card-subtitle">' + tr('Habits and sleep linked to lower levels, on the same or the next day') + '</div></div></div>' + protectiveHtml + '</section>' +
       '</div>' +
 
       '<div class="stats-grid-2">' +
-      '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('What comes with it') + '</h3><div class="card-subtitle">' + tr('More common on days with it than on others. This is an association, not necessarily the cause') + '</div></div></div>' + triggersHtml + '</section>' +
-      '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('When there is less') + '</h3><div class="card-subtitle">' + tr('Habits and sleep linked to lower levels, on the same or the next day') + '</div></div></div>' + protectiveHtml + '</section>' +
+      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('When it happens (time of day)') + '</h3>' + timeBars + '</section>' +
+      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Frequency by weekday') + '</h3>' + weekdayBars + '</section>' +
       '</div>' +
 
       '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Episode log') + '</h3>' + logRows + '</section>'
@@ -1851,8 +1863,13 @@
   /** One square per day of the year, colored by mood. */
   function renderYearCard() {
     var year = state.yearView;
+    var thisYear = Number(state.today.slice(0, 4));
+    var firstRated = Object.keys(state.coreMap).filter(function (d) { return Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood]; }).sort()[0] || state.today;
+    var firstYear = Number(firstRated.slice(0, 4));
     var count = 0;
     var rows = Analytics.MONTH_NAMES.map(function (_, m) {
+      // No rows of gray for the months before the first day or after today.
+      if ((year === firstYear && m + 1 < Number(firstRated.slice(5, 7))) || (year === thisYear && m + 1 > Number(state.today.slice(5, 7)))) return '';
       var name = Analytics.monthShort(m + 1);
       var days = new Date(year, m + 1, 0).getDate();
       var cells = '';
@@ -1866,13 +1883,12 @@
       }
       return '<div class="year-row"><span>' + name + '</span>' + cells + '</div>';
     }).join('');
-    var thisYear = Number(state.today.slice(0, 4));
     return (
       '<section class="card">' +
       '<div class="card-header keep-row"><div><h3 class="card-title">' + tr('Your year in color') + '</h3>' +
       '<div class="card-subtitle">' + tr('Each square is a day, from 1 to 31') + '</div></div>' +
       '<div class="toolbar-group no-wrap">' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="-1" aria-label="' + tr('Previous year') + '">‹</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="-1" aria-label="' + tr('Previous year') + '"' + (year <= firstYear ? ' disabled' : '') + '>‹</button>' +
       '<strong>' + year + '</strong>' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="1" aria-label="' + tr('Next year') + '"' + (year >= thisYear ? ' disabled' : '') + '>›</button>' +
       '</div></div>' +
@@ -1961,7 +1977,7 @@
       ? '<section class="card"><h3 class="card-title">' + tr('Mood chart') + '</h3><div class="card-subtitle">' + tr('Tap a face in Today for a couple of days: its charts appear here.') + '</div></section>'
       : '<section class="card">' +
       '<div class="card-header">' +
-      '<div><h3 class="card-title">' + tr('Mood chart') + '</h3><div class="card-subtitle">' + esc(range.label) + (timeline.avgMood ? ' · ' + tr('Average') + ' ' + num(timeline.avgMood, 2) + '/5' : '') + '</div></div>' +
+      '<div><h3 class="card-title">' + tr('Mood chart') + '</h3><div class="card-subtitle">' + esc(range.label) + (timeline.avgMood ? ' · ' + tr('Average') + ' ' + num(timeline.avgMood, 1) + '/5' : '') + '</div></div>' +
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'line' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="line">' + tr('Line') + '</button>' +
       '<button type="button" class="btn btn-sm ' + (state.moodChartMode === 'bar' ? 'btn-primary' : '') + '" data-action="chart-mode" data-mode="bar">' + tr('Bars') + '</button>' +
@@ -2076,16 +2092,21 @@
         '</div>';
 
     var moreCharts = Boolean(state.expanded.moodCharts);
+    // Whoever rates few of the days came for the habits.
+    var loggedDays = range.dates.filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); });
+    var ratedDays = loggedDays.filter(function (d) { return Analytics.hasValue((state.coreMap[d] || {}).mood); });
+    var habitsFirst = actRes.activities.length > 0 && ratedDays.length < loggedDays.length / 2;
+    var habitsRow =
+      '<div class="stats-grid-2">' +
+      '<section class="card"><h3 class="card-title">' + tr('Your habits') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
+      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
+      renderWeeklyCard() + '</div>' +
+      '</div>';
     var html =
       renderSummaryCard(range, actRes, hasMood) +
-      timelineCard +
-      (hasMood ? renderYearCard() : '') +
-      '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title">' + tr('How often') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
-      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
-      '<div>' + renderWeeklyCard() +
-      (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') + '</div>' +
-      '</div>';
+      (habitsFirst ? habitsRow + timelineCard : timelineCard + habitsRow) +
+      (hasMood ? renderYearCard() : '');
     if (!hasMood) return html;
     html +=
       '<button type="button" class="more-toggle" data-action="toggle-more" data-key="moodCharts" aria-expanded="' + moreCharts + '"><span><strong>' + tr('More about mood') + '</strong><small>' + tr('Count, weekdays, stability, what comes with it') + '</small></span><i aria-hidden="true">' + (moreCharts ? '▴' : '▾') + '</i></button>';
@@ -2113,6 +2134,9 @@
 
     if (['mood', 'symptom_index'].indexOf(state.impactOutcome) === -1 && !symptomOptions.some(function (s) { return s.item_id === state.impactOutcome; })) {
       state.impactOutcome = 'mood'; // hidden or deleted in the meantime
+    }
+    if (state.impactOutcome === 'mood' && symptomOptions.length > 0 && !Object.keys(state.coreMap).some(function (d) { return Analytics.hasValue(state.coreMap[d].mood); })) {
+      state.impactOutcome = 'symptom_index';
     }
     var res = Analytics.computeImpacts({
       dates: range.dates,
@@ -2142,7 +2166,7 @@
       '<label style="font-size:13px;font-weight:700;">' + tr('relate to') + ' ' +
       '<select class="select-input" id="impact-outcome-select" style="width:auto;display:inline-block;margin-left:4px;">' +
       '<option value="mood"' + (state.impactOutcome === 'mood' ? ' selected' : '') + '>' + tr('Mood (1–5)') + '</option>' +
-      '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('All symptoms together') + '</option>' +
+      (symptomOptions.length > 0 ? '<option value="symptom_index"' + (state.impactOutcome === 'symptom_index' ? ' selected' : '') + '>' + tr('All symptoms together') + '</option>' : '') +
       symptomOptions.map(function (s) {
         return '<option value="' + esc(s.item_id) + '"' + (state.impactOutcome === s.item_id ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') +
@@ -2157,7 +2181,7 @@
       '</section>';
 
     if (!res.hasEnoughData) {
-      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 5 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays })) + '</section>';
+      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays })) + '</section>';
     }
 
     function impactRows(list) {
@@ -2225,7 +2249,7 @@
 
     // Only the boxes with something to say.
     var boxes =
-      (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 2) + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '') + num(weekly.deltaMood, 2) }) : tr('First period')) + '</div></div>') +
+      (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 1) + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '−') + num(Math.abs(weekly.deltaMood), 1) }) : tr('First period')) + '</div></div>') +
       (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '−') + formatDuration(Math.abs(weekly.deltaSleep)) }) : tr('First period')) + '</div></div>') +
       (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
     var weeklyBody = !weekly.hasEnoughData
@@ -2263,9 +2287,9 @@
       ? renderEmptyBanner(symRep.missingDays)
       : '<div class="kpi-row">' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val" style="color:var(--positive);">' + symRep.symptomFreeDays + ' (' + symRep.symptomFreePct + '%)</div></div>' +
-        '<div class="kpi-box"><div class="kpi-label">' + tr('Confirmed with “None today”') + '</div><div class="kpi-val">' + symRep.confirmedNoneDays + '</div></div>' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged in the period') + '</div><div class="kpi-val">' + symRep.compiledCount + '</div></div>' +
         '</div>' +
+        (symRep.breakdown.every(function (row) { return row.daysCount === 0; }) ? '' :
         '<div style="overflow-x:auto;"><table class="data-table sym-table"><thead><tr><th>' + tr('Symptom') + '</th><th>' + tr('Trend') + '</th><th>' + tr('Days') + '</th><th>%</th><th>' + tr('Average intensity') + '</th></tr></thead><tbody>' +
         symRep.breakdown.filter(function (row) { return row.daysCount > 0; }).map(function (row) {
           var prefix = row.parent_id ? '↳ ' : '';
@@ -2276,10 +2300,6 @@
           );
         }).join('') +
         '</tbody></table></div>' +
-        (symRep.breakdown.some(function (row) { return row.daysCount === 0; })
-          ? '<div class="card-subtitle" style="margin-top:8px;"><strong>' + tr('Never present') + ':</strong> ' +
-            esc(symRep.breakdown.filter(function (row) { return row.daysCount === 0; }).map(function (row) { return row.name; }).join(', ')) + '</div>'
-          : '') +
         '<h4 class="sub-heading">' + tr('Linked to more or fewer symptoms') + '</h4>' +
         (symRep.topFactors.length === 0
           ? '<div class="card-subtitle">' + tr('Nothing clear yet in this period.') + '</div>'
@@ -2287,7 +2307,7 @@
               return '<div class="factor-line"><span>' + esc(f.label) + '</span><span class="impact-delta ' +
                 (f.isImprovement ? 'good">' + tr('fewer symptoms') : 'bad">' + tr('more symptoms')) + '</span><span class="card-subtitle">' +
                 tr('symptom total {a} with, {b} without ({x}/{y} days)', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1), x: f.nWith, y: f.nWithout }) + '</span></div>';
-            }).join(''));
+            }).join('')));
 
     return '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('Symptom report') + '</h3><div class="card-subtitle">' + esc(range.label) + '</div></div></div>' + symBody + '</section>';
   }

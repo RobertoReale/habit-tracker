@@ -623,10 +623,15 @@ test('A difference that may be chance is not shown as a link', () => {
   };
   // 3.75 against 3.5 with moods all over the place, then 4.5 against 2.5.
   const noise = run([[1, 5], [1, 2], [1, 4], [1, 4], [0, 5], [0, 2], [0, 4], [0, 3]]);
-  assert.equal(noise.lowSample, false);
+
   assert.equal(noise.isClear, false);
-  const link = run([[1, 5], [1, 4], [1, 5], [1, 4], [0, 2], [0, 3], [0, 3], [0, 2]]);
+  const link = run([[1, 5], [1, 4], [1, 5], [1, 4], [1, 5], [0, 2], [0, 3], [0, 3], [0, 2], [0, 2]]);
   assert.equal(link.isClear, true);
+  assert.equal(link.lowSample, false);
+  // More than two standard errors, but on six days in all.
+  const few = run([[1, 2], [1, 3], [1, 4], [0, 5], [0, 5], [0, 4]]);
+  assert.equal(few.isClear, false);
+  assert.equal(few.lowSample, true);
 });
 
 test('Long periods are drawn in groups of days, with the year', () => {

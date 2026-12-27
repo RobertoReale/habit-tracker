@@ -335,7 +335,6 @@
     'Next year': 'Anno successivo',
     'Mood in {year}: {n} days logged': 'Umore nel {year}: {n} giorni compilati',
     'Tap a colored day to read it': 'Tocca un giorno colorato per leggerlo',
-    'How often': 'Quanto spesso',
     'The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day': 'La barra è la forza dell’abitudine, 0–100: cresce ogni volta e scende solo un po’ se salti un giorno',
     'Strength {n} out of 100': 'Forza {n} su 100',
     'No activity in this period.': 'Nessuna attività in questo periodo.',
@@ -391,7 +390,7 @@
     'on the': 'del',
     'Same day': 'Giorno stesso',
     'Next day': 'Giorno dopo',
-    'At least 5 logged days with the selected outcome are needed to compute impacts ({n} to go).': 'Servono almeno 5 giorni compilati con questo risultato (ne mancano {n}).',
+    'At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).': 'Servono almeno 10 giorni compilati con questo risultato (ne mancano {n}).',
     'Average <strong>{a}</strong> with, <strong>{b}</strong> without': 'Media <strong>{a}</strong> con, <strong>{b}</strong> senza',
     '{a} days with, {b} without': '{a} giorni con, {b} senza',
     'pt': 'pt',
@@ -410,11 +409,9 @@
 
     /* Stats: symptoms */
     'Symptom report': 'Riepilogo dei sintomi',
-    'Confirmed with “None today”': 'Confermati con “Nessuno oggi”',
     'Days logged in the period': 'Giorni compilati nel periodo',
     'Average intensity': 'Intensità media',
     'intensity': 'intensità',
-    'Never present': 'Mai presenti',
     'Linked to more or fewer symptoms': 'Legati a più o meno sintomi',
     'fewer symptoms': 'meno sintomi',
     'more symptoms': 'più sintomi',
