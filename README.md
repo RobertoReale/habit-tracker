@@ -69,7 +69,7 @@ Data can come in too: older nights from Fitbit, and the hours of the Online Time
 
 ## On Android
 
-<img src="docs/android.png" alt="The notification to answer, the widget with the habits, and the settings" width="100%">
+<img src="docs/android.png" alt="The notification to answer, the widget with the habits, and the settings with automatic values and the lock" width="100%">
 
 - **A widget on the home screen**: today's habits and how you are, one tap each.
 - **A reminder you can answer on the spot**: how you are, then one habit at a time or all of them at once, or put it off by an hour. It stays silent on days you have already filled in.
