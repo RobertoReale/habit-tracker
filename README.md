@@ -117,7 +117,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 - In the Google version the data goes through Google and stays in your Drive. A copy is also kept in the browser of the devices you use, so the app opens right away.
 - In the Google version the page and its functions answer only to you.
 - The Android app uses the internet for the sync, if you turn it on, and a few times a day to ask GitHub whether there is a new version, without sending anything about you. A new version is told in the app and with a notification, which you can turn off. The days are in its private storage and, if you turned it on, in the encrypted backup of the phone. With a Google Sheet it hands its daily totals to your page in the browser.
-- A backup can be **encrypted with a password** you choose. If you forget it, nobody can open the file. The normal backup and the data in the browser are not encrypted: anyone using your device can read them. A browser keeps the data by address, and this page shares `robertoreale.github.io` with the author's website, which uses Google Analytics. That website does not look at the data of the tracker, but the browser would not stop it, or a script it loads, from reading them. The Android app is not affected.
+- A backup can be **encrypted with a password** you choose. If you forget it, nobody can open the file. The normal backup and the data in the browser are not encrypted: anyone using your device can read them. A browser keeps the data by address, and this page shares `robertoreale.github.io` with the author's website, which loads no scripts of others and does not look at the data of the tracker, though the browser would not stop it. The Android app is not affected.
 
 ## Limits
 
