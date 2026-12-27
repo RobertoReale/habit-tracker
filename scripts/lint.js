@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 const NODE = ['require', 'module', 'process', '__dirname', 'Buffer', 'console', 'global', 'setImmediate', 'TrackerPack', 'TrackerAnalytics'];
 const BROWSER = [
-  'window', 'document', 'navigator', 'location', 'localStorage', 'history', 'CSS', 'Image', 'Blob', 'File', 'URL', 'URLSearchParams',
+  'window', 'document', 'navigator', 'location', 'localStorage', 'Storage', 'history', 'CSS', 'Image', 'Blob', 'File', 'URL', 'URLSearchParams',
   'fetch', 'Response', 'Request', 'Headers', 'crypto', 'btoa', 'atob', 'TextEncoder', 'TextDecoder', 'XMLSerializer', 'setTimeout', 'clearTimeout',
   'setInterval', 'clearInterval', 'globalThis', 'console', 'google', 'module', 'require', 'self', 'caches', 'getComputedStyle', 'AbortSignal'
 ];
@@ -61,6 +61,14 @@ async function main() {
   add([].concat(filesOf('scripts'), filesOf('tests'), filesOf('tests/helpers'), filesOf('tests/ui'), ['playwright.config.js']), NODE.concat(BROWSER), 'commonjs');
   add(['server/worker.mjs'], BROWSER, 'module');
   add(['src/gas/Code.gs'], SHEETS, 'script');
+
+  // The code inside the pages of site/ and site-old/.
+  ['site/move.html', 'site/google.html', 'site-old/index.html'].forEach((f) => {
+    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+    const before = html.slice(0, html.lastIndexOf('<script>')).split('\n').length - 1;
+    jobs.push([code, f.replace(/html$/, 'js'), BROWSER, 'script', (line) => f + ':' + (line + before)]);
+  });
 
   let count = 0;
   const checkers = {};

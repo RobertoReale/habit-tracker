@@ -6,7 +6,7 @@ var fs = require('node:fs');
 var path = require('node:path');
 var pkg = require('../package.json');
 
-var PAGE = 'https://robertoreale.github.io';
+var PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev';
 
 /** Asks the function as the page does. `google` answers in place of Google: (fields) → [status, body]. */
 async function ask(body, google, options) {
@@ -37,6 +37,9 @@ test('The server is set for the same page and the same Google client as the trac
   assert.ok(code.indexOf("'" + pkg.googleClientId + "'") !== -1);
   assert.ok(pkg.homepage.indexOf(PAGE + '/') === 0);
   assert.ok(code.indexOf("PAGE + '" + new URL('google.html', pkg.homepage).pathname + "'") !== -1);
+  // On the same address as the page, but not one of its files: those do not take questions.
+  assert.ok(pkg.accessServer.indexOf(pkg.homepage) === 0);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.accessServer.slice(pkg.homepage.length))) && pkg.accessServer !== pkg.homepage);
 });
 
 test('A code becomes an access and a locked key, and the key another access', async function () {

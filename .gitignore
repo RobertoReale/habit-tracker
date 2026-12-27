@@ -18,3 +18,7 @@ node_modules/
 Thumbs.db
 
 /android/build/
+
+# What is published, see scripts/build-site.js
+/published/
+/.wrangler/

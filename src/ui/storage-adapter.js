@@ -24,6 +24,7 @@
   var COPY_KEY = 'tracker_local_copy_v1'; // as they were the first time the page was opened today
   var COPY_DAY_KEY = 'tracker_local_copy_day_v1';
   var DAMAGED_KEY = 'tracker_damaged_v1'; // the text that could not be read, as it was found
+  var BROUGHT_KEY = 'tracker_brought_v1'; // the days of the old address, when there were already some here: site/move.html
   var DAMAGED_NOTE_KEY = 'tracker_damaged_note_v1'; // { from: 'copy', 'sync' or '', day, isSeen }
 
   var PARTS = ['core', 'log', 'auto'];
@@ -171,6 +172,29 @@
     var copy = !isSynced && readText(COPY_KEY);
     var isBack = Boolean(copy && readDaysFrom(copy)) && writeText(LOCAL_DB_KEY, copy);
     writeJson(DAMAGED_NOTE_KEY, { from: isSynced ? 'sync' : isBack ? 'copy' : '', day: isBack ? readText(COPY_DAY_KEY) : '' });
+  }
+
+  /** Puts the days brought from the old address together with those of here, which win where both have a value. */
+  function addBrought() {
+    var text = readText(BROUGHT_KEY);
+    if (!text) return;
+    var theirs = readDaysFrom(text);
+    if (!theirs) {
+      // Not readable there either: it goes with the others like it, to be downloaded.
+      var aside = readText(DAMAGED_KEY);
+      if (!writeText(DAMAGED_KEY, aside ? aside + '\n' + text : text)) return;
+      writeJson(DAMAGED_NOTE_KEY, { from: '', day: '' });
+      removeKey(BROUGHT_KEY);
+      return;
+    }
+    var Analytics = root.TrackerAnalytics;
+    var mine = Analytics.normalizeBackup(readJson(LOCAL_DB_KEY, null));
+    var other = Analytics.normalizeBackup(theirs);
+    if (other.ok && !writeJson(LOCAL_DB_KEY, mine.ok ? Analytics.mergeBackups(mine.data, other.data) : other.data)) {
+      delete memoryStore[LOCAL_DB_KEY]; // no room: what is on disk is still good, and it tries again the next time
+      return;
+    }
+    removeKey(BROUGHT_KEY);
   }
 
   /** Once a day, the days as they are before today's changes. */
@@ -353,6 +377,7 @@
     if (!gasMode) {
       rescueDays();
       moveOldDays();
+      addBrought();
     }
 
     function newDb() {

@@ -23,6 +23,7 @@ module.exports = defineConfig({
     actionTimeout: 8000,
     trace: 'retain-on-failure'
   },
+  // On the next port, the address of before: another place for the browser.
   webServer: { command: 'node tests/ui/server.js ' + PORT, url: 'http://127.0.0.1:' + PORT + '/version.txt', reuseExistingServer: !process.env.CI },
   projects: [
     { name: 'computer', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 }, colorScheme: 'light' } },

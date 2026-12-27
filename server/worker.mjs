@@ -9,11 +9,12 @@
  * user and is of no use anywhere else. The days never pass through here.
  *
  * It uses only what browsers and servers have in common, so it runs on Cloudflare Workers and in Node alike.
+ * There it also stands behind the page itself: what is not one of its files (wrangler.jsonc) arrives here, such as /access.
  * Environment: GOOGLE_CLIENT_SECRET. How to put it online: README.md in this folder.
  */
 const CLIENT_ID = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
-const PAGE = 'https://robertoreale.github.io';
-const BACK = PAGE + '/habit-tracker/google.html';
+const PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev';
+const BACK = PAGE + '/google.html';
 const GOOGLE = 'https://oauth2.googleapis.com/token';
 
 const bytes = (text) => new TextEncoder().encode(text);

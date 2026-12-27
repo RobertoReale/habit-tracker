@@ -4,17 +4,19 @@ The page in the browser syncs without this folder too: every hour it asks Google
 
 It stores nothing and never sees the days: they go straight from the browser to the user's Google Drive. The lasting permission of Google is locked with the secret and stays in the user's browser, where it is of no use without this function. The Android app does not need it.
 
-## Put it online with Cloudflare Workers
+## Put it online, with the page, on Cloudflare Workers
 
-The free plan is enough: [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits/), and each browser makes about one for every hour of use.
+The page and the function are at the same address, which nothing else shares: a browser keeps the days by address. The free plan is enough: the files of the page [do not count](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), and the function has [100,000 requests a day](https://developers.cloudflare.com/workers/platform/limits/), and each browser makes about one for every hour of use.
 
 1. In [Google Cloud](https://console.cloud.google.com) → **Google Auth Platform** → **Clients** → the **Web application** client:
    - **Authorized redirect URIs** must have the address of `google.html` of the page;
    - under **Client secrets** copy the secret. If it is no longer shown, press **Add secret** and copy the new one.
-2. In the [Cloudflare dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create application** → **GitHub**, choose this repository, leave everything as proposed and press **Save and Deploy**. The name of the project must be the `name` in [`wrangler.jsonc`](../wrangler.jsonc): `habit-tracker`.
+2. In the [Cloudflare dashboard](https://dash.cloudflare.com) → **Workers & Pages** → **Create application** → **GitHub**, choose this repository, leave everything as proposed and press **Save and Deploy**. For a Worker that is already there: **Settings** → **Build** → **Connect**. Then, in **Settings** → **Build** → **Branch control**, choose the branch `published`: GitHub writes it only after the tests have passed. The name of the project must be the `name` in [`wrangler.jsonc`](../wrangler.jsonc): `habit-tracker`.
 3. Open the new Worker → **Settings** → **Variables and Secrets** → **Add**: type **Secret**, name `GOOGLE_CLIENT_SECRET`, value the secret of step 1. Press **Deploy**.
-4. Open the address of the Worker, `https://habit-tracker.<your name>.workers.dev`: it must show `{"error":"method"}`.
-5. Write that address in `accessServer` of [`package.json`](../package.json), then build and publish the page.
+4. Write the address of the Worker, `https://habit-tracker.<your name>.workers.dev/`, in `homepage` of [`package.json`](../package.json), and the same with `access` at the end in `accessServer`. Then `npm run build` and push.
+5. Open the address: it must show the tracker, and with `/access` at the end `{"error":"method"}`.
+
+`oldHomepage` is where the page was before: the files of `site-old/`, on GitHub Pages, bring the days from there. They change only once the new address answers.
 
 For your own copy of the tracker, change `CLIENT_ID` and `PAGE` at the top of [`worker.mjs`](worker.mjs) too: a test checks that they match `package.json`.
 

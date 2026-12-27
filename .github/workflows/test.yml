@@ -51,10 +51,29 @@ jobs:
         env:
           JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
 
-  # The tracker and its privacy page at the address in "homepage" of package.json, only after the tests of the code and of the interface have passed.
+  # Cloudflare publishes the branch "published" at the address in "homepage" of package.json (server/README.md), so it only gets
+  # what has passed the tests. Without .github: the key of this job may not change that folder.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, interface]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: published
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git rm -r -q --cached .github
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          made=$(git commit-tree "$(git write-tree)" -m "Published from $GITHUB_SHA")
+          git push --force origin "$made:refs/heads/published"
+
+  # The address of before brings the days to the new one, so it changes only once that is there.
+  old-address:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,11 +86,19 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: cp dist/tracker.html site/index.html
-      # A page left open asks for it, to say that there is a new version.
-      - run: node -p "require('./package.json').version" > site/version.txt
-      - uses: actions/upload-pages-artifact@v3
+      - run: node scripts/build-site.js
+      - id: new
+        run: |
+          page=$(node -p "require('./package.json').homepage")
+          for i in $(seq 1 20); do
+            if curl -fsSL -m 10 "${page}move" | cmp -s - published/page/move.html; then echo "there=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 15
+          done
+          echo "::warning::$page is not there yet: the old address stays as it is."
+      - if: steps.new.outputs.there
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: site
-      - id: publish
+          path: published/old
+      - if: steps.new.outputs.there
+        id: publish
         uses: actions/deploy-pages@v4
