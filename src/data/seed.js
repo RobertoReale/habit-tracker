@@ -60,7 +60,8 @@
       parent_id: '',
       created_at: '',
       archived_at: '',
-      daily_goal: ''
+      daily_goal: '',
+      paused: ''
     };
   }
 

@@ -1,10 +1,10 @@
-  /** Updates "today": the app can stay open past midnight. */
+  /** Updates "today": the app can stay open past the end of the day. */
   function refreshToday(isBack) {
     var now = Analytics.todayYMD();
     if (now === state.today) return;
     var typing = document.activeElement;
     if (typing && typing.closest('#app-root') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
-      if (!isBack) return; // still writing at midnight: the day changes once done
+      if (!isBack) return; // still writing: the day changes once done
       typing.blur(); // saves it, on the day it was written for
     }
     if (state.selectedDate === state.today) {
@@ -15,6 +15,7 @@
     if (state.yearView === Number(state.today.slice(0, 4))) state.yearView = Number(now.slice(0, 4));
     if (state.reportWeekMonday === Analytics.getWeekMonday(state.today)) {
       state.reportWeekMonday = Analytics.getWeekMonday(now);
+      state.weekPicked = false;
     }
     state.today = now;
     if ((isBack || document.visibilityState === 'hidden') && !state.modalItem) state.activeTab = 'today'; // the next look is for the new day

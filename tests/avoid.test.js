@@ -15,7 +15,7 @@ var Sync = require('../src/core/sync.js');
 function item(id, more) {
   return Object.assign({
     item_id: id, name: id, block: 'habits', group: '', input_type: 'boolean', active: true, order: 1, weekly_goal: '',
-    polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: ''
+    polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: ''
   }, more);
 }
 
@@ -156,6 +156,7 @@ test('A goal of the day is kept by a backup, and a wrong one is dropped', functi
 test('Updating the app is not a change to the list: a device that is behind does not win over another', function () {
   var old = item('b');
   delete old.daily_goal;
+  delete old.paused;
   var db = function (v) { return { configItems: [v], dailyCore: [], dailyLog: [] }; };
   var before = Sync.stamp({}, Sync.flatten(db(old)), 5000);
   var after = Sync.stamp(before, Sync.flatten(db(item('b'))), 9000);

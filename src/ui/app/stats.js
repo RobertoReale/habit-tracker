@@ -490,7 +490,9 @@
         '<div class="activity-line">' +
         '<div><strong>' + esc(a.name) + '</strong><small>' + (a.isAvoid
           ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) + '</small></div>' +
+          : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) +
+        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small></div>' +
         '<div class="strength" role="img" aria-label="' + tr('Strength {n} out of 100', { n: a.strength }) + '"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
@@ -527,7 +529,8 @@
     var habitsRow =
       '<div class="stats-grid-2">' +
       '<section class="card"><h3 class="card-title">' + tr('Your habits') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
-      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') +
+      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';
@@ -673,7 +676,16 @@
       if (diff === null) return '';
       return Math.abs(diff) < 0.05 ? tr('same as before') : tr('{diff} vs last week', { diff: (diff > 0 ? '+' : '−') + toText(Math.abs(diff)) });
     }
-    var weekly = Analytics.computeWeeklyReport(state.reportWeekMonday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    function reportOf(monday) {
+      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    }
+    var weekly = reportOf(state.reportWeekMonday);
+    // On a Monday the week has just begun: the one that is over is what there is to look at.
+    if (!weekly.hasEnoughData && !state.weekPicked) {
+      var lastOne = reportOf(Analytics.addDays(state.reportWeekMonday, -7));
+      if (lastOne.hasEnoughData) weekly = lastOne;
+    }
+    var title = weekly.weekEnd >= state.today ? tr('This week') : weekly.weekEnd >= Analytics.addDays(state.today, -7) ? tr('Last week') : tr('Week');
 
     // Only the boxes with something to say.
     var boxes =
@@ -698,10 +710,10 @@
     return (
       '<section class="card">' +
       '<div class="card-header keep-row">' +
-      '<div><h3 class="card-title">' + tr('Week') + '</h3><div class="card-subtitle">' + esc(formatShortDate(weekly.weekStart) + ' – ' + formatShortDate(weekly.weekEnd)) + '</div></div>' +
+      '<div><h3 class="card-title">' + title + '</h3><div class="card-subtitle">' + esc(formatShortDate(weekly.weekStart) + ' – ' + formatShortDate(weekly.weekEnd)) + '</div></div>' +
       '<div class="toolbar-group no-wrap">' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-delta="-7" aria-label="' + tr('Previous week') + '">‹</button>' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-delta="7" aria-label="' + tr('Next week') + '"' + (weekly.weekEnd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-monday="' + Analytics.addDays(weekly.weekStart, -7) + '" aria-label="' + tr('Previous week') + '">‹</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-monday="' + Analytics.addDays(weekly.weekStart, 7) + '" aria-label="' + tr('Next week') + '"' + (weekly.weekEnd >= state.today ? ' disabled' : '') + '>›</button>' +
       '</div>' +
       '</div>' +
       weeklyBody +

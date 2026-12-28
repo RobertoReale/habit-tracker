@@ -481,6 +481,7 @@ test('A new or archived item is only evaluated on the days it was tracked', func
   cfg.push({ item_id: 'hab_new', name: 'New', block: 'habits', input_type: 'boolean', active: true, order: 99, polarity: 'positive', parent_id: '', created_at: '2026-12-07T10:00:00.000Z', archived_at: '' });
   var exercise = cfg.find(function (v) { return v.item_id === 'hab_exercise'; });
   exercise.active = false;
+  exercise.weekly_goal = '';
   exercise.archived_at = '2026-12-04T10:00:00.000Z';
 
   var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');

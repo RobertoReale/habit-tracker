@@ -30,7 +30,8 @@ async function withPhone(page, readings, health) {
 }
 
 const row = (page, key) => page.locator('[data-source=' + key + ']');
-const at = (n) => Date.now() - n * 86400000;
+const clock = Number(new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/Rome' }).slice(0, 2));
+const at = (n) => Date.now() - (clock < 3 ? 3 * 3600000 : 0) - n * 86400000; // at night the page is still on the day before
 const ymd = (n) => new Date(at(n)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); // the one of the page
 const FITBIT = [{ app: 'Google Health', device: 'watch', model: 'X' }];
 

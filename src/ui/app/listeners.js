@@ -253,6 +253,10 @@
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
         chooseLanguage(e.target.value);
+      } else if (id === 'pref-day-end') {
+        share('dayEnd', Number(e.target.value));
+        useSetting('dayEnd', Number(e.target.value));
+        render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
@@ -311,6 +315,11 @@
       if (e.target.id === 'lock-form') {
         e.preventDefault();
         submitLock();
+        return;
+      }
+      if (e.target.id === 'pause-form') {
+        e.preventDefault();
+        submitPause();
         return;
       }
       if (e.target.id !== 'item-modal-form') return;

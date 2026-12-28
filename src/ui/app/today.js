@@ -31,9 +31,15 @@
     return isScale(item) ? String(value) : ICON_YES;
   }
 
-  /** ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week. */
-  function habitClass(item, value) {
-    return value === 0 ? '' : Analytics.isGood(item, value) ? ' yes' : Analytics.isAvoid(item) && item.weekly_goal ? ' some' : ' no';
+  /**
+   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week, ' rest' for a
+   * day off: with a goal of some times a week, or in a pause.
+   */
+  function habitClass(item, value, ymd) {
+    if (value === 0) return '';
+    if (Analytics.isGood(item, value)) return ' yes';
+    if (Analytics.isAvoid(item)) return item.weekly_goal ? ' some' : ' no';
+    return Analytics.hasRestDays(item) || (ymd && Analytics.isPaused(item, ymd)) ? ' rest' : ' no';
   }
 
   function habitAnswerText(item, value) {
@@ -54,6 +60,7 @@
 
   /** Small line under the name: weekly goal or current streak. */
   function habitHint(item, ymd) {
+    if (Analytics.isPaused(item, ymd)) return tr('on pause');
     var target = Number(item.weekly_goal);
     if (target > 0) {
       var monday = Analytics.getWeekMonday(ymd);
@@ -66,12 +73,7 @@
       var without = Analytics.daysWithout(item.item_id, ymd, state.logMap);
       return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
     }
-    var cursor = habitValue(item.item_id, ymd) === 0 ? Analytics.addDays(ymd, -1) : ymd;
-    var run = 0;
-    while (run < 999 && habitValue(item.item_id, cursor) > 0) {
-      run += 1;
-      cursor = Analytics.addDays(cursor, -1);
-    }
+    var run = Analytics.daysInARow(item, ymd, state.logMap);
     return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
   }
 
@@ -117,11 +119,15 @@
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
-    var done = habits.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
-    var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var asked = habits.filter(function (h) { return !Analytics.isPaused(h, ymd) || habitValue(h.item_id, ymd) > 0; });
+    var done = asked.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
+    var open = asked.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var wanted = asked.length - asked.filter(function (h) { return habitClass(h, habitValue(h.item_id, ymd)) === ' rest'; }).length;
+    var onPause = isToday ? habits.filter(function (h) { return Analytics.isPaused(h, ymd); }).length : 0;
     var hasAvoid = habits.some(Analytics.isAvoid);
     var canUndo = state.undo && state.undo.date === ymd;
     var tip = habits.length === 0 || state.demo ? ''
+      : isToday && Analytics.formatYMD(new Date()) !== ymd ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
       : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
       : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
 
@@ -143,9 +149,10 @@
         '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
+          var isOff = value === 0 && Analytics.isPaused(h, d);
           return (
-            '<button type="button" class="day-cell' + habitClass(h, value) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
-            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(h, value)) + '"><span>' + habitMark(h, value) + '</span></button>'
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
         '</div>'
@@ -165,15 +172,16 @@
       '</div></div>' +
       (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
       (habits.length > 0
-        ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / habits.length) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: habits.length }) + '</span></div>' +
+        ? (wanted > 0 ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / wanted) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: wanted }) + '</span></div>' : '') +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
         : '<div class="empty-chart-box">' + tr('Add the first thing to tick every day.') + '</div>') +
+      (onPause > 0 ? '<div class="auto-none"><span>' + trn(onPause, '{n} habit on pause: it does not count.', '{n} habits on pause: they do not count.') + '</span><button type="button" class="btn btn-sm" data-action="resume-all">' + tr('Resume') + '</button></div>' : '') +
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
       (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
-        : open > 1 && open === habits.length && habits.some(canFill)
+        : open > 1 && open === asked.length && asked.some(canFill)
         ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + (hasAvoid ? tr('All as planned') : tr('All done')) + '</button>'
-        : open > 0 && open < habits.length
+        : open > 0 && open < asked.length
         ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
         : '') +
       '</div>' +

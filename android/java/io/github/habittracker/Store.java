@@ -8,6 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collections;
 import java.util.HashSet;
@@ -79,9 +80,20 @@ final class Store {
     String logged() { return prefs.getString("logged", ""); }
     void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
 
-    /** What the reminder can ask, as the page said the last time: { day, done: [id], values: { id: number }, habits: [{ id, name, avoid }] }. */
+    /** What the reminder can ask, as the page said the last time: { day, dayEnd, done: [id], values: { id: number }, habits: [{ id, name, avoid, rests }] }. */
     String ask() { return prefs.getString("ask", ""); }
     void setAsk(String questions) { prefs.edit().putString("ask", questions).apply(); }
+
+    /** The day it is for the user: see {@link Days}. */
+    LocalDate today() { return Days.of(LocalDateTime.now(), dayEnd()); }
+
+    int dayEnd() {
+        try {
+            return Days.hour(new JSONObject(ask()).getInt("dayEnd"));
+        } catch (JSONException e) {
+            return Days.END; // the page has not said it yet
+        }
+    }
 
     /** The answers not yet among the days: [{ day, what, value, time }]. */
     String answers() { return prefs.getString("answers", "[]"); }

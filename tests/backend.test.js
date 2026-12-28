@@ -205,9 +205,11 @@ test('An old Sheet without the goal of the day gains it and keeps its items', fu
   var list = b.call('apiGetBootstrap').configItems;
   assert.deepEqual([list.length, list[0].name, list[0].daily_goal], [1, 'A', '']);
   list[0].daily_goal = 4;
+  list[0].paused = '2026-12-01/2026-12-03 2026-12-10/';
   b.call('apiSaveConfigItems', list, ['met_a']);
   assert.equal(b.sheets.Config_Items.getRange(1, 13, 1, 1).getValues()[0][0], 'daily_goal');
   assert.equal(b.call('apiGetBootstrap').configItems[0].daily_goal, 4);
+  assert.equal(b.call('apiGetBootstrap').configItems[0].paused, '2026-12-01/2026-12-03 2026-12-10/');
 });
 
 test('A year of automatic values makes one write per tab', function () {

@@ -30,6 +30,8 @@ Start from a ready-made list or pick single items, then change them whenever you
 - **Your own items**: add, rename, hide or delete them, and drag them into the order you like, the same in **Today** and **Month**. Hiding keeps the days already logged, deleting removes them too.
 - **Two ways to answer**: tap a box until it shows what you want, or tap the name and choose from the list.
 - **No backlog**: after some days away you start again from today, with nothing to catch up on.
+- **Pause**: ill or on holiday? Those days count neither for nor against, and do not break your days in a row. You can also set it afterwards, for one habit or for all.
+- **Up late**: the day ends at 3 in the night, or when you choose, so what you log after midnight goes on the right day.
 - **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
 - **Goals**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen.
 - **Light or dark**, like your device or as you choose.
@@ -126,7 +128,6 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what. Even with nothing to find, about one person in twenty sees a link that is only chance, up to one in ten when good and bad spells last for days.
-- If you restore an item that was hidden for a while, those days count as "not done".
 - If you edit the same field of the same day on two devices, the last save wins. A value filled in automatically never wins over one you typed.
 
 ## Development
@@ -174,6 +175,8 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 **Interface.** The files of `src/ui/app/` are put together by the build, in the order of `APP_PARTS` in [`scripts/build.js`](scripts/build.js), inside one function: they see each other's names. The public page is published only after the tests have passed.
 
 **Impacts.** `compareDays` in [`src/core/analytics.js`](src/core/analytics.js) compares the days with and without a factor with a test like Student's, in which days that look like the one before count for less; `markClear` then decides which links are clear among all those compared (Benjamini–Hochberg, 5%). A test checks how often people made of random numbers see one.
+
+**Days and pauses.** A day ends at the hour in `setDayEnd`, and `dayOf` says which one a moment belongs to; [`Days.java`](android/java/io/github/habittracker/Days.java) does the same for the widget and the reminder. The values of the watch and the phone go by the calendar. The pauses of an item are in its `paused` field, as `2026-12-01/2026-12-10 2026-12-20/`, and `buildTrackedTest` leaves their days out of every calculation. The time an item was hidden becomes a pause when it comes back.
 
 **Numbers.** In the log 0 is "no answer", so a zero somebody wrote is kept as -1, like a habit not done: `loggedNumber` and `numberToLog`.
 

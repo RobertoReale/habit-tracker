@@ -1,4 +1,7 @@
   /* ================= VIEW 2: MONTH GRID ================= */
+
+  var HABIT_MARKS = { ' yes': ' grid-mark-ok', ' no': ' grid-mark-no', ' some': ' grid-mark-some', ' rest': ' grid-mark-dot' };
+
   function renderMonthView() {
     var bounds = Analytics.getMonthBounds(state.gridMonthYM);
     var dates = bounds.dates;
@@ -77,6 +80,7 @@
           }
           var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d);
           var isFuture = d > state.today;
+          var isOff = val === 0 && item.block === 'habits' && !isFuture && Analytics.isPaused(item, d);
 
           var mark = '';
           var btnCls = 'grid-cell-btn';
@@ -87,14 +91,17 @@
               btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
-              btnCls += { ' yes': ' grid-mark-ok', ' no': ' grid-mark-no', ' some': ' grid-mark-some' }[habitClass(item, val)];
+              btnCls += HABIT_MARKS[habitClass(item, val, d)];
             } else {
               mark = isScale(item) ? String(val) : '✓';
               btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
           } else if (val < 0) {
             mark = ICON_NO;
-            btnCls += isAvoid ? ' grid-mark-ok' : ' grid-mark-no';
+            btnCls += HABIT_MARKS[habitClass(item, val, d)];
+          } else if (isOff) {
+            mark = '–';
+            btnCls += ' grid-mark-dot';
           } else if (compiled && !isFuture) {
             mark = '·';
             btnCls += ' grid-mark-dot';
@@ -105,7 +112,7 @@
             '<td class="' + tdCls + '">' +
             '<button type="button" class="' + btnCls + '" data-action="' + (item.block === 'metrics' ? 'open-day' : 'grid-toggle') + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
             (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
-            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
+            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +
             '</button>' +
             '</td>'
@@ -113,7 +120,7 @@
         }).join('');
 
         var trackedDays = isAvoid ? answered : compiledDays.filter(function (d) { return wasTracked(item.item_id, d); }).length;
-        var pct = trackedDays > 0 ? Math.min(100, Math.round((activeDaysCount / trackedDays) * 100)) : 0;
+        var pct = Analytics.reachedPct(item, activeDaysCount, trackedDays);
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
           : activeDaysCount + ' <span style="color:var(--text-muted);font-weight:500;">(' + pct + '%)</span>';
@@ -187,7 +194,8 @@
       '</div>' +
       (isNarrow ? '<div class="grid-swipe">' + tr('Swipe the table for the other days') + '</div>' : '') +
       '<div class="card-subtitle" style="margin-top:8px;">' + tr('Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer') +
-      (allItems.some(Analytics.isAvoid) ? '. ' + tr('For the things to avoid ✗ is green, and the total is the days without') : '') + '</div>' +
+      (allItems.some(Analytics.isAvoid) ? '. ' + tr('For the things to avoid ✗ is green, and the total is the days without') : '') +
+      (allItems.some(Analytics.hasRestDays) ? '. ' + tr('With a goal for the week, ✗ is grey and the percentage is how much of the goal you reached') : '') + '</div>' +
       '</section>' +
 
       '<div class="grid-scroll-shell' + (isNarrow ? ' narrow' : '') + '" data-month="' + esc(bounds.ym) + '" style="--grid-day-w:' + dayW + 'px">' +

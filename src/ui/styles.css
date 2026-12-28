@@ -2609,6 +2609,18 @@ button.habit-name:hover i {
   color: var(--danger);
 }
 
+/* A day off: the goal leaves some, or it is on pause */
+.day-cell.rest > span {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.day-cell.off > span {
+  border-style: dashed;
+  font-weight: 500;
+}
+
 /* Something to avoid that is allowed a few times a week */
 .day-cell.some > span {
   border-color: transparent;
@@ -3348,8 +3360,23 @@ button.habit-name:hover i {
   gap: 8px;
 }
 
+#pause-to[aria-invalid="true"],
 .limit-row [aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+.pause-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pause-list {
+  margin-top: 14px;
+}
+
+.pause-list .auto-none .btn {
+  flex: none;
 }
 
 .answers > div {

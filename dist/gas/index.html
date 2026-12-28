@@ -2622,6 +2622,18 @@ button.habit-name:hover i {
   color: var(--danger);
 }
 
+/* A day off: the goal leaves some, or it is on pause */
+.day-cell.rest > span {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.day-cell.off > span {
+  border-style: dashed;
+  font-weight: 500;
+}
+
 /* Something to avoid that is allowed a few times a week */
 .day-cell.some > span {
   border-color: transparent;
@@ -3361,8 +3373,23 @@ button.habit-name:hover i {
   gap: 8px;
 }
 
+#pause-to[aria-invalid="true"],
 .limit-row [aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+.pause-days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pause-list {
+  margin-top: 14px;
+}
+
+.pause-list .auto-none .btn {
+  flex: none;
 }
 
 .answers > div {
@@ -4177,7 +4204,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.16.1';
+    globalThis.TRACKER_VERSION = '1.17.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
@@ -4198,6 +4225,34 @@ globalThis.TRACKER_SYNC = true;
     /* Habits to avoid, goals of the numbers */
     'To avoid': 'Da evitare',
     'to avoid': 'da evitare',
+    'on pause': 'in pausa',
+    'Pause': 'Pausa',
+    'Pause: {name}': 'Pausa: {name}',
+    'Resume': 'Riprendi',
+    'From today it counts again.': 'Da oggi conta di nuovo.',
+    'Change the pause': 'Modifica la pausa',
+    'Its days, or those of another one.': 'I suoi giorni, o quelli di un’altra.',
+    'An illness, a holiday: those days do not count, for or against.': 'Una malattia, una vacanza: quei giorni non contano, né a favore né contro.',
+    'The days of the pause do not count, for or against, and do not break the days in a row. If you do it anyway, tick it: that counts.': 'I giorni della pausa non contano, né a favore né contro, e non interrompono i giorni di fila. Se la fai lo stesso, segnala: quella conta.',
+    'From the day': 'Dal giorno',
+    'To the day (optional)': 'Al giorno (facoltativo)',
+    'Without the last day it goes on until you press Resume.': 'Senza l’ultimo giorno continua finché non premi Riprendi.',
+    'All the habits': 'Tutte le abitudini',
+    'Pauses so far': 'Pause finora',
+    'from {date}, still going on': 'dal {date}, ancora in corso',
+    'Remove the pause {days}': 'Togli la pausa {days}',
+    'Remove': 'Togli',
+    '{n} habit on pause: it does not count.': '{n} abitudine in pausa: non conta.',
+    '{n} habits on pause: they do not count.': '{n} abitudini in pausa: non contano.',
+    'The day ends at': 'La giornata finisce alle',
+    'What you log before then still goes on the day before': 'Quello che segni prima va ancora sul giorno precedente',
+    'Midnight': 'Mezzanotte',
+    'It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.': 'È passata la mezzanotte, ma fino alle {time} stai ancora segnando il {day}. Puoi cambiare l’ora nelle impostazioni.',
+    'goal {n}× a week': 'obiettivo {n}× a settimana',
+    'With a goal for the week, ✗ is grey and the percentage is how much of the goal you reached': 'Con un obiettivo settimanale la ✗ è grigia e la percentuale dice quanto dell’obiettivo hai raggiunto',
+    'With a goal for the week, the percentage is how much of it you reached': 'Con un obiettivo settimanale la percentuale dice quanto ne hai raggiunto',
+    'This week': 'Questa settimana',
+    'Last week': 'La settimana scorsa',
     'avoided': 'evitata',
     'it happened': 'è successo',
     'To do': 'Da fare',
@@ -5209,7 +5264,8 @@ globalThis.TRACKER_SYNC = true;
       parent_id: '',
       created_at: '',
       archived_at: '',
-      daily_goal: ''
+      daily_goal: '',
+      paused: ''
     };
   }
 
@@ -6165,8 +6221,26 @@ globalThis.TRACKER_SYNC = true;
     return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
   }
 
+  var DAY_END = 3;
+  var dayEnd = DAY_END;
+
+  /** The hour of the night, 0 to 6, when a day ends: who goes to bed at one is still logging the day before. */
+  function setDayEnd(hour) {
+    dayEnd = Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : DAY_END;
+  }
+
+  function getDayEnd() {
+    return dayEnd;
+  }
+
+  /** The day a moment belongs to. */
+  function dayOf(date) {
+    var ymd = formatYMD(date);
+    return ymd && date.getHours() < dayEnd ? addDays(ymd, -1) : ymd;
+  }
+
   function todayYMD() {
-    return formatYMD(new Date());
+    return dayOf(new Date());
   }
 
   function addDays(ymd, delta) {
@@ -6322,7 +6396,101 @@ globalThis.TRACKER_SYNC = true;
   function isoToLocalYMD(iso) {
     if (!iso) return '';
     if (parseYMD(iso)) return iso;
-    return formatYMD(new Date(iso));
+    return dayOf(new Date(iso));
+  }
+
+  /** The pauses of an item, saved as "2026-12-01/2026-12-10 2026-12-20/": the last one is still going on. */
+  function parsePauses(text) {
+    return String(text || '').split(/\s+/).map(function (part) {
+      var ends = part.split('/');
+      return { from: ends[0], to: ends[1] || '', isWhole: ends.length === 2 };
+    }).filter(function (p) {
+      return p.isWhole && Boolean(parseYMD(p.from)) && (p.to === '' || (Boolean(parseYMD(p.to)) && p.to >= p.from));
+    }).map(function (p) { return { from: p.from, to: p.to }; });
+  }
+
+  /** In order, and those that touch each other as one. */
+  function pausesText(pauses) {
+    var out = [];
+    pauses.slice().sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }).forEach(function (p) {
+      var last = out[out.length - 1];
+      if (!last || (last.to && p.from > addDays(last.to, 1))) out.push({ from: p.from, to: p.to });
+      else if (last.to && (!p.to || p.to > last.to)) last.to = p.to;
+    });
+    return out.map(function (p) { return p.from + '/' + p.to; }).join(' ');
+  }
+
+  function isInPause(pauses, ymd) {
+    return pauses.some(function (p) { return p.from <= ymd && (!p.to || ymd <= p.to); });
+  }
+
+  function isPaused(item, ymd) {
+    return isInPause(parsePauses(item && item.paused), ymd);
+  }
+
+  /** `to` empty: until it is resumed. */
+  function addPause(item, from, to) {
+    return pausesText(parsePauses(item.paused).concat({ from: from, to: to }));
+  }
+
+  /** From that day the item counts again. The pauses before and after it stay. */
+  function endPause(item, ymd) {
+    return pausesText(parsePauses(item.paused).map(function (p) {
+      return p.from <= ymd && (!p.to || ymd <= p.to) ? { from: p.from, to: addDays(ymd, -1) } : p;
+    }).filter(function (p) { return !p.to || p.to >= p.from; }));
+  }
+
+  /** Days in a row up to that one, which is not over until it has an answer. A pause neither adds to them nor breaks them. */
+  function daysInARow(item, ymd, logMap) {
+    var pauses = parsePauses(item.paused);
+    function valueOn(d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); }
+    var cursor = valueOn(ymd) === 0 ? addDays(ymd, -1) : ymd;
+    var run = 0;
+    for (var guard = 0; guard < 4000; guard++) {
+      if (valueOn(cursor) > 0) run++;
+      else if (!isInPause(pauses, cursor)) break;
+      cursor = addDays(cursor, -1);
+    }
+    return run;
+  }
+
+  /** The longest series among these days, in order. */
+  function longestRow(item, dates, logMap) {
+    var pauses = parsePauses(item.paused);
+    var best = 0;
+    var run = 0;
+    var before = '';
+    dates.forEach(function (d) {
+      if (!(Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0)) return;
+      var next = before ? addDays(before, 1) : '';
+      while (next && next < d && isInPause(pauses, next)) next = addDays(next, 1);
+      run = next === d ? run + 1 : 1;
+      if (run > best) best = run;
+      before = d;
+    });
+    return best;
+  }
+
+  /** A goal of some times a week, which leaves days of rest. Every day is not one of these. */
+  function hasRestDays(item) {
+    var goal = Number(item.weekly_goal) || 0;
+    return item.block === 'habits' && !isAvoid(item) && goal > 0 && goal < 7;
+  }
+
+  /**
+   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many times a week.
+   * `good`: the days done or, for a habit to avoid, those without it. `days`: those that say something.
+   */
+  function reachedPct(item, good, days) {
+    if (days <= 0) return 0;
+    var goal = Number(item.weekly_goal) || 0;
+    if (isAvoid(item)) {
+      var allowed = goal * Math.max(1, days / 7);
+      return Math.round((days - Math.max(0, days - good - allowed)) / days * 100);
+    }
+    // Rounded down: a period that cuts a week in two must not take away from a goal that was always reached.
+    var wanted = goal ? Math.max(1, Math.floor(days * goal / 7)) : days;
+    return Math.min(100, Math.round(good / wanted * 100));
   }
 
   /** A habit the user wants to leave out: the good answer is ✗. The values mean the same as for the others. */
@@ -6377,15 +6545,26 @@ globalThis.TRACKER_SYNC = true;
     }
     var goal = Math.min(7, Math.max(0, Number(item.weekly_goal) || 0));
     var keep = Math.pow(0.5, Math.sqrt((goal || 7) / 7) / 13);
+    var pauses = parsePauses(item.paused);
     var score = 0;
     var started = false;
+    /** Times it was done in the last seven days, without those of a pause. */
+    function timesInWeek(d) {
+      var times = 0;
+      for (var left = 7, guard = 0; left > 0 && guard < 4000; guard++, d = addDays(d, -1)) {
+        if (done(d)) times++;
+        else if (isInPause(pauses, d)) continue;
+        left--;
+      }
+      return times;
+    }
     dates.forEach(function (d) {
       if (d > refDateYMD) return;
       if (done(d)) started = true;
       if (!started || !isCheckinDay(d, coreMap, logMap) || !wasTracked(item.item_id, d)) return;
       if (d === refDateYMD && !done(d)) return; // the day is not over
       var hit = done(d) ? 1 : 0;
-      if (goal) hit = Math.min(1, listDatesBetween(addDays(d, -6), d).filter(done).length / goal);
+      if (goal) hit = Math.min(1, timesInWeek(d) / goal);
       score = score * keep + hit * (1 - keep);
     });
     return Math.round(score * 100);
@@ -6449,14 +6628,17 @@ globalThis.TRACKER_SYNC = true;
 
   /**
    * Returns a function (itemId, ymd) → was the item tracked that day?
-   * Before creation and after archiving, "missing" means "unknown", not "not done".
+   * Before creation, after archiving and in a pause, "missing" means "unknown", not "not done". In a pause a ✗ is too:
+   * it may have been put there before knowing that it was one.
    */
   function buildTrackedTest(configItems, logMap) {
     var windows = {};
     (configItems || []).forEach(function (v) {
       windows[v.item_id] = {
         from: isoToLocalYMD(v.created_at),
-        to: v.active ? '' : isoToLocalYMD(v.archived_at)
+        to: v.active ? '' : isoToLocalYMD(v.archived_at),
+        pauses: parsePauses(v.paused),
+        takesNo: v.block !== 'habits' || isAvoid(v)
       };
     });
     Object.keys(logMap || {}).forEach(function (d) {
@@ -6470,6 +6652,10 @@ globalThis.TRACKER_SYNC = true;
     return function (itemId, ymd) {
       var w = windows[itemId];
       if (!w) return false;
+      if (w.pauses.length > 0 && isInPause(w.pauses, ymd)) {
+        var value = Number((logMap && logMap[ymd] && logMap[ymd][itemId]) || 0);
+        if (!(w.takesNo ? value : value > 0)) return false;
+      }
       return !(w.from && ymd < w.from) && !(w.to && ymd > w.to);
     };
   }
@@ -6951,7 +7137,7 @@ globalThis.TRACKER_SYNC = true;
         isAvoid: true,
         count: kept,
         slips: slips.length,
-        pct: kept + slips.length > 0 ? Math.round((kept / (kept + slips.length)) * 100) : 0,
+        pct: reachedPct(item, kept, kept + slips.length),
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
         maxStreak: best,
@@ -6975,53 +7161,15 @@ globalThis.TRACKER_SYNC = true;
         return wasTracked(item.item_id, d);
       }).length;
 
-      var maxStreak = 0;
-      var run = 0;
-      var prevDoneDate = '';
-      for (var h = 0; h < allHistDates.length; h++) {
-        var hd = allHistDates[h];
-        var hv = Number((logMap[hd] && logMap[hd][item.item_id]) || 0);
-        if (hv > 0) {
-          if (prevDoneDate && addDays(prevDoneDate, 1) === hd) {
-            run++;
-          } else {
-            run = 1;
-          }
-          if (run > maxStreak) maxStreak = run;
-          prevDoneDate = hd;
-        } else {
-          run = 0;
-        }
-      }
-
-      var startAnchor = ref;
-      var refVal = Number((logMap[ref] && logMap[ref][item.item_id]) || 0);
-      if (refVal === 0) { // not answered yet: the day is not over
-        startAnchor = addDays(ref, -1);
-      }
-      var currentStreak = 0;
-      var cursor = startAnchor;
-      var guard = 0;
-      while (guard < 2000) {
-        var cv = Number((logMap[cursor] && logMap[cursor][item.item_id]) || 0);
-        if (cv > 0) {
-          currentStreak++;
-          cursor = addDays(cursor, -1);
-          guard++;
-        } else {
-          break;
-        }
-      }
-
       return {
         item: item,
         item_id: item.item_id,
         name: item.name,
         count: count,
-        pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
+        pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
-        currentStreak: currentStreak,
-        maxStreak: maxStreak,
+        currentStreak: daysInARow(item, ref, logMap),
+        maxStreak: longestRow(item, allHistDates, logMap),
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
@@ -7035,7 +7183,7 @@ globalThis.TRACKER_SYNC = true;
     for (var g = 0; g < habits.length; g++) {
       var hb = habits[g];
       var target = Number(hb.weekly_goal);
-      if (target > 0) {
+      if (target > 0 && !isPaused(hb, ref)) {
         var doneWeek = 0;
         for (var w = 0; w < weekDates.length; w++) {
           if (Number((logMap[weekDates[w]] && logMap[weekDates[w]][hb.item_id]) || 0) > 0) {
@@ -8402,7 +8550,8 @@ globalThis.TRACKER_SYNC = true;
         parent_id: String(v.parent_id || ''),
         created_at: String(v.created_at || ''),
         archived_at: String(v.archived_at || ''),
-        daily_goal: numberInRange(v.daily_goal, 0, 100000)
+        daily_goal: numberInRange(v.daily_goal, 0, 100000),
+        paused: pausesText(parsePauses(v.paused))
       });
     });
 
@@ -8579,6 +8728,17 @@ globalThis.TRACKER_SYNC = true;
     parseYMD: parseYMD,
     formatYMD: formatYMD,
     todayYMD: todayYMD,
+    dayOf: dayOf,
+    setDayEnd: setDayEnd,
+    getDayEnd: getDayEnd,
+    parsePauses: parsePauses,
+    pausesText: pausesText,
+    isPaused: isPaused,
+    addPause: addPause,
+    endPause: endPause,
+    daysInARow: daysInARow,
+    hasRestDays: hasRestDays,
+    reachedPct: reachedPct,
     addDays: addDays,
     listDatesBetween: listDatesBetween,
     getWeekdayIndexMondayFirst: getWeekdayIndexMondayFirst,
@@ -11018,7 +11178,7 @@ globalThis.TRACKER_SYNC = true;
   var FORMAT = 'habit-tracker-sync';
   var VERSION = 1;
 
-  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal'];
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -12014,6 +12174,7 @@ globalThis.TRACKER_SYNC = true;
     impactOutcome: 'mood',
     impactLag: 0,
     reportWeekMonday: Analytics.getWeekMonday(Analytics.todayYMD()),
+    weekPicked: false,
     symptomsExpandedOverride: {},
 
     hiddenSectionOpen: false,
@@ -12026,6 +12187,7 @@ globalThis.TRACKER_SYNC = true;
     modalItem: null,
     scalePick: null,
     itemMenu: '',
+    pausing: '',
     restoring: null,
     resetting: false,
     exporting: null,
@@ -12090,8 +12252,8 @@ globalThis.TRACKER_SYNC = true;
   var inUse = {}; // as this page shows them: another tab may have changed the saved ones
 
   /**
-   * The settings that are the same on all the synced devices: language, reminder, what to import from Online Time
-   * Diary, info box, first tip, and the texts of a list prepared before (`extras`). The colors are not here, because
+   * The settings that are the same on all the synced devices: language, reminder, when the day ends, what to import from
+   * Online Time Diary, first tip, and the texts of a list prepared before (`extras`). The colors are not here, because
    * a phone and a computer are often wanted different.
    */
   function shared() {
@@ -12124,6 +12286,7 @@ globalThis.TRACKER_SYNC = true;
     }
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
+    if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
   }
 
   function useSetting(name, value) {
@@ -12135,6 +12298,10 @@ globalThis.TRACKER_SYNC = true;
     } else if (name === 'diary') {
       state.diaryWhat = ['social', 'youtube', 'all'].indexOf(value) === -1 ? 'social' : value;
 
+    } else if (name === 'dayEnd') {
+      Analytics.setDayEnd(value);
+      refreshToday();
+      tellLogged(); // for the widget and the reminder
     } else if (name === 'tipDone') {
       prefs.tipDone = value === true;
     } else if (name === 'reminder') {
@@ -12436,13 +12603,13 @@ globalThis.TRACKER_SYNC = true;
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && !Analytics.isPaused(h, state.today); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget
     done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
-    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) {
-      return Analytics.isAvoid(h) ? { id: h.item_id, name: h.name, avoid: true } : { id: h.item_id, name: h.name };
+    var ask = JSON.stringify({ day: state.today, dayEnd: Analytics.getDayEnd(), done: done, values: values, habits: habits.map(function (h) {
+      return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
     }) });
     if (ask === lastAsk) return;
     lastAsk = ask;
@@ -12551,6 +12718,12 @@ globalThis.TRACKER_SYNC = true;
 
   function setItemActive(item, active) {
     if (item.active === active) return;
+    if (active && item.archived_at) {
+      // Nobody was asking about it: those days are a pause, not days without it.
+      var from = Analytics.addDays(Analytics.dayOf(new Date(item.archived_at)), 1);
+      var to = Analytics.addDays(state.today, -1);
+      if (from <= to) item.paused = Analytics.addPause(item, from, to);
+    }
     item.active = active;
     item.archived_at = active ? '' : new Date().toISOString();
   }
@@ -12973,9 +13146,15 @@ globalThis.TRACKER_SYNC = true;
     return isScale(item) ? String(value) : ICON_YES;
   }
 
-  /** ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week. */
-  function habitClass(item, value) {
-    return value === 0 ? '' : Analytics.isGood(item, value) ? ' yes' : Analytics.isAvoid(item) && item.weekly_goal ? ' some' : ' no';
+  /**
+   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week, ' rest' for a
+   * day off: with a goal of some times a week, or in a pause.
+   */
+  function habitClass(item, value, ymd) {
+    if (value === 0) return '';
+    if (Analytics.isGood(item, value)) return ' yes';
+    if (Analytics.isAvoid(item)) return item.weekly_goal ? ' some' : ' no';
+    return Analytics.hasRestDays(item) || (ymd && Analytics.isPaused(item, ymd)) ? ' rest' : ' no';
   }
 
   function habitAnswerText(item, value) {
@@ -12996,6 +13175,7 @@ globalThis.TRACKER_SYNC = true;
 
   /** Small line under the name: weekly goal or current streak. */
   function habitHint(item, ymd) {
+    if (Analytics.isPaused(item, ymd)) return tr('on pause');
     var target = Number(item.weekly_goal);
     if (target > 0) {
       var monday = Analytics.getWeekMonday(ymd);
@@ -13008,12 +13188,7 @@ globalThis.TRACKER_SYNC = true;
       var without = Analytics.daysWithout(item.item_id, ymd, state.logMap);
       return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
     }
-    var cursor = habitValue(item.item_id, ymd) === 0 ? Analytics.addDays(ymd, -1) : ymd;
-    var run = 0;
-    while (run < 999 && habitValue(item.item_id, cursor) > 0) {
-      run += 1;
-      cursor = Analytics.addDays(cursor, -1);
-    }
+    var run = Analytics.daysInARow(item, ymd, state.logMap);
     return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
   }
 
@@ -13059,11 +13234,15 @@ globalThis.TRACKER_SYNC = true;
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
-    var done = habits.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
-    var open = habits.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var asked = habits.filter(function (h) { return !Analytics.isPaused(h, ymd) || habitValue(h.item_id, ymd) > 0; });
+    var done = asked.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
+    var open = asked.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
+    var wanted = asked.length - asked.filter(function (h) { return habitClass(h, habitValue(h.item_id, ymd)) === ' rest'; }).length;
+    var onPause = isToday ? habits.filter(function (h) { return Analytics.isPaused(h, ymd); }).length : 0;
     var hasAvoid = habits.some(Analytics.isAvoid);
     var canUndo = state.undo && state.undo.date === ymd;
     var tip = habits.length === 0 || state.demo ? ''
+      : isToday && Analytics.formatYMD(new Date()) !== ymd ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
       : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
       : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
 
@@ -13085,9 +13264,10 @@ globalThis.TRACKER_SYNC = true;
         '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
+          var isOff = value === 0 && Analytics.isPaused(h, d);
           return (
-            '<button type="button" class="day-cell' + habitClass(h, value) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
-            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + habitAnswerText(h, value)) + '"><span>' + habitMark(h, value) + '</span></button>'
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
         '</div>'
@@ -13107,15 +13287,16 @@ globalThis.TRACKER_SYNC = true;
       '</div></div>' +
       (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
       (habits.length > 0
-        ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / habits.length) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: habits.length }) + '</span></div>' +
+        ? (wanted > 0 ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / wanted) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: wanted }) + '</span></div>' : '') +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
         : '<div class="empty-chart-box">' + tr('Add the first thing to tick every day.') + '</div>') +
+      (onPause > 0 ? '<div class="auto-none"><span>' + trn(onPause, '{n} habit on pause: it does not count.', '{n} habits on pause: they do not count.') + '</span><button type="button" class="btn btn-sm" data-action="resume-all">' + tr('Resume') + '</button></div>' : '') +
       '<div class="habit-foot">' +
       '<button type="button" class="btn btn-sm" data-action="open-add-item">' + tr('+ Add') + '</button>' +
       (canUndo ? '<button type="button" class="btn btn-sm" data-action="undo-fill">' + tr('Undo') + '</button>'
-        : open > 1 && open === habits.length && habits.some(canFill)
+        : open > 1 && open === asked.length && asked.some(canFill)
         ? '<button type="button" class="btn btn-sm btn-primary" data-action="fill-yes">✓ ' + (hasAvoid ? tr('All as planned') : tr('All done')) + '</button>'
-        : open > 0 && open < habits.length
+        : open > 0 && open < asked.length
         ? '<button type="button" class="btn btn-sm" data-action="fill-no">' + trn(open, 'Put ✗ in the empty one', 'Put ✗ in the {n} empty ones') + '</button>'
         : '') +
       '</div>' +
@@ -13373,6 +13554,9 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /* ================= VIEW 2: MONTH GRID ================= */
+
+  var HABIT_MARKS = { ' yes': ' grid-mark-ok', ' no': ' grid-mark-no', ' some': ' grid-mark-some', ' rest': ' grid-mark-dot' };
+
   function renderMonthView() {
     var bounds = Analytics.getMonthBounds(state.gridMonthYM);
     var dates = bounds.dates;
@@ -13451,6 +13635,7 @@ globalThis.TRACKER_SYNC = true;
           }
           var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d);
           var isFuture = d > state.today;
+          var isOff = val === 0 && item.block === 'habits' && !isFuture && Analytics.isPaused(item, d);
 
           var mark = '';
           var btnCls = 'grid-cell-btn';
@@ -13461,14 +13646,17 @@ globalThis.TRACKER_SYNC = true;
               btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
-              btnCls += { ' yes': ' grid-mark-ok', ' no': ' grid-mark-no', ' some': ' grid-mark-some' }[habitClass(item, val)];
+              btnCls += HABIT_MARKS[habitClass(item, val, d)];
             } else {
               mark = isScale(item) ? String(val) : '✓';
               btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
           } else if (val < 0) {
             mark = ICON_NO;
-            btnCls += isAvoid ? ' grid-mark-ok' : ' grid-mark-no';
+            btnCls += HABIT_MARKS[habitClass(item, val, d)];
+          } else if (isOff) {
+            mark = '–';
+            btnCls += ' grid-mark-dot';
           } else if (compiled && !isFuture) {
             mark = '·';
             btnCls += ' grid-mark-dot';
@@ -13479,7 +13667,7 @@ globalThis.TRACKER_SYNC = true;
             '<td class="' + tdCls + '">' +
             '<button type="button" class="' + btnCls + '" data-action="' + (item.block === 'metrics' ? 'open-day' : 'grid-toggle') + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
             (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
-            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
+            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +
             '</button>' +
             '</td>'
@@ -13487,7 +13675,7 @@ globalThis.TRACKER_SYNC = true;
         }).join('');
 
         var trackedDays = isAvoid ? answered : compiledDays.filter(function (d) { return wasTracked(item.item_id, d); }).length;
-        var pct = trackedDays > 0 ? Math.min(100, Math.round((activeDaysCount / trackedDays) * 100)) : 0;
+        var pct = Analytics.reachedPct(item, activeDaysCount, trackedDays);
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
           : activeDaysCount + ' <span style="color:var(--text-muted);font-weight:500;">(' + pct + '%)</span>';
@@ -13561,7 +13749,8 @@ globalThis.TRACKER_SYNC = true;
       '</div>' +
       (isNarrow ? '<div class="grid-swipe">' + tr('Swipe the table for the other days') + '</div>' : '') +
       '<div class="card-subtitle" style="margin-top:8px;">' + tr('Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer') +
-      (allItems.some(Analytics.isAvoid) ? '. ' + tr('For the things to avoid ✗ is green, and the total is the days without') : '') + '</div>' +
+      (allItems.some(Analytics.isAvoid) ? '. ' + tr('For the things to avoid ✗ is green, and the total is the days without') : '') +
+      (allItems.some(Analytics.hasRestDays) ? '. ' + tr('With a goal for the week, ✗ is grey and the percentage is how much of the goal you reached') : '') + '</div>' +
       '</section>' +
 
       '<div class="grid-scroll-shell' + (isNarrow ? ' narrow' : '') + '" data-month="' + esc(bounds.ym) + '" style="--grid-day-w:' + dayW + 'px">' +
@@ -14073,7 +14262,9 @@ globalThis.TRACKER_SYNC = true;
         '<div class="activity-line">' +
         '<div><strong>' + esc(a.name) + '</strong><small>' + (a.isAvoid
           ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) + '</small></div>' +
+          : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) +
+        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small></div>' +
         '<div class="strength" role="img" aria-label="' + tr('Strength {n} out of 100', { n: a.strength }) + '"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
@@ -14110,7 +14301,8 @@ globalThis.TRACKER_SYNC = true;
     var habitsRow =
       '<div class="stats-grid-2">' +
       '<section class="card"><h3 class="card-title">' + tr('Your habits') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
-      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') +
+      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';
@@ -14256,7 +14448,16 @@ globalThis.TRACKER_SYNC = true;
       if (diff === null) return '';
       return Math.abs(diff) < 0.05 ? tr('same as before') : tr('{diff} vs last week', { diff: (diff > 0 ? '+' : '−') + toText(Math.abs(diff)) });
     }
-    var weekly = Analytics.computeWeeklyReport(state.reportWeekMonday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    function reportOf(monday) {
+      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    }
+    var weekly = reportOf(state.reportWeekMonday);
+    // On a Monday the week has just begun: the one that is over is what there is to look at.
+    if (!weekly.hasEnoughData && !state.weekPicked) {
+      var lastOne = reportOf(Analytics.addDays(state.reportWeekMonday, -7));
+      if (lastOne.hasEnoughData) weekly = lastOne;
+    }
+    var title = weekly.weekEnd >= state.today ? tr('This week') : weekly.weekEnd >= Analytics.addDays(state.today, -7) ? tr('Last week') : tr('Week');
 
     // Only the boxes with something to say.
     var boxes =
@@ -14281,10 +14482,10 @@ globalThis.TRACKER_SYNC = true;
     return (
       '<section class="card">' +
       '<div class="card-header keep-row">' +
-      '<div><h3 class="card-title">' + tr('Week') + '</h3><div class="card-subtitle">' + esc(formatShortDate(weekly.weekStart) + ' – ' + formatShortDate(weekly.weekEnd)) + '</div></div>' +
+      '<div><h3 class="card-title">' + title + '</h3><div class="card-subtitle">' + esc(formatShortDate(weekly.weekStart) + ' – ' + formatShortDate(weekly.weekEnd)) + '</div></div>' +
       '<div class="toolbar-group no-wrap">' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-delta="-7" aria-label="' + tr('Previous week') + '">‹</button>' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-delta="7" aria-label="' + tr('Next week') + '"' + (weekly.weekEnd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-monday="' + Analytics.addDays(weekly.weekStart, -7) + '" aria-label="' + tr('Previous week') + '">‹</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="report-shift-week" data-monday="' + Analytics.addDays(weekly.weekStart, 7) + '" aria-label="' + tr('Next week') + '"' + (weekly.weekEnd >= state.today ? ' disabled' : '') + '>›</button>' +
       '</div>' +
       '</div>' +
       weeklyBody +
@@ -14875,6 +15076,8 @@ globalThis.TRACKER_SYNC = true;
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
       settingRow('<label for="pref-theme">' + tr('Theme') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
+      settingRow('<label for="pref-day-end">' + tr('The day ends at') + '</label>', tr('What you log before then still goes on the day before'),
+        '<select class="select-input" id="pref-day-end">' + options([0, 1, 2, 3, 4, 5, 6].map(function (h) { return [String(h), h === 0 ? tr('Midnight') : h + ':00']; }), String(Analytics.getDayEnd())) + '</select>') +
       renderAppLock(info) +
 
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
@@ -15010,7 +15213,7 @@ globalThis.TRACKER_SYNC = true;
     var answers = (Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0]);
     return (
       '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><small>' + esc(formatDisplayDate(ymd)) + '</small><div>' + answers.map(function (v) {
-        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v, ymd)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
           (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
       }).join('') + '</div></div>'
     );
@@ -15032,6 +15235,9 @@ globalThis.TRACKER_SYNC = true;
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
       choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
+      (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
+        ? choice('resume-item', '', tr('Resume'), tr('From today it counts again.')) + choice('pause-item', '', tr('Change the pause'), tr('Its days, or those of another one.'))
+        : choice('pause-item', '', tr('Pause'), tr('An illness, a holiday: those days do not count, for or against.'))) +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
         : choice('delete-item', ' btn-danger', tr('Delete'), days > 0
@@ -15064,6 +15270,77 @@ globalThis.TRACKER_SYNC = true;
     adapter.saveConfigItems(state.configItems);
     closeModal();
     render();
+  }
+
+  /* ================= PAUSE A HABIT ================= */
+
+  function pauseDays(p) {
+    return p.to === '' ? tr('from {date}, still going on', { date: formatShortDate(p.from) })
+      : p.to === p.from ? formatShortDate(p.from) : formatShortDate(p.from) + ' – ' + formatShortDate(p.to);
+  }
+
+  /** From which day to which, also in the past: often one knows it was a pause only afterwards. */
+  function renderPause(rootEl) {
+    var item = getItemById(state.pausing);
+    var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).length > 1;
+    var pauses = Analytics.parsePauses(item.paused);
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Pause: {name}', { name: esc(item.name) }) + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p class="card-subtitle">' + tr('The days of the pause do not count, for or against, and do not break the days in a row. If you do it anyway, tick it: that counts.') + '</p>' +
+      '<form id="pause-form">' +
+      '<div class="pause-days">' +
+      '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(state.selectedDate) + '" /></div>' +
+      '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" /></div>' +
+      '</div>' +
+      '<small class="card-subtitle">' + tr('Without the last day it goes on until you press Resume.') + '</small>' +
+      (others ? '<label class="setting-row"><strong>' + tr('All the habits') + '</strong><input type="checkbox" class="switch" role="switch" id="pause-all" /></label>' : '') +
+      '<div class="toolbar-group modal-actions">' +
+      '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
+      '<button type="submit" class="btn btn-primary">' + tr('Pause') + '</button>' +
+      '</div></form>' +
+      (pauses.length === 0 ? '' : '<div class="pause-list"><strong>' + tr('Pauses so far') + '</strong>' + pauses.map(function (p, i) {
+        return '<div class="auto-none"><span>' + esc(pauseDays(p)) + '</span><button type="button" class="btn btn-sm" data-action="remove-pause" data-index="' + i + '" aria-label="' +
+          tr('Remove the pause {days}', { days: esc(pauseDays(p)) }) + '">' + tr('Remove') + '</button></div>';
+      }).join('') + '</div>') +
+      '</div></div>';
+    rootEl.querySelector('[type=submit]').focus();
+  }
+
+  function savePauses() {
+    adapter.saveConfigItems(state.configItems);
+    tellLogged(); // the reminder and the widget leave them out
+    render();
+  }
+
+  function submitPause() {
+    var from = document.getElementById('pause-from').value;
+    var to = document.getElementById('pause-to');
+    if (to.value && to.value < from) {
+      to.setAttribute('aria-invalid', 'true');
+      to.focus();
+      return;
+    }
+    var all = document.getElementById('pause-all');
+    var chosen = all && all.checked
+      ? Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false })
+      : [getItemById(state.pausing)];
+    chosen.forEach(function (v) { v.paused = Analytics.addPause(v, from, to.value); });
+    closeModal();
+    savePauses();
+  }
+
+  function removePause(item, index) {
+    item.paused = Analytics.pausesText(Analytics.parsePauses(item.paused).filter(function (p, i) { return i !== index; }));
+    savePauses();
+    renderModal();
+  }
+
+  function resumeItems(items) {
+    items.forEach(function (v) { v.paused = Analytics.endPause(v, state.today); });
+    savePauses();
   }
 
   /* ================= ITEM PICKER (first run and from Items) ================= */
@@ -15450,7 +15727,8 @@ globalThis.TRACKER_SYNC = true;
       parent_id: '',
       created_at: new Date().toISOString(),
       archived_at: '',
-      daily_goal: ''
+      daily_goal: '',
+      paused: ''
     };
   }
 
@@ -15512,6 +15790,7 @@ globalThis.TRACKER_SYNC = true;
     state.modalItem = null;
     state.scalePick = null;
     state.itemMenu = '';
+    state.pausing = '';
     state.restoring = null;
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
@@ -15690,6 +15969,10 @@ globalThis.TRACKER_SYNC = true;
     }
     if (state.itemMenu) {
       renderItemMenu(rootEl);
+      return;
+    }
+    if (state.pausing) {
+      renderPause(rootEl);
       return;
     }
     if (!state.modalItem) {
@@ -16093,7 +16376,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.modalItem || state.scalePick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
@@ -16120,7 +16403,7 @@ globalThis.TRACKER_SYNC = true;
   function handleAction(action, el) {
     var ymd = state.selectedDate;
     // Looking into a menu changes nothing: “Undo” is still on the screen, and still works.
-    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
+    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'pause-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -16231,7 +16514,7 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
-        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
+        if (habitValue(h.item_id, ymd) === 0 && !Analytics.isPaused(h, ymd) && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
       if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
@@ -16398,7 +16681,8 @@ globalThis.TRACKER_SYNC = true;
       state.oftenMood = Number(el.getAttribute('data-mood'));
       render();
     } else if (action === 'report-shift-week') {
-      state.reportWeekMonday = Analytics.addDays(state.reportWeekMonday, parseInt(el.getAttribute('data-delta'), 10));
+      state.reportWeekMonday = el.getAttribute('data-monday');
+      state.weekPicked = true;
       render();
     } else if (action === 'open-add-item') {
       var newSymptom = el.getAttribute('data-block') === 'symptoms';
@@ -16435,6 +16719,17 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'item-menu') {
       state.itemMenu = el.getAttribute('data-id');
       renderModal();
+    } else if (action === 'pause-item') {
+      state.pausing = el.getAttribute('data-id');
+      state.itemMenu = '';
+      renderModal();
+    } else if (action === 'remove-pause') {
+      removePause(getItemById(state.pausing), Number(el.getAttribute('data-index')));
+    } else if (action === 'resume-item') {
+      closeModal();
+      resumeItems([getItemById(el.getAttribute('data-id'))]);
+    } else if (action === 'resume-all') {
+      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
     } else if (action === 'delete-item') {
       deleteItem(getItemById(el.getAttribute('data-id')));
     } else if (action === 'toggle-archive') {
@@ -16831,6 +17126,10 @@ globalThis.TRACKER_SYNC = true;
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
         chooseLanguage(e.target.value);
+      } else if (id === 'pref-day-end') {
+        share('dayEnd', Number(e.target.value));
+        useSetting('dayEnd', Number(e.target.value));
+        render();
       } else if (id === 'pref-reminder' || id === 'pref-reminder-time') {
         // Choosing a time also turns it on: nobody picks one for a reminder they do not want.
         if (id === 'pref-reminder-time') document.getElementById('pref-reminder').checked = true;
@@ -16889,6 +17188,11 @@ globalThis.TRACKER_SYNC = true;
       if (e.target.id === 'lock-form') {
         e.preventDefault();
         submitLock();
+        return;
+      }
+      if (e.target.id === 'pause-form') {
+        e.preventDefault();
+        submitPause();
         return;
       }
       if (e.target.id !== 'item-modal-form') return;
@@ -17143,13 +17447,13 @@ globalThis.TRACKER_SYNC = true;
     });
   }
 
-  /** Updates "today": the app can stay open past midnight. */
+  /** Updates "today": the app can stay open past the end of the day. */
   function refreshToday(isBack) {
     var now = Analytics.todayYMD();
     if (now === state.today) return;
     var typing = document.activeElement;
     if (typing && typing.closest('#app-root') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
-      if (!isBack) return; // still writing at midnight: the day changes once done
+      if (!isBack) return; // still writing: the day changes once done
       typing.blur(); // saves it, on the day it was written for
     }
     if (state.selectedDate === state.today) {
@@ -17160,6 +17464,7 @@ globalThis.TRACKER_SYNC = true;
     if (state.yearView === Number(state.today.slice(0, 4))) state.yearView = Number(now.slice(0, 4));
     if (state.reportWeekMonday === Analytics.getWeekMonday(state.today)) {
       state.reportWeekMonday = Analytics.getWeekMonday(now);
+      state.weekPicked = false;
     }
     state.today = now;
     if ((isBack || document.visibilityState === 'hidden') && !state.modalItem) state.activeTab = 'today'; // the next look is for the new day

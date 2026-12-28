@@ -102,7 +102,7 @@ function createWorld(seed) {
 function item(id) {
   return {
     item_id: id, name: id, block: 'habits', group: '', input_type: 'boolean', active: true, order: 1,
-    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: ''
+    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: ''
   };
 }
 

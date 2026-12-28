@@ -26,7 +26,8 @@ var HEADERS_CONFIG = [
   'parent_id',
   'created_at',
   'archived_at',
-  'daily_goal'
+  'daily_goal',
+  'paused'
 ];
 
 var HEADERS_CORE = [
@@ -51,10 +52,10 @@ var HEADERS_LOG = [
 ];
 
 // Bump when columns change: sheets are realigned on the next start.
-var SCHEMA_VERSION = '5';
+var SCHEMA_VERSION = '6';
 
 var TEXT_COLUMNS = [
-  'date', 'item_id', 'name', 'group', 'parent_id', 'created_at', 'archived_at',
+  'date', 'item_id', 'name', 'group', 'parent_id', 'created_at', 'archived_at', 'paused',
   'note', 'symptom_time', 'symptom_context', 'updated_at', 'auto'
 ];
 
@@ -337,7 +338,8 @@ function readConfigItems_(cfgSheet) {
       parent_id: m.parent_id !== undefined ? String(row[m.parent_id] || '') : '',
       created_at: m.created_at !== undefined ? String(row[m.created_at] || '') : '',
       archived_at: m.archived_at !== undefined ? String(row[m.archived_at] || '') : '',
-      daily_goal: m.daily_goal !== undefined ? toNumberOrEmpty_(row[m.daily_goal]) : ''
+      daily_goal: m.daily_goal !== undefined ? toNumberOrEmpty_(row[m.daily_goal]) : '',
+      paused: m.paused !== undefined ? String(row[m.paused] || '') : ''
     });
   }
   return out;

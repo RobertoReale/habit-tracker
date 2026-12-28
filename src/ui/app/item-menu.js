@@ -27,7 +27,7 @@
     var answers = (Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0]);
     return (
       '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><small>' + esc(formatDisplayDate(ymd)) + '</small><div>' + answers.map(function (v) {
-        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v, ymd)) + '" data-action="answer" data-id="' + esc(item.item_id) + '" data-val="' + v + '" aria-pressed="' + (v === value) + '">' +
           (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
       }).join('') + '</div></div>'
     );
@@ -49,6 +49,9 @@
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
       choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
+      (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
+        ? choice('resume-item', '', tr('Resume'), tr('From today it counts again.')) + choice('pause-item', '', tr('Change the pause'), tr('Its days, or those of another one.'))
+        : choice('pause-item', '', tr('Pause'), tr('An illness, a holiday: those days do not count, for or against.'))) +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
         : choice('delete-item', ' btn-danger', tr('Delete'), days > 0

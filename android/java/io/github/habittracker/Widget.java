@@ -13,6 +13,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -38,8 +39,8 @@ public final class Widget extends AppWidgetProvider {
         String day = intent.getStringExtra("day");
         String what = intent.getStringExtra("what");
         // Still showing yesterday: it was not what the user meant. The update that follows shows today.
-        if (what == null || !LocalDate.now().toString().equals(day)) return;
         Store store = new Store(context);
+        if (what == null || !store.today().toString().equals(day)) return;
         Today today = Today.read(store, day);
         if (today == null) return;
         int before = today.values.getOrDefault(what, 0);
@@ -74,17 +75,18 @@ public final class Widget extends AppWidgetProvider {
         if (!isThere(context)) return;
         AppWidgetManager.getInstance(context).updateAppWidget(name(context), draw(Language.of(context)));
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        long midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000;
+        long next = Days.next(LocalDateTime.now(), new Store(context).dayEnd()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 1000;
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0,
             new Intent(context, Widget.class).setAction(NEW_DAY), PendingIntent.FLAG_IMMUTABLE);
         // RTC does not wake the phone: at night nobody is looking.
-        if (alarms.canScheduleExactAlarms()) alarms.setExact(AlarmManager.RTC, midnight, alarm);
-        else alarms.set(AlarmManager.RTC, midnight, alarm);
+        if (alarms.canScheduleExactAlarms()) alarms.setExact(AlarmManager.RTC, next, alarm);
+        else alarms.set(AlarmManager.RTC, next, alarm);
     }
 
     private static RemoteViews draw(Context context) {
         RemoteViews view = new RemoteViews(context.getPackageName(), R.layout.widget);
-        LocalDate now = LocalDate.now();
+        Store store = new Store(context);
+        LocalDate now = store.today();
         String day = now.toString();
         Locale locale = context.getResources().getConfiguration().getLocales().get(0);
         String date = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"), locale).format(now);
@@ -94,7 +96,6 @@ public final class Widget extends AppWidgetProvider {
         view.setOnClickPendingIntent(R.id.widget_head, open);
         view.setOnClickPendingIntent(R.id.widget_text, open);
 
-        Store store = new Store(context);
         boolean onGoogle = !store.page().isEmpty();
         Today today = onGoogle ? null : Today.read(store, day);
         boolean hasHabits = today != null && !today.ids.isEmpty();
@@ -118,11 +119,13 @@ public final class Widget extends AppWidgetProvider {
         RemoteViews.RemoteCollectionItems.Builder rows = new RemoteViews.RemoteCollectionItems.Builder()
             .setHasStableIds(true).setViewTypeCount(1);
         int done = 0;
+        int wanted = today.ids.size();
         for (int i = 0; i < today.ids.size(); i++) {
             String id = today.ids.get(i);
             int value = today.values.getOrDefault(id, 0);
             boolean avoid = today.toAvoid.contains(id);
             if (value == today.good(id)) done++;
+            else if (value == -1 && today.rests.contains(id)) wanted--; // a day off, as in the page
             RemoteViews row = new RemoteViews(context.getPackageName(), R.layout.widget_row);
             row.setImageViewResource(R.id.widget_tick, value == 0 ? R.drawable.tick_empty
                 : value == 1 ? (avoid ? R.drawable.tick_happened : R.drawable.tick_yes)
@@ -135,7 +138,7 @@ public final class Widget extends AppWidgetProvider {
             row.setOnClickFillInIntent(R.id.widget_row, new Intent().putExtra("day", day).putExtra("what", id));
             rows.addItem(i, row);
         }
-        view.setTextViewText(R.id.widget_count, done + "/" + today.ids.size());
+        view.setTextViewText(R.id.widget_count, done + "/" + wanted);
         // Mutable because each row adds its habit. It is addressed to this class, so nobody can send it elsewhere.
         view.setPendingIntentTemplate(R.id.widget_list, PendingIntent.getBroadcast(context, 1,
             new Intent(context, Widget.class).setAction(TAP).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),

@@ -19,7 +19,7 @@ function plain(x) {
 function item(id, name) {
   return {
     item_id: id, name: name || id, block: 'habits', group: '', input_type: 'boolean', active: true, order: 1,
-    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: ''
+    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: ''
   };
 }
 

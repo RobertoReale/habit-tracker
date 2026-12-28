@@ -4,8 +4,8 @@
   var inUse = {}; // as this page shows them: another tab may have changed the saved ones
 
   /**
-   * The settings that are the same on all the synced devices: language, reminder, what to import from Online Time
-   * Diary, info box, first tip, and the texts of a list prepared before (`extras`). The colors are not here, because
+   * The settings that are the same on all the synced devices: language, reminder, when the day ends, what to import from
+   * Online Time Diary, first tip, and the texts of a list prepared before (`extras`). The colors are not here, because
    * a phone and a computer are often wanted different.
    */
   function shared() {
@@ -38,6 +38,7 @@
     }
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
+    if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
   }
 
   function useSetting(name, value) {
@@ -49,6 +50,10 @@
     } else if (name === 'diary') {
       state.diaryWhat = ['social', 'youtube', 'all'].indexOf(value) === -1 ? 'social' : value;
 
+    } else if (name === 'dayEnd') {
+      Analytics.setDayEnd(value);
+      refreshToday();
+      tellLogged(); // for the widget and the reminder
     } else if (name === 'tipDone') {
       prefs.tipDone = value === true;
     } else if (name === 'reminder') {

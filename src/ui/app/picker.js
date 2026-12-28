@@ -225,6 +225,7 @@
       parent_id: '',
       created_at: new Date().toISOString(),
       archived_at: '',
-      daily_goal: ''
+      daily_goal: '',
+      paused: ''
     };
   }

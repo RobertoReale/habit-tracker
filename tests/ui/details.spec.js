@@ -110,7 +110,7 @@ test('Changing the kind of file while a picture is being drawn', async ({ page }
 });
 
 test('At New Year, a page left open moves on to the new one', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-12-31T23:50:00+01:00') });
+  await page.clock.install({ time: new Date('2027-01-01T02:50:00+01:00') });
   await start(page);
   await restore(page, { configItems: [habit], dailyCore: (await lastDays(page, 5)).map((date) => ({ date, mood: 4 })), dailyLog: [] });
   await go(page, 'stats');

@@ -2,6 +2,7 @@ package io.github.habittracker;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ final class MathTest {
         nights();
         versions();
         questions();
+        days();
         System.out.println(count + " checks passed");
     }
 
@@ -31,6 +33,25 @@ final class MathTest {
         check("same", false, Version.isNewer("1.5.0", "1.5.0"));
         check("older", false, Version.isNewer("1.4.9", "1.5"));
         check("nothing found", false, Version.isNewer("", "1.5.0"));
+    }
+
+    private static void days() {
+        LocalDate the28 = LocalDate.parse("2026-12-28");
+        check("in the evening", the28, Days.of(LocalDateTime.parse("2026-12-28T23:50:00"), 3));
+        check("after midnight", the28, Days.of(LocalDateTime.parse("2026-12-29T02:59:59"), 3));
+        check("the day is over", the28.plusDays(1), Days.of(LocalDateTime.parse("2026-12-29T03:00:00"), 3));
+        check("ends at midnight", the28.plusDays(1), Days.of(LocalDateTime.parse("2026-12-29T00:00:00"), 0));
+        check("next, in the evening", LocalDateTime.parse("2026-12-29T03:00:00"), Days.next(LocalDateTime.parse("2026-12-28T23:50:00"), 3));
+        check("next, after midnight", LocalDateTime.parse("2026-12-29T03:00:00"), Days.next(LocalDateTime.parse("2026-12-29T00:20:00"), 3));
+        check("not an hour", 3, Days.hour(25));
+
+        LocalTime late = LocalTime.of(23, 58);
+        check("reminder on time", the28, Days.rang(LocalDateTime.parse("2026-12-28T23:58:01"), late));
+        check("a moment early", the28, Days.rang(LocalDateTime.parse("2026-12-28T23:57:30"), late));
+        check("delivered after midnight", the28, Days.rang(LocalDateTime.parse("2026-12-29T00:03:00"), late));
+        check("it asks of that day", the28, Days.asked(the28, late, 3));
+        check("a reminder at half past midnight asks of the day before", the28, Days.asked(the28.plusDays(1), LocalTime.of(0, 30), 3));
+        check("unless the day ends at midnight", the28.plusDays(1), Days.asked(the28.plusDays(1), LocalTime.of(0, 30), 0));
     }
 
     private static void questions() {

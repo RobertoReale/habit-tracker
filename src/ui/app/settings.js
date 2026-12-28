@@ -90,6 +90,8 @@
         '<select class="select-input" id="pref-language">' + options([['', tr('Same as the device')]].concat(I18n.LANGUAGES.map(function (l) { return [l.key, l.label]; })), prefs.language || '') + '</select>') +
       settingRow('<label for="pref-theme">' + tr('Theme') + '</label>', cloudIsOn() ? tr('Only on this device') : '',
         '<select class="select-input" id="pref-theme">' + options([['auto', tr('Same as the device')], ['light', tr('Light')], ['dark', tr('Dark')]], prefs.theme) + '</select>') +
+      settingRow('<label for="pref-day-end">' + tr('The day ends at') + '</label>', tr('What you log before then still goes on the day before'),
+        '<select class="select-input" id="pref-day-end">' + options([0, 1, 2, 3, 4, 5, 6].map(function (h) { return [String(h), h === 0 ? tr('Midnight') : h + ':00']; }), String(Analytics.getDayEnd())) + '</select>') +
       renderAppLock(info) +
 
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));

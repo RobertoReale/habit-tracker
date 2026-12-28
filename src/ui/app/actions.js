@@ -1,7 +1,7 @@
   function handleAction(action, el) {
     var ymd = state.selectedDate;
     // Looking into a menu changes nothing: “Undo” is still on the screen, and still works.
-    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
+    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'pause-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -112,7 +112,7 @@
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
-        if (habitValue(h.item_id, ymd) === 0 && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
+        if (habitValue(h.item_id, ymd) === 0 && !Analytics.isPaused(h, ymd) && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
       if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
@@ -279,7 +279,8 @@
       state.oftenMood = Number(el.getAttribute('data-mood'));
       render();
     } else if (action === 'report-shift-week') {
-      state.reportWeekMonday = Analytics.addDays(state.reportWeekMonday, parseInt(el.getAttribute('data-delta'), 10));
+      state.reportWeekMonday = el.getAttribute('data-monday');
+      state.weekPicked = true;
       render();
     } else if (action === 'open-add-item') {
       var newSymptom = el.getAttribute('data-block') === 'symptoms';
@@ -316,6 +317,17 @@
     } else if (action === 'item-menu') {
       state.itemMenu = el.getAttribute('data-id');
       renderModal();
+    } else if (action === 'pause-item') {
+      state.pausing = el.getAttribute('data-id');
+      state.itemMenu = '';
+      renderModal();
+    } else if (action === 'remove-pause') {
+      removePause(getItemById(state.pausing), Number(el.getAttribute('data-index')));
+    } else if (action === 'resume-item') {
+      closeModal();
+      resumeItems([getItemById(el.getAttribute('data-id'))]);
+    } else if (action === 'resume-all') {
+      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
     } else if (action === 'delete-item') {
       deleteItem(getItemById(el.getAttribute('data-id')));
     } else if (action === 'toggle-archive') {

@@ -196,8 +196,26 @@
     return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
   }
 
+  var DAY_END = 3;
+  var dayEnd = DAY_END;
+
+  /** The hour of the night, 0 to 6, when a day ends: who goes to bed at one is still logging the day before. */
+  function setDayEnd(hour) {
+    dayEnd = Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : DAY_END;
+  }
+
+  function getDayEnd() {
+    return dayEnd;
+  }
+
+  /** The day a moment belongs to. */
+  function dayOf(date) {
+    var ymd = formatYMD(date);
+    return ymd && date.getHours() < dayEnd ? addDays(ymd, -1) : ymd;
+  }
+
   function todayYMD() {
-    return formatYMD(new Date());
+    return dayOf(new Date());
   }
 
   function addDays(ymd, delta) {
@@ -353,7 +371,101 @@
   function isoToLocalYMD(iso) {
     if (!iso) return '';
     if (parseYMD(iso)) return iso;
-    return formatYMD(new Date(iso));
+    return dayOf(new Date(iso));
+  }
+
+  /** The pauses of an item, saved as "2026-12-01/2026-12-10 2026-12-20/": the last one is still going on. */
+  function parsePauses(text) {
+    return String(text || '').split(/\s+/).map(function (part) {
+      var ends = part.split('/');
+      return { from: ends[0], to: ends[1] || '', isWhole: ends.length === 2 };
+    }).filter(function (p) {
+      return p.isWhole && Boolean(parseYMD(p.from)) && (p.to === '' || (Boolean(parseYMD(p.to)) && p.to >= p.from));
+    }).map(function (p) { return { from: p.from, to: p.to }; });
+  }
+
+  /** In order, and those that touch each other as one. */
+  function pausesText(pauses) {
+    var out = [];
+    pauses.slice().sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }).forEach(function (p) {
+      var last = out[out.length - 1];
+      if (!last || (last.to && p.from > addDays(last.to, 1))) out.push({ from: p.from, to: p.to });
+      else if (last.to && (!p.to || p.to > last.to)) last.to = p.to;
+    });
+    return out.map(function (p) { return p.from + '/' + p.to; }).join(' ');
+  }
+
+  function isInPause(pauses, ymd) {
+    return pauses.some(function (p) { return p.from <= ymd && (!p.to || ymd <= p.to); });
+  }
+
+  function isPaused(item, ymd) {
+    return isInPause(parsePauses(item && item.paused), ymd);
+  }
+
+  /** `to` empty: until it is resumed. */
+  function addPause(item, from, to) {
+    return pausesText(parsePauses(item.paused).concat({ from: from, to: to }));
+  }
+
+  /** From that day the item counts again. The pauses before and after it stay. */
+  function endPause(item, ymd) {
+    return pausesText(parsePauses(item.paused).map(function (p) {
+      return p.from <= ymd && (!p.to || ymd <= p.to) ? { from: p.from, to: addDays(ymd, -1) } : p;
+    }).filter(function (p) { return !p.to || p.to >= p.from; }));
+  }
+
+  /** Days in a row up to that one, which is not over until it has an answer. A pause neither adds to them nor breaks them. */
+  function daysInARow(item, ymd, logMap) {
+    var pauses = parsePauses(item.paused);
+    function valueOn(d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); }
+    var cursor = valueOn(ymd) === 0 ? addDays(ymd, -1) : ymd;
+    var run = 0;
+    for (var guard = 0; guard < 4000; guard++) {
+      if (valueOn(cursor) > 0) run++;
+      else if (!isInPause(pauses, cursor)) break;
+      cursor = addDays(cursor, -1);
+    }
+    return run;
+  }
+
+  /** The longest series among these days, in order. */
+  function longestRow(item, dates, logMap) {
+    var pauses = parsePauses(item.paused);
+    var best = 0;
+    var run = 0;
+    var before = '';
+    dates.forEach(function (d) {
+      if (!(Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0)) return;
+      var next = before ? addDays(before, 1) : '';
+      while (next && next < d && isInPause(pauses, next)) next = addDays(next, 1);
+      run = next === d ? run + 1 : 1;
+      if (run > best) best = run;
+      before = d;
+    });
+    return best;
+  }
+
+  /** A goal of some times a week, which leaves days of rest. Every day is not one of these. */
+  function hasRestDays(item) {
+    var goal = Number(item.weekly_goal) || 0;
+    return item.block === 'habits' && !isAvoid(item) && goal > 0 && goal < 7;
+  }
+
+  /**
+   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many times a week.
+   * `good`: the days done or, for a habit to avoid, those without it. `days`: those that say something.
+   */
+  function reachedPct(item, good, days) {
+    if (days <= 0) return 0;
+    var goal = Number(item.weekly_goal) || 0;
+    if (isAvoid(item)) {
+      var allowed = goal * Math.max(1, days / 7);
+      return Math.round((days - Math.max(0, days - good - allowed)) / days * 100);
+    }
+    // Rounded down: a period that cuts a week in two must not take away from a goal that was always reached.
+    var wanted = goal ? Math.max(1, Math.floor(days * goal / 7)) : days;
+    return Math.min(100, Math.round(good / wanted * 100));
   }
 
   /** A habit the user wants to leave out: the good answer is ✗. The values mean the same as for the others. */
@@ -408,15 +520,26 @@
     }
     var goal = Math.min(7, Math.max(0, Number(item.weekly_goal) || 0));
     var keep = Math.pow(0.5, Math.sqrt((goal || 7) / 7) / 13);
+    var pauses = parsePauses(item.paused);
     var score = 0;
     var started = false;
+    /** Times it was done in the last seven days, without those of a pause. */
+    function timesInWeek(d) {
+      var times = 0;
+      for (var left = 7, guard = 0; left > 0 && guard < 4000; guard++, d = addDays(d, -1)) {
+        if (done(d)) times++;
+        else if (isInPause(pauses, d)) continue;
+        left--;
+      }
+      return times;
+    }
     dates.forEach(function (d) {
       if (d > refDateYMD) return;
       if (done(d)) started = true;
       if (!started || !isCheckinDay(d, coreMap, logMap) || !wasTracked(item.item_id, d)) return;
       if (d === refDateYMD && !done(d)) return; // the day is not over
       var hit = done(d) ? 1 : 0;
-      if (goal) hit = Math.min(1, listDatesBetween(addDays(d, -6), d).filter(done).length / goal);
+      if (goal) hit = Math.min(1, timesInWeek(d) / goal);
       score = score * keep + hit * (1 - keep);
     });
     return Math.round(score * 100);
@@ -480,14 +603,17 @@
 
   /**
    * Returns a function (itemId, ymd) → was the item tracked that day?
-   * Before creation and after archiving, "missing" means "unknown", not "not done".
+   * Before creation, after archiving and in a pause, "missing" means "unknown", not "not done". In a pause a ✗ is too:
+   * it may have been put there before knowing that it was one.
    */
   function buildTrackedTest(configItems, logMap) {
     var windows = {};
     (configItems || []).forEach(function (v) {
       windows[v.item_id] = {
         from: isoToLocalYMD(v.created_at),
-        to: v.active ? '' : isoToLocalYMD(v.archived_at)
+        to: v.active ? '' : isoToLocalYMD(v.archived_at),
+        pauses: parsePauses(v.paused),
+        takesNo: v.block !== 'habits' || isAvoid(v)
       };
     });
     Object.keys(logMap || {}).forEach(function (d) {
@@ -501,6 +627,10 @@
     return function (itemId, ymd) {
       var w = windows[itemId];
       if (!w) return false;
+      if (w.pauses.length > 0 && isInPause(w.pauses, ymd)) {
+        var value = Number((logMap && logMap[ymd] && logMap[ymd][itemId]) || 0);
+        if (!(w.takesNo ? value : value > 0)) return false;
+      }
       return !(w.from && ymd < w.from) && !(w.to && ymd > w.to);
     };
   }
@@ -982,7 +1112,7 @@
         isAvoid: true,
         count: kept,
         slips: slips.length,
-        pct: kept + slips.length > 0 ? Math.round((kept / (kept + slips.length)) * 100) : 0,
+        pct: reachedPct(item, kept, kept + slips.length),
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
         maxStreak: best,
@@ -1006,53 +1136,15 @@
         return wasTracked(item.item_id, d);
       }).length;
 
-      var maxStreak = 0;
-      var run = 0;
-      var prevDoneDate = '';
-      for (var h = 0; h < allHistDates.length; h++) {
-        var hd = allHistDates[h];
-        var hv = Number((logMap[hd] && logMap[hd][item.item_id]) || 0);
-        if (hv > 0) {
-          if (prevDoneDate && addDays(prevDoneDate, 1) === hd) {
-            run++;
-          } else {
-            run = 1;
-          }
-          if (run > maxStreak) maxStreak = run;
-          prevDoneDate = hd;
-        } else {
-          run = 0;
-        }
-      }
-
-      var startAnchor = ref;
-      var refVal = Number((logMap[ref] && logMap[ref][item.item_id]) || 0);
-      if (refVal === 0) { // not answered yet: the day is not over
-        startAnchor = addDays(ref, -1);
-      }
-      var currentStreak = 0;
-      var cursor = startAnchor;
-      var guard = 0;
-      while (guard < 2000) {
-        var cv = Number((logMap[cursor] && logMap[cursor][item.item_id]) || 0);
-        if (cv > 0) {
-          currentStreak++;
-          cursor = addDays(cursor, -1);
-          guard++;
-        } else {
-          break;
-        }
-      }
-
       return {
         item: item,
         item_id: item.item_id,
         name: item.name,
         count: count,
-        pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
+        pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
-        currentStreak: currentStreak,
-        maxStreak: maxStreak,
+        currentStreak: daysInARow(item, ref, logMap),
+        maxStreak: longestRow(item, allHistDates, logMap),
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
@@ -1066,7 +1158,7 @@
     for (var g = 0; g < habits.length; g++) {
       var hb = habits[g];
       var target = Number(hb.weekly_goal);
-      if (target > 0) {
+      if (target > 0 && !isPaused(hb, ref)) {
         var doneWeek = 0;
         for (var w = 0; w < weekDates.length; w++) {
           if (Number((logMap[weekDates[w]] && logMap[weekDates[w]][hb.item_id]) || 0) > 0) {
@@ -2433,7 +2525,8 @@
         parent_id: String(v.parent_id || ''),
         created_at: String(v.created_at || ''),
         archived_at: String(v.archived_at || ''),
-        daily_goal: numberInRange(v.daily_goal, 0, 100000)
+        daily_goal: numberInRange(v.daily_goal, 0, 100000),
+        paused: pausesText(parsePauses(v.paused))
       });
     });
 
@@ -2610,6 +2703,17 @@
     parseYMD: parseYMD,
     formatYMD: formatYMD,
     todayYMD: todayYMD,
+    dayOf: dayOf,
+    setDayEnd: setDayEnd,
+    getDayEnd: getDayEnd,
+    parsePauses: parsePauses,
+    pausesText: pausesText,
+    isPaused: isPaused,
+    addPause: addPause,
+    endPause: endPause,
+    daysInARow: daysInARow,
+    hasRestDays: hasRestDays,
+    reachedPct: reachedPct,
     addDays: addDays,
     listDatesBetween: listDatesBetween,
     getWeekdayIndexMondayFirst: getWeekdayIndexMondayFirst,

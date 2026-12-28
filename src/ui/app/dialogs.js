@@ -56,6 +56,7 @@
     state.modalItem = null;
     state.scalePick = null;
     state.itemMenu = '';
+    state.pausing = '';
     state.restoring = null;
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
@@ -234,6 +235,10 @@
     }
     if (state.itemMenu) {
       renderItemMenu(rootEl);
+      return;
+    }
+    if (state.pausing) {
+      renderPause(rootEl);
       return;
     }
     if (!state.modalItem) {

@@ -49,6 +49,7 @@
     impactOutcome: 'mood',
     impactLag: 0,
     reportWeekMonday: Analytics.getWeekMonday(Analytics.todayYMD()),
+    weekPicked: false,
     symptomsExpandedOverride: {},
 
     hiddenSectionOpen: false,
@@ -61,6 +62,7 @@
     modalItem: null,
     scalePick: null,
     itemMenu: '',
+    pausing: '',
     restoring: null,
     resetting: false,
     exporting: null,

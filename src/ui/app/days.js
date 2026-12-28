@@ -14,13 +14,13 @@
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h); });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && !Analytics.isPaused(h, state.today); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget
     done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
-    var ask = JSON.stringify({ day: state.today, done: done, values: values, habits: habits.map(function (h) {
-      return Analytics.isAvoid(h) ? { id: h.item_id, name: h.name, avoid: true } : { id: h.item_id, name: h.name };
+    var ask = JSON.stringify({ day: state.today, dayEnd: Analytics.getDayEnd(), done: done, values: values, habits: habits.map(function (h) {
+      return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
     }) });
     if (ask === lastAsk) return;
     lastAsk = ask;
@@ -129,6 +129,12 @@
 
   function setItemActive(item, active) {
     if (item.active === active) return;
+    if (active && item.archived_at) {
+      // Nobody was asking about it: those days are a pause, not days without it.
+      var from = Analytics.addDays(Analytics.dayOf(new Date(item.archived_at)), 1);
+      var to = Analytics.addDays(state.today, -1);
+      if (from <= to) item.paused = Analytics.addPause(item, from, to);
+    }
     item.active = active;
     item.archived_at = active ? '' : new Date().toISOString();
   }

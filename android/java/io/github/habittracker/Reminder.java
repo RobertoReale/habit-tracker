@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -101,12 +102,11 @@ public final class Reminder extends BroadcastReceiver {
 
     private static void show(Context context) {
         Store store = new Store(context);
-        // One set just before midnight may arrive just after it: it is still about the day before.
-        LocalDate day = LocalDate.now();
-        if (ZonedDateTime.now().isBefore(at(store, day).minusMinutes(5))) day = day.minusDays(1);
-        store.setReminded(day);
+        LocalTime time = LocalTime.of(store.hour(), store.minute());
+        LocalDate rang = Days.rang(LocalDateTime.now(), time);
+        store.setReminded(rang);
         store.setLater("", 0);
-        show(context, store, day.toString());
+        show(context, store, Days.asked(rang, time, store.dayEnd()).toString());
     }
 
     private static void show(Context received, Store store, String day) {

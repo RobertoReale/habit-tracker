@@ -73,7 +73,7 @@ On a phone that hides private notifications on the lock screen, the names of you
 
 **⚙ → Reminder → Widget on the home screen → Add**. If your home screen does not offer it from there, hold down an empty spot of it, tap **Widgets** and look for Habit Tracker.
 
-It shows the habits of today: one tap ticks one, another tap clears it. For a habit to avoid the tap means that you avoided it; if it happened, log it in the app. The faces on top log how you are. At midnight it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
+It shows the habits of today: one tap ticks one, another tap clears it. For a habit to avoid the tap means that you avoided it; if it happened, log it in the app. The faces on top log how you are. When the day ends, at 3 in the night unless you change it in **⚙ → App**, it starts again empty. Tap the date to open the app. Habits logged with a scale are left for the app.
 
 What you tick there does not silence the reminder of the evening, which asks only what is left. If nothing is left, it does not come.
 
