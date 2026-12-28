@@ -4204,7 +4204,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.17.0';
+    globalThis.TRACKER_VERSION = '1.18.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
@@ -4226,6 +4226,12 @@ globalThis.TRACKER_SYNC = true;
     'To avoid': 'Da evitare',
     'to avoid': 'da evitare',
     'on pause': 'in pausa',
+    'Habit Tracker: how did it go today?': 'Habit Tracker: com’è andata oggi?',
+    'Open Habit Tracker from the Home Screen.': 'Apri Habit Tracker dalla schermata Home.',
+    'This page cannot ring when it is closed, but your calendar can: it adds an event every day, with nothing about you in it.': 'Questa pagina non può suonare da chiusa, ma il tuo calendario sì: aggiunge un evento ogni giorno, senza niente che ti riguardi.',
+    'File for the calendar': 'File per il calendario',
+    'Google Calendar': 'Google Calendar',
+    'Open the file to add the event: it works with the calendar of the iPhone, of the Mac and Outlook. It rings also on the days you have already logged. To change the time or stop it, delete the event from the calendar.': 'Apri il file per aggiungere l’evento: va bene per il calendario dell’iPhone, del Mac e per Outlook. Suona anche nei giorni che hai già compilato. Per cambiare ora o smettere, elimina l’evento dal calendario.',
     'Pause': 'Pausa',
     'Pause: {name}': 'Pausa: {name}',
     'Resume': 'Riprendi',
@@ -9628,6 +9634,49 @@ globalThis.TRACKER_SYNC = true;
     return { columns: columns, rows: rowsWith('read'), shown: rowsWith('show') };
   }
 
+  /* ================= CALENDAR ================= */
+
+  /** "2026-12-28" and "21:00" → 20261228T210000: no time zone, so it rings at that hour wherever one is. */
+  function calendarMoment(date, time) {
+    return date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+  }
+
+  /** An event that comes back every day and rings, for any calendar. `event`: { date, time, title, text, link, stamp }. */
+  function toCalendar(event) {
+    function escaped(text) { return String(text).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
+    /** No line may be longer than 75 bytes: the rest goes on the next one, after a space. */
+    function folded(line) {
+      var out = '';
+      var size = 0;
+      Array.from(line).forEach(function (letter) {
+        var bytes = unescape(encodeURIComponent(letter)).length;
+        if (size + bytes > 74) {
+          out += '\r\n ';
+          size = 1;
+        }
+        out += letter;
+        size += bytes;
+      });
+      return out;
+    }
+    return [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Habit Tracker//Reminder//EN', 'BEGIN:VEVENT',
+      'UID:daily-reminder@habit-tracker', // the same each time: adding it again changes it, where the calendar can
+      'DTSTAMP:' + event.stamp.replace(/[-:]|\.\d+/g, ''),
+      'DTSTART:' + calendarMoment(event.date, event.time), 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'TRANSP:TRANSPARENT',
+      'SUMMARY:' + escaped(event.title), 'DESCRIPTION:' + escaped(event.text)
+    ].concat(event.link ? ['URL:' + event.link] : [], [
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + escaped(event.title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''
+    ]).map(folded).join('\r\n');
+  }
+
+  /** The same event, ready to be saved in Google Calendar. */
+  function googleCalendarUrl(event) {
+    var from = calendarMoment(event.date, event.time);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(event.title) +
+      '&details=' + encodeURIComponent(event.text) + '&dates=' + from + '/' + from + '&recur=' + encodeURIComponent('RRULE:FREQ=DAILY');
+  }
+
   /* ================= CSV ================= */
 
   /** For other programs: the names of the fields and the way numbers are written do not depend on the language. */
@@ -9941,6 +9990,8 @@ globalThis.TRACKER_SYNC = true;
 
   var TrackerExport = {
     dayTable: dayTable,
+    toCalendar: toCalendar,
+    googleCalendarUrl: googleCalendarUrl,
     toCsv: toCsv,
     sheetsOf: sheetsOf,
     toXlsx: toXlsx,
@@ -15098,6 +15149,8 @@ globalThis.TRACKER_SYNC = true;
         '<div class="card-subtitle">' + tr('The time of the reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
+    // When the phone already rings, a second one would be too many.
+    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere[1] === 'on')) reminder += renderCalendarReminder();
 
     var sync = state.demo ? '' : settingsCard(tr('Phone and computer'), state.mode === 'gas'
       ? '<div class="card-subtitle">' + tr('Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.') + '</div>'
@@ -15348,6 +15401,43 @@ globalThis.TRACKER_SYNC = true;
   function resumeItems(items) {
     items.forEach(function (v) { v.paused = Analytics.endPause(v, state.today); });
     savePauses();
+  }
+
+  /* ================= A REMINDER WHERE THERE IS NO APP ================= */
+
+  /** A page cannot ring when it is closed. The calendar of the phone or of the computer can, with an event for each day. */
+  function calendarEvent() {
+    // There the page on the Home Screen and the one in Safari have separate days: a link would open the empty one.
+    var isOnHome = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    return {
+      date: Analytics.formatYMD(new Date()),
+      time: calendarTime(),
+      title: tr('Habit Tracker: how did it go today?'),
+      text: isOnHome ? tr('Open Habit Tracker from the Home Screen.') : root.TRACKER_PAGE,
+      link: isOnHome ? '' : root.TRACKER_PAGE,
+      stamp: new Date().toISOString()
+    };
+  }
+
+  function calendarTime() {
+    return /^\d\d:\d\d$/.test(prefs.calendarTime || '') ? prefs.calendarTime : '21:00';
+  }
+
+  function renderCalendarReminder() {
+    return settingsCard(tr('Reminder'),
+      '<div class="card-subtitle">' + tr('This page cannot ring when it is closed, but your calendar can: it adds an event every day, with nothing about you in it.') + '</div>' +
+      '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
+      '<input type="time" class="text-input" id="pref-calendar-time" value="' + calendarTime() + '" /></label>' +
+      '<div class="toolbar-group">' +
+      '<button type="button" class="btn" data-action="calendar-file">' + tr('File for the calendar') + '</button>' +
+      '<button type="button" class="btn" data-action="calendar-google">' + tr('Google Calendar') + '</button>' +
+      '</div>' +
+      '<div class="card-subtitle">' + tr('Open the file to add the event: it works with the calendar of the iPhone, of the Mac and Outlook. It rings also on the days you have already logged. To change the time or stop it, delete the event from the calendar.') + '</div>');
+  }
+
+  function addToCalendar(isGoogle) {
+    if (isGoogle) window.open(Exports.googleCalendarUrl(calendarEvent()), '_blank', 'noopener');
+    else downloadFile('habit-tracker-reminder.ics', Exports.toCalendar(calendarEvent()), 'text/calendar');
   }
 
   /* ================= ITEM PICKER (first run and from Items) ================= */
@@ -16737,6 +16827,8 @@ globalThis.TRACKER_SYNC = true;
       resumeItems([getItemById(el.getAttribute('data-id'))]);
     } else if (action === 'resume-all') {
       resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
+    } else if (action === 'calendar-file' || action === 'calendar-google') {
+      addToCalendar(action === 'calendar-google');
     } else if (action === 'delete-item') {
       deleteItem(getItemById(el.getAttribute('data-id')));
     } else if (action === 'toggle-archive') {
@@ -17133,6 +17225,9 @@ globalThis.TRACKER_SYNC = true;
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
         chooseLanguage(e.target.value);
+      } else if (id === 'pref-calendar-time') {
+        prefs.calendarTime = e.target.value;
+        adapter.savePrefs(prefs);
       } else if (id === 'pref-day-end') {
         share('dayEnd', Number(e.target.value));
         useSetting('dayEnd', Number(e.target.value));

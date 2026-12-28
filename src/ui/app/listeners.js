@@ -253,6 +253,9 @@
         adapter.savePrefs(prefs);
       } else if (id === 'pref-language') {
         chooseLanguage(e.target.value);
+      } else if (id === 'pref-calendar-time') {
+        prefs.calendarTime = e.target.value;
+        adapter.savePrefs(prefs);
       } else if (id === 'pref-day-end') {
         share('dayEnd', Number(e.target.value));
         useSetting('dayEnd', Number(e.target.value));

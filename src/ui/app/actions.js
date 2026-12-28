@@ -328,6 +328,8 @@
       resumeItems([getItemById(el.getAttribute('data-id'))]);
     } else if (action === 'resume-all') {
       resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
+    } else if (action === 'calendar-file' || action === 'calendar-google') {
+      addToCalendar(action === 'calendar-google');
     } else if (action === 'delete-item') {
       deleteItem(getItemById(el.getAttribute('data-id')));
     } else if (action === 'toggle-archive') {

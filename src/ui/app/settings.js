@@ -107,6 +107,8 @@
         '<div class="card-subtitle">' + tr('The time of the reminder and the values that arrive by themselves (sleep, steps, resting heart rate, time in apps) are set in the Android app: hold down its icon and tap Settings.') + '</div>' +
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
+    // When the phone already rings, a second one would be too many.
+    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere[1] === 'on')) reminder += renderCalendarReminder();
 
     var sync = state.demo ? '' : settingsCard(tr('Phone and computer'), state.mode === 'gas'
       ? '<div class="card-subtitle">' + tr('Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.') + '</div>'

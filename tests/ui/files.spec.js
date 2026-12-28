@@ -22,6 +22,24 @@ test('A backup brings the days back', async ({ page }) => {
   expect((await saved(page)).configItems.length).toBe(before.configItems.length);
 });
 
+test('Without the app the reminder is an event for the calendar, at the time chosen', async ({ page, isMobile, browserName }) => {
+  await page.addInitScript(() => { window.open = (url) => { window.opened = url; return null; }; });
+  await start(page);
+  await go(page, 'settings');
+  await page.locator('#pref-calendar-time').fill('22:15');
+  await page.locator('#pref-calendar-time').blur();
+  const file = await download(page, page.locator('[data-action=calendar-file]'));
+  expect(file.name).toBe('habit-tracker-reminder.ics');
+  expect(file.text.toString()).toMatch(/DTSTART:\d{8}T221500\r\n/);
+  // On an iPhone the page of the link is not the one on the Home Screen, where the days are.
+  expect(/URL:http/.test(file.text.toString())).toBe(!(isMobile && browserName === 'webkit'));
+  await page.locator('[data-action=calendar-google]').click();
+  expect(await page.evaluate(() => window.opened)).toContain('T221500');
+  await page.reload();
+  await go(page, 'settings');
+  await expect(page.locator('#pref-calendar-time')).toHaveValue('22:15');
+});
+
 test('A backup with a password opens only with that password', async ({ page }) => {
   await start(page);
   await page.locator('[data-mood="4"]').first().click();

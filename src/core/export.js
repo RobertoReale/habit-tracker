@@ -100,6 +100,49 @@
     return { columns: columns, rows: rowsWith('read'), shown: rowsWith('show') };
   }
 
+  /* ================= CALENDAR ================= */
+
+  /** "2026-12-28" and "21:00" → 20261228T210000: no time zone, so it rings at that hour wherever one is. */
+  function calendarMoment(date, time) {
+    return date.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+  }
+
+  /** An event that comes back every day and rings, for any calendar. `event`: { date, time, title, text, link, stamp }. */
+  function toCalendar(event) {
+    function escaped(text) { return String(text).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
+    /** No line may be longer than 75 bytes: the rest goes on the next one, after a space. */
+    function folded(line) {
+      var out = '';
+      var size = 0;
+      Array.from(line).forEach(function (letter) {
+        var bytes = unescape(encodeURIComponent(letter)).length;
+        if (size + bytes > 74) {
+          out += '\r\n ';
+          size = 1;
+        }
+        out += letter;
+        size += bytes;
+      });
+      return out;
+    }
+    return [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Habit Tracker//Reminder//EN', 'BEGIN:VEVENT',
+      'UID:daily-reminder@habit-tracker', // the same each time: adding it again changes it, where the calendar can
+      'DTSTAMP:' + event.stamp.replace(/[-:]|\.\d+/g, ''),
+      'DTSTART:' + calendarMoment(event.date, event.time), 'DURATION:PT5M', 'RRULE:FREQ=DAILY', 'TRANSP:TRANSPARENT',
+      'SUMMARY:' + escaped(event.title), 'DESCRIPTION:' + escaped(event.text)
+    ].concat(event.link ? ['URL:' + event.link] : [], [
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', 'DESCRIPTION:' + escaped(event.title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''
+    ]).map(folded).join('\r\n');
+  }
+
+  /** The same event, ready to be saved in Google Calendar. */
+  function googleCalendarUrl(event) {
+    var from = calendarMoment(event.date, event.time);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(event.title) +
+      '&details=' + encodeURIComponent(event.text) + '&dates=' + from + '/' + from + '&recur=' + encodeURIComponent('RRULE:FREQ=DAILY');
+  }
+
   /* ================= CSV ================= */
 
   /** For other programs: the names of the fields and the way numbers are written do not depend on the language. */
@@ -413,6 +456,8 @@
 
   var TrackerExport = {
     dayTable: dayTable,
+    toCalendar: toCalendar,
+    googleCalendarUrl: googleCalendarUrl,
     toCsv: toCsv,
     sheetsOf: sheetsOf,
     toXlsx: toXlsx,

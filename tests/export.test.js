@@ -154,3 +154,19 @@ test('A period chosen by hand, and the numbers of the versions', function () {
   assert.ok(!analytics.isNewerVersion('1.9', '1.9.2'));
   assert.ok(!analytics.isNewerVersion('<html>', '1.9.2'));
 });
+
+test('The reminder for the calendar is an event every day, at that hour anywhere, that rings', function () {
+  var event = { date: '2026-12-28', time: '21:05', title: 'Com’è andata; oggi, ' + 'è'.repeat(60), text: 'https://example.com/', link: 'https://example.com/', stamp: '2026-12-28T19:00:01.234Z' };
+  var text = exporter.toCalendar(event);
+  assert.ok(text.endsWith('END:VCALENDAR\r\n'));
+  assert.equal(text.replace(/\r\n/g, '').indexOf('\n'), -1);
+  text.split('\r\n').forEach(function (line) { assert.ok(Buffer.byteLength(line) <= 75, line); });
+  var lines = text.replace(/\r\n /g, '').split('\r\n');
+  ['DTSTART:20261228T210500', 'DTSTAMP:20261228T190001Z', 'RRULE:FREQ=DAILY', 'BEGIN:VALARM', 'URL:https://example.com/', 'SUMMARY:Com’è andata\\; oggi\\, ' + 'è'.repeat(60)].forEach(function (line) {
+    assert.ok(lines.indexOf(line) !== -1, line);
+  });
+  assert.equal(exporter.toCalendar(Object.assign({}, event, { link: '' })).indexOf('URL:'), -1);
+  var url = new URL(exporter.googleCalendarUrl(event));
+  assert.deepEqual([url.host, url.searchParams.get('text'), url.searchParams.get('dates'), url.searchParams.get('recur')],
+    ['calendar.google.com', event.title, '20261228T210500/20261228T210500', 'RRULE:FREQ=DAILY']);
+});

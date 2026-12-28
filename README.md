@@ -87,7 +87,7 @@ Permissions, watches and common problems are in the [app guide](ANDROID_APP.md).
 | | How | Where your days are |
 | :--- | :--- | :--- |
 | **Android 14 or later** | [Download the app](https://github.com/RobertoReale/habit-tracker/releases/latest/download/habit-tracker.apk) and open the file. Android asks once to allow installing from your browser | On the phone |
-| **Computer, iPhone, older Android** | Open [the page](https://habit-tracker.habit-tracker-application.workers.dev/). Nothing to install, and after the first time it opens without a network too. No reminder, no widget and no automatic values | In that browser |
+| **Computer, iPhone, older Android** | Open [the page](https://habit-tracker.habit-tracker-application.workers.dev/). Nothing to install, and after the first time it opens without a network too. No widget and no automatic values, and the reminder is an event in your calendar | In that browser |
 | **Your own Google Sheet** | About ten minutes, once: [setup guide](SETUP_GOOGLE_SHEETS.md) | In a Google Sheet, to read and edit them there too |
 
 The first time, a tour of six short steps shows how it works on sample data. You can skip it, and see it again from **⚙ → Your data**. You can also start in one place and move later: download a backup in the first and restore it in the other. If both have days, they can be put together.
@@ -123,7 +123,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 
 ## Limits
 
-- No photos or several moods per day. The reminder, the widget, the lock and automatic values need the Android app.
+- No photos or several moods per day. The widget, the lock, automatic values and a reminder you can answer need the Android app: elsewhere **⚙ → Reminder** puts an event in your calendar, which rings also on the days already logged.
 - On iPhone and iPad, add the page to the Home Screen before you start: in Safari the days could be deleted after a week without opening it.
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
