@@ -47,7 +47,8 @@
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), tr('Name, times a week, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
+      (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
         : choice('delete-item', ' btn-danger', tr('Delete'), days > 0

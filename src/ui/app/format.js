@@ -65,11 +65,18 @@
       : '';
   }
 
+  /** The name above a number, which opens what can be done with it. Sleep is always there: its name is only a name. */
+  function numberName(name, field, pill) {
+    var id = field === 'screen_hours' ? 'met_screen' : field.indexOf('item:') === 0 ? field.slice(5) : '';
+    return '<span class="metric-label">' + (id
+      ? '<button type="button" class="metric-name" data-action="item-menu" data-id="' + esc(id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(name) }) + '">' + esc(name) + '&nbsp;<i aria-hidden="true">›</i></button>'
+      : esc(name)) + pill + '</span>';
+  }
+
   /** A value that came by itself needs one line, not the controls to type it. */
   function renderAutoValue(name, field, value, note) {
     return (
-      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
-      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '</div><strong>' + value + '</strong>' +
+      '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '</div><strong>' + value + '</strong>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Change {name}', { name: esc(name) }) + '">' + tr('Change') + '</button>' +
       '</div></div>'
     );
@@ -78,8 +85,7 @@
   /** The same line while the value is on its way, or when nothing came that day. */
   function renderMissingValue(name, field, note) {
     return (
-      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
-      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '<small>' +
+      '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '<small>' +
       (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
       '</div></div>'
@@ -112,10 +118,11 @@
   }
 
   /** Metrics added by the user: values live in Daily_Log like any other item. */
-  function renderCustomMetrics(core, dayLog) {
+  /** All the numbers in their order. The screen time, kept with the day, has its own controls. */
+  function renderCustomMetrics(core, dayLog, screenHtml) {
     return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
-      .filter(function (v) { return v.item_id !== 'met_screen'; })
       .map(function (v) {
+        if (v.item_id === 'met_screen') return screenHtml;
         var isNumber = v.input_type === 'number';
         var val = isNumber ? Analytics.loggedNumber(dayLog[v.item_id]) : Number(dayLog[v.item_id] || 0);
         var field = 'item:' + v.item_id;
@@ -129,7 +136,7 @@
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><div><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, field) + '</span>' + note + '</div></div>' + body + '</div>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + '</div>';
       }).join('');
   }
 

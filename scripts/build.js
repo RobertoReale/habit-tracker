@@ -32,7 +32,7 @@ function inject(template, placeholder, content) {
 
 /** The interface: the pieces of src/ui/app/, put together in this order inside one function, so they see each other. */
 var APP_PARTS = [
-  'state', 'shared', 'google', 'days', 'notices', 'format', 'today', 'month', 'stats', 'items', 'settings', 'item-menu', 'welcome', 'tour',
+  'state', 'shared', 'google', 'days', 'notices', 'format', 'today', 'month', 'stats', 'reorder', 'items', 'settings', 'item-menu', 'welcome', 'tour',
   'picker', 'dialogs', 'export-dialog', 'render', 'actions', 'listeners', 'backup', 'start'
 ];
 

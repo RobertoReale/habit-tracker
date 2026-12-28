@@ -228,7 +228,7 @@
         var screenNo = screenVal !== '' && Number(screenVal) === 0;
         screenHtml =
           '<div class="metric-box">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">' + tr('Yes / No') + '</span></div>' +
+          '<div class="metric-box-head">' + numberName(screenCfg.name, 'screen_hours', autoPill(core, dayLog, 'screen_hours')) + '<span class="pill-badge">' + tr('Yes / No') + '</span></div>' +
           '<div class="quick-chips">' +
           '<button type="button" class="btn btn-sm ' + (screenNo ? 'btn-positive' : '') + '" data-action="set-screen" data-val="0">' + tr('No / A little') + '</button>' +
           '<button type="button" class="btn btn-sm ' + (screenYes ? 'btn-primary' : '') + '" data-action="set-screen" data-val="1">' + tr('Yes') + '</button>' +
@@ -241,7 +241,7 @@
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><div><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span>' + goalNote(screenCfg, screenVal) + '</div></div>' +
+          '<div class="metric-box-head"><div>' + numberName(screenCfg.name, 'screen_hours', autoPill(core, dayLog, 'screen_hours')) + goalNote(screenCfg, screenVal) + '</div></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatClock(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
@@ -372,7 +372,7 @@
     }
 
 
-    var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
+    var extraMetrics = renderCustomMetrics(core, dayLog, screenHtml);
     var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
       (core.note && core.note.trim() !== '' ? 1 : 0);
     var moreOpen = Boolean(prefs.moreOpen);

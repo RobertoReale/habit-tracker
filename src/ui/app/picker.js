@@ -1,12 +1,10 @@
   function openPicker(isFirst) {
     // Locally, with no logged days, start again from the latest initial list.
-    var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : state.configItems;
+    var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : Analytics.getFilteredItems(state.configItems, { includeHidden: true });
     var items = localizeItems(Seed.withSuggestions(base, state.demo));
-    if (base !== state.configItems) {
-      state.configItems.forEach(function (v) {
-        if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
-      });
-    }
+    state.configItems.forEach(function (v) {
+      if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
+    });
     state.picker = { first: isFirst, items: items, sets: null };
     if (isFirst && Seed.STARTER_SETS) {
       items.forEach(function (v) { setItemActive(v, false); });

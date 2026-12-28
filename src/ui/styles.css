@@ -785,7 +785,7 @@ a {
   margin: 0 0 8px 2px;
 }
 
-.list-item-row + .habit-group-title {
+.sort-list + .habit-group-title {
   margin-top: 18px;
 }
 
@@ -1551,6 +1551,85 @@ a {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* Changing the order: the dots on the left, always in the same place */
+.list-item-row.can-drag {
+  position: relative;
+  padding-left: 44px;
+}
+
+.drag-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drag-handle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.drag-handle:hover {
+  color: var(--accent);
+}
+
+.list-item-row.dragged {
+  z-index: 5;
+  border-color: var(--accent-border);
+  box-shadow: 0 8px 22px rgba(5, 8, 15, 0.28);
+}
+
+.dragging {
+  overflow-anchor: none;
+}
+
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+}
+
+.list-item-row.found {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.item-search {
+  margin-top: 12px;
+}
+
+/* The name of a number opens what can be done with it, like that of a habit */
+.metric-name {
+  padding: 8px 6px 8px 0;
+  margin: -8px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.metric-name i {
+  font-style: normal;
+  color: var(--text-dim);
+}
+
+.metric-name:hover,
+.metric-name:hover i {
+  color: var(--accent);
 }
 
 /* Phone: two columns, so a day needs far less scrolling */
@@ -3810,6 +3889,12 @@ button.habit-name:hover i {
   .list-item-row.can-open {
     padding: 0 0 0 12px;
     margin-bottom: 6px;
+  }
+  .list-item-row.can-drag {
+    padding-left: 42px;
+  }
+  .drag-handle {
+    height: 48px; /* beside the name, also when the row is open */
   }
   .can-open:not(.open) .list-item-actions {
     display: none;

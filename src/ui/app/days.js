@@ -114,7 +114,7 @@
     return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
   }
 
-  /** Splits items into the groups of their block; ungrouped ones go last, then the habits to avoid. */
+  /** Splits items into the headings of their block; those without one go last, then the habits to avoid. */
   function splitByGroup(items, block) {
     var defs = groupsOf(block);
     var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
@@ -142,14 +142,6 @@
   function isSymptom(id) {
     var item = getItemById(id);
     return Boolean(item) && item.block === 'symptoms';
-  }
-
-  /** The numbers follow the order shown in Items, by group, so Today and Month have the same one. */
-  function renumber(block) {
-    var n = 0;
-    splitByGroup(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
-      g.items.forEach(function (v) { v.order = ++n; });
-    });
   }
 
   function getItemById(id) {

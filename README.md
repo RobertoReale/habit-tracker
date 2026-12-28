@@ -27,7 +27,7 @@ Free, with its source code public. No account, no ads, no tracking. In English a
 
 Start from a ready-made list or pick single items, then change them whenever you like. **Today** shows your habits next to the last few days, with mood and sleep right below. Symptoms, numbers and a note are optional, and stay closed until you open them.
 
-- **Your own items**: add, rename, reorder, hide or delete them. Hiding keeps the days already logged, deleting removes them too.
+- **Your own items**: add, rename, hide or delete them, and drag them into the order you like, the same in **Today** and **Month**. Hiding keeps the days already logged, deleting removes them too.
 - **Two ways to answer**: tap a box until it shows what you want, or tap the name and choose from the list.
 - **No backlog**: after some days away you start again from today, with nothing to catch up on.
 - **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
@@ -161,7 +161,7 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 <details>
 <summary><b>How it works inside, and how to change it</b></summary>
 
-**Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings.
+**Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings they are offered under.
 
 **Things to avoid and goals.** A habit to avoid is an item of the `habits` block with `polarity: 'negative'`. Its values mean the same as for the others (1 it happened, -1 it did not), only the good one changes: `isAvoid` and `isGood` in [`src/core/analytics.js`](src/core/analytics.js) say which, and `weekly_goal` becomes a limit. A day without an answer never counts as avoided. `daily_goal` is the goal of a number, to reach with `polarity: 'positive'`, not to go over with `'negative'`.
 

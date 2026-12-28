@@ -222,14 +222,6 @@
   }
 
   /** Items it makes sense to swap with: those shown in the same group. */
-  function getSiblings(item) {
-    return Analytics.getFilteredItems(state.configItems, { block: item.block, includeHidden: false })
-      .filter(function (x) {
-        return (x.parent_id || '') === (item.parent_id || '') && Analytics.isAvoid(x) === Analytics.isAvoid(item) &&
-          (item.parent_id || Analytics.isAvoid(item) || (x.group || '') === (item.group || ''));
-      });
-  }
-
   function itemHasData(itemId) {
     if (itemId === 'met_screen') {
       return state.dailyCore.some(function (row) { return Analytics.hasValue(row.screen_hours); });

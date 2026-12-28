@@ -798,7 +798,7 @@ a {
   margin: 0 0 8px 2px;
 }
 
-.list-item-row + .habit-group-title {
+.sort-list + .habit-group-title {
   margin-top: 18px;
 }
 
@@ -1564,6 +1564,85 @@ a {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* Changing the order: the dots on the left, always in the same place */
+.list-item-row.can-drag {
+  position: relative;
+  padding-left: 44px;
+}
+
+.drag-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drag-handle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.drag-handle:hover {
+  color: var(--accent);
+}
+
+.list-item-row.dragged {
+  z-index: 5;
+  border-color: var(--accent-border);
+  box-shadow: 0 8px 22px rgba(5, 8, 15, 0.28);
+}
+
+.dragging {
+  overflow-anchor: none;
+}
+
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+}
+
+.list-item-row.found {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.item-search {
+  margin-top: 12px;
+}
+
+/* The name of a number opens what can be done with it, like that of a habit */
+.metric-name {
+  padding: 8px 6px 8px 0;
+  margin: -8px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.metric-name i {
+  font-style: normal;
+  color: var(--text-dim);
+}
+
+.metric-name:hover,
+.metric-name:hover i {
+  color: var(--accent);
 }
 
 /* Phone: two columns, so a day needs far less scrolling */
@@ -3824,6 +3903,12 @@ button.habit-name:hover i {
     padding: 0 0 0 12px;
     margin-bottom: 6px;
   }
+  .list-item-row.can-drag {
+    padding-left: 42px;
+  }
+  .drag-handle {
+    height: 48px; /* beside the name, also when the row is open */
+  }
   .can-open:not(.open) .list-item-actions {
     display: none;
   }
@@ -4047,7 +4132,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.14.2';
+    globalThis.TRACKER_VERSION = '1.15.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
@@ -4517,8 +4602,13 @@ globalThis.TRACKER_SYNC = true;
 
     /* Items */
     'Your items': 'Le tue voci',
-    '“Hide” takes an item off Today and keeps its days. “Delete” removes its days too.': '“Nascondi” toglie una voce da Oggi e ne conserva i giorni. “Elimina” cancella anche i giorni.',
+    'Drag the dots on the left to choose the order, the same in Today and Month. “Hide” takes an item off Today and keeps its days. “Delete” removes its days too.': 'Trascina i puntini a sinistra per scegliere l’ordine, lo stesso in Oggi e Mese. “Nascondi” toglie una voce da Oggi e ne conserva i giorni. “Elimina” cancella anche i giorni.',
     'New item': 'Nuova voce',
+    'Search your items': 'Cerca tra le voci',
+    'No item with this name.': 'Nessuna voce con questo nome.',
+    'Move': 'Sposta',
+    'Opens Items, where you can drag it where you like.': 'Apre Voci, dove puoi trascinarla dove vuoi.',
+    'Name, goal, how you log it.': 'Nome, obiettivo, come si segna.',
     'Suggestions': 'Suggerimenti',
     'A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.': 'Un sintomo può avere dei dettagli, per esempio a cosa era dovuto: aggiungili con “+ Dettaglio”. In Oggi compaiono quando tocchi il sintomo.',
     'Detail': 'Dettaglio',
@@ -6262,13 +6352,16 @@ globalThis.TRACKER_SYNC = true;
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
+  /** Whether a text contains every word of the query, in any order. */
+  function hasWords(text, query) {
+    var plain = plainText(text);
+    return plainText(query).split(/\s+/).every(function (w) { return plain.indexOf(w) !== -1; });
+  }
+
   /** Days whose note contains every word of the query, newest first. */
   function findNotes(dailyCore, query) {
-    var words = plainText(query).split(/\s+/).filter(Boolean);
     return dailyCore.filter(function (c) {
-      if (!c.note || String(c.note).trim() === '') return false;
-      var text = plainText(c.note);
-      return words.every(function (w) { return text.indexOf(w) !== -1; });
+      return Boolean(c.note) && String(c.note).trim() !== '' && hasWords(c.note, query);
     }).map(function (c) {
       return { date: c.date, mood: c.mood, note: String(c.note).trim() };
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
@@ -8411,6 +8504,7 @@ globalThis.TRACKER_SYNC = true;
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
     findNotes: findNotes,
+    hasWords: hasWords,
     countCheckinsAfter: countCheckinsAfter,
     datesWithData: datesWithData,
     parseHours: parseHours,
@@ -11805,6 +11899,7 @@ globalThis.TRACKER_SYNC = true;
     mode: adapter.isGas ? 'gas' : 'local',
     demo: false,
     noteQuery: '',
+    itemQuery: '',
     loading: true,
     loadError: '',
     today: Analytics.todayYMD(),
@@ -12349,7 +12444,7 @@ globalThis.TRACKER_SYNC = true;
     return state.demo && block === 'symptoms' ? [] : Seed.GROUPS[block] || [];
   }
 
-  /** Splits items into the groups of their block; ungrouped ones go last, then the habits to avoid. */
+  /** Splits items into the headings of their block; those without one go last, then the habits to avoid. */
   function splitByGroup(items, block) {
     var defs = groupsOf(block);
     var out = defs.map(function (g) { return { label: tr(g.label), items: [] }; });
@@ -12377,14 +12472,6 @@ globalThis.TRACKER_SYNC = true;
   function isSymptom(id) {
     var item = getItemById(id);
     return Boolean(item) && item.block === 'symptoms';
-  }
-
-  /** The numbers follow the order shown in Items, by group, so Today and Month have the same one. */
-  function renumber(block) {
-    var n = 0;
-    splitByGroup(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
-      g.items.forEach(function (v) { v.order = ++n; });
-    });
   }
 
   function getItemById(id) {
@@ -12611,11 +12698,18 @@ globalThis.TRACKER_SYNC = true;
       : '';
   }
 
+  /** The name above a number, which opens what can be done with it. Sleep is always there: its name is only a name. */
+  function numberName(name, field, pill) {
+    var id = field === 'screen_hours' ? 'met_screen' : field.indexOf('item:') === 0 ? field.slice(5) : '';
+    return '<span class="metric-label">' + (id
+      ? '<button type="button" class="metric-name" data-action="item-menu" data-id="' + esc(id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(name) }) + '">' + esc(name) + '&nbsp;<i aria-hidden="true">›</i></button>'
+      : esc(name)) + pill + '</span>';
+  }
+
   /** A value that came by itself needs one line, not the controls to type it. */
   function renderAutoValue(name, field, value, note) {
     return (
-      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
-      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '</div><strong>' + value + '</strong>' +
+      '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '</div><strong>' + value + '</strong>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Change {name}', { name: esc(name) }) + '">' + tr('Change') + '</button>' +
       '</div></div>'
     );
@@ -12624,8 +12718,7 @@ globalThis.TRACKER_SYNC = true;
   /** The same line while the value is on its way, or when nothing came that day. */
   function renderMissingValue(name, field, note) {
     return (
-      '<div class="metric-box auto-box"><div class="auto-line"><div><span class="metric-label">' + esc(name) +
-      ' <span class="pill-badge auto-pill">auto</span></span>' + (note || '') + '<small>' +
+      '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '<small>' +
       (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
       '</div></div>'
@@ -12658,10 +12751,11 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /** Metrics added by the user: values live in Daily_Log like any other item. */
-  function renderCustomMetrics(core, dayLog) {
+  /** All the numbers in their order. The screen time, kept with the day, has its own controls. */
+  function renderCustomMetrics(core, dayLog, screenHtml) {
     return Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: false })
-      .filter(function (v) { return v.item_id !== 'met_screen'; })
       .map(function (v) {
+        if (v.item_id === 'met_screen') return screenHtml;
         var isNumber = v.input_type === 'number';
         var val = isNumber ? Analytics.loggedNumber(dayLog[v.item_id]) : Number(dayLog[v.item_id] || 0);
         var field = 'item:' + v.item_id;
@@ -12675,7 +12769,7 @@ globalThis.TRACKER_SYNC = true;
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><div><span class="metric-label">' + esc(v.name) + autoPill(core, dayLog, field) + '</span>' + note + '</div></div>' + body + '</div>';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + '</div>';
       }).join('');
   }
 
@@ -12975,7 +13069,7 @@ globalThis.TRACKER_SYNC = true;
         var screenNo = screenVal !== '' && Number(screenVal) === 0;
         screenHtml =
           '<div class="metric-box">' +
-          '<div class="metric-box-head"><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span><span class="pill-badge">' + tr('Yes / No') + '</span></div>' +
+          '<div class="metric-box-head">' + numberName(screenCfg.name, 'screen_hours', autoPill(core, dayLog, 'screen_hours')) + '<span class="pill-badge">' + tr('Yes / No') + '</span></div>' +
           '<div class="quick-chips">' +
           '<button type="button" class="btn btn-sm ' + (screenNo ? 'btn-positive' : '') + '" data-action="set-screen" data-val="0">' + tr('No / A little') + '</button>' +
           '<button type="button" class="btn btn-sm ' + (screenYes ? 'btn-primary' : '') + '" data-action="set-screen" data-val="1">' + tr('Yes') + '</button>' +
@@ -12988,7 +13082,7 @@ globalThis.TRACKER_SYNC = true;
         }).join('');
         screenHtml =
           '<div class="metric-box with-chips">' +
-          '<div class="metric-box-head"><div><span class="metric-label">' + esc(screenCfg.name) + autoPill(core, dayLog, 'screen_hours') + '</span>' + goalNote(screenCfg, screenVal) + '</div></div>' +
+          '<div class="metric-box-head"><div>' + numberName(screenCfg.name, 'screen_hours', autoPill(core, dayLog, 'screen_hours')) + goalNote(screenCfg, screenVal) + '</div></div>' +
           '<div class="stepper-row">' +
           '<button type="button" class="btn btn-sm" data-action="step-screen" data-delta="-0.25" aria-label="' + tr('Remove 15 minutes') + '">−15m</button>' +
           '<input type="text" inputmode="text" autocomplete="off" class="stepper-input" id="screen-input" value="' + esc(formatClock(screenVal)) + '" placeholder="' + tr('hours') + '" aria-label="' + tr('{name} in hours, for example 1.5 or 1:30', { name: esc(screenCfg.name) }) + '" />' +
@@ -13119,7 +13213,7 @@ globalThis.TRACKER_SYNC = true;
     }
 
 
-    var extraMetrics = screenHtml + renderCustomMetrics(core, dayLog);
+    var extraMetrics = renderCustomMetrics(core, dayLog, screenHtml);
     var noted = allActiveSymptoms.filter(function (s) { return !s.parent_id && Number(dayLog[s.item_id] || 0) > 0; }).length +
       (core.note && core.note.trim() !== '' ? 1 : 0);
     var moreOpen = Boolean(prefs.moreOpen);
@@ -14172,6 +14266,149 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /* ================= THE ORDER OF THE ITEMS ================= */
+
+  /**
+   * The items of a block as they are listed, in Items and everywhere else. The habits are one list, in the order of the
+   * user. The symptoms keep the headings of a list of your own, where there are some.
+   */
+  function listGroups(items, block) {
+    if (block === 'habits') return items.length > 0 ? [{ label: '', items: items }] : [];
+    return splitByGroup(items, block);
+  }
+
+  /** The visible items of a block. A detail is shown inside its symptom, so on its own only if that symptom is hidden. */
+  function mainItems(block) {
+    var visible = Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: false });
+    return visible.filter(function (v) { return !visible.some(function (p) { return p.item_id === v.parent_id; }); });
+  }
+
+  /** The items this one can change place with, itself included. */
+  function getSiblings(item) {
+    return listGroups(mainItems(item.block), item.block).filter(function (g) { return g.items.indexOf(item) !== -1; })
+      .map(function (g) { return g.items; })[0] || [];
+  }
+
+  /** Puts these items in this order, in the places they already take. All the others, hidden ones included, stay where they are. */
+  function placeItems(block, ids) {
+    var next = 0;
+    var n = 0;
+    listGroups(Analytics.getFilteredItems(state.configItems, { block: block, includeHidden: true }), block).forEach(function (g) {
+      g.items.map(function (v) {
+        return ids.indexOf(v.item_id) === -1 ? v : getItemById(ids[next++]);
+      }).forEach(function (v) { v.order = ++n; });
+    });
+  }
+
+  /** The numbers follow the order shown in Items, so Today and Month have the same one. */
+  function renumber(block) {
+    placeItems(block, []);
+  }
+
+  /** One place up (-1) or down (1). */
+  function moveItem(item, dir) {
+    var ids = getSiblings(item).map(function (v) { return v.item_id; });
+    var from = ids.indexOf(item.item_id);
+    var to = from + dir;
+    if (from === -1 || to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    placeItems(item.block, ids);
+    adapter.saveConfigItems(state.configItems);
+    render();
+  }
+
+  /** Opens Items on this one. */
+  function showInList(id) {
+    state.listOpenId = id;
+    showTab('list');
+    var row = document.querySelector('.list-item-row[data-item="' + CSS.escape(id) + '"]');
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('found');
+  }
+
+  /**
+   * Dragging a row by its handle, with a finger or the mouse. The other rows move around it: it never leaves the page
+   * itself, or the browser would think the finger was lifted.
+   */
+  function setupDragging() {
+    var EDGE = 80; // this close to the top or the bottom, the page scrolls
+    var drag = null;
+
+    function place() {
+      var row = drag.row;
+      var list = row.parentElement;
+      var height = row.offsetHeight;
+      var wanted = drag.y - drag.grab;
+      var prev = row.previousElementSibling;
+      var next = row.nextElementSibling;
+      while (prev && wanted < prev.getBoundingClientRect().top + prev.offsetHeight / 2) {
+        list.insertBefore(prev, row.nextSibling);
+        prev = row.previousElementSibling;
+      }
+      while (next && wanted + height > next.getBoundingClientRect().top + next.offsetHeight / 2) {
+        list.insertBefore(next, row);
+        next = row.nextElementSibling;
+      }
+      var box = list.getBoundingClientRect();
+      var natural = row.getBoundingClientRect().top - drag.shift;
+      drag.shift = Math.max(box.top, Math.min(box.bottom - height, wanted)) - natural;
+      row.style.transform = 'translateY(' + drag.shift + 'px)';
+    }
+
+    function step(now) {
+      if (!drag) return;
+      var passed = Math.min(100, now - (drag.at || now)); // as fast on a phone that draws less often
+      drag.at = now;
+      if (!drag.row.isConnected) return stop(false); // redrawn, for example by a change from another device
+      var nav = document.querySelector('.mobile-nav');
+      var top = document.querySelector('.app-header').getBoundingClientRect().bottom + EDGE;
+      var bottom = (nav && nav.offsetHeight ? nav.getBoundingClientRect().top : window.innerHeight) - EDGE;
+      var by = drag.y < top ? drag.y - top : drag.y > bottom ? drag.y - bottom : 0;
+      if (drag.moved && by) window.scrollBy(0, Math.max(-1, Math.min(1, by / 70)) * passed * 0.85);
+      if (drag.moved) place();
+      drag.frame = requestAnimationFrame(step);
+    }
+
+    function stop(isDone) {
+      var row = drag.row;
+      var list = row.parentElement;
+      var moved = drag.moved;
+      cancelAnimationFrame(drag.frame);
+      if (isDone && moved && row.isConnected) place();
+      drag = null;
+      document.documentElement.classList.remove('dragging');
+      if (!moved || !row.isConnected) return;
+      if (isDone) {
+        var item = getItemById(row.getAttribute('data-item'));
+        placeItems(item.block, Array.prototype.map.call(list.children, function (r) { return r.getAttribute('data-item'); }));
+        adapter.saveConfigItems(state.configItems);
+      }
+      render();
+    }
+
+    document.addEventListener('pointerdown', function (e) {
+      var handle = e.target.closest('.drag-handle');
+      if (!handle || drag || e.button !== 0) return;
+      e.preventDefault(); // no text gets selected
+      var row = handle.closest('.list-item-row');
+      drag = { row: row, pointer: e.pointerId, from: e.clientY, y: e.clientY, grab: e.clientY - row.getBoundingClientRect().top, shift: 0, moved: false, frame: 0, at: 0 };
+      drag.frame = requestAnimationFrame(step);
+    });
+
+    document.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.pointer) return;
+      drag.y = e.clientY;
+      if (drag.moved || Math.abs(drag.y - drag.from) < 4) return;
+      drag.moved = true;
+      drag.row.classList.add('dragged');
+      document.documentElement.classList.add('dragging');
+    });
+
+    document.addEventListener('pointerup', function (e) { if (drag && e.pointerId === drag.pointer) stop(true); });
+    document.addEventListener('pointercancel', function (e) { if (drag && e.pointerId === drag.pointer) stop(false); });
+  }
+
   /* ================= VIEW 4: ITEMS ================= */
   /** The details of a symptom, for example what it was about: one tap adds or removes them. */
   function renderDetails(symptom) {
@@ -14195,24 +14432,28 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
-  function renderItemRow(v) {
-    var siblings = getSiblings(v);
-    var pos = siblings.findIndex(function (s) { return s.item_id === v.item_id; });
+  var ICON_DRAG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+
+  /** `siblings`: the list it is in. While searching some are missing, so nothing can be moved. */
+  function renderItemRow(v, pos, siblings) {
+    var canMove = siblings.length > 1 && !state.itemQuery.trim();
     var isOpen = state.listOpenId === v.item_id;
     // Only what tells an item from the ordinary ones: a plain tick needs no label.
     var badges = (isScale(v) ? '<span class="pill-badge">0–' + Analytics.scaleMax(v) + '</span>' : '') +
+      (Analytics.isAvoid(v) && !v.weekly_goal ? '<span class="pill-badge">' + tr('To avoid') + '</span>' : '') +
       (v.weekly_goal ? '<span class="pill-badge positive">' + (Analytics.isAvoid(v) ? tr('at most {n}× a week', { n: esc(v.weekly_goal) }) : tr('{n}× a week', { n: esc(v.weekly_goal) })) + '</span>' : '') +
       (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '');
     return (
-      '<div class="list-item-row can-open' + (isOpen ? ' open' : '') + '">' +
+      '<div class="list-item-row can-open' + (isOpen ? ' open' : '') + (canMove ? ' can-drag' : '') + '" data-item="' + esc(v.item_id) + '">' +
+      (canMove ? '<span class="drag-handle" aria-hidden="true">' + ICON_DRAG + '</span>' : '') +
       '<div class="list-item-info">' +
       '<div class="list-item-title">' + esc(v.name) + '</div>' +
       '<div class="list-item-meta">' + badges + '</div>' +
       '<button type="button" class="list-open phone-only" data-action="list-open" data-id="' + esc(v.item_id) + '" aria-expanded="' + isOpen + '" aria-label="' + tr('Options for {name}', { name: esc(v.name) }) + '">⋯</button>' +
       '</div>' +
       '<div class="list-item-actions">' +
-      '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="-1" aria-label="' + tr('Move up {name}', { name: esc(v.name) }) + '"' + (pos > 0 ? '' : ' disabled') + '>↑</button>' +
-      '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="1" aria-label="' + tr('Move down {name}', { name: esc(v.name) }) + '"' + (pos < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' +
+      (canMove ? '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="-1" aria-label="' + tr('Move up {name}', { name: esc(v.name) }) + '"' + (pos > 0 ? '' : ' disabled') + '>↑</button>' +
+      '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="1" aria-label="' + tr('Move down {name}', { name: esc(v.name) }) + '"' + (pos < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' : '') +
       (v.block === 'symptoms' && !v.parent_id
         ? '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(v.item_id) + '" aria-expanded="' + (state.detailFor === v.item_id) + '">+ ' + tr('Detail') + '</button>'
         : '') +
@@ -14225,18 +14466,22 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** By name, or by the name of one of its details. */
+  function matchesSearch(item) {
+    var names = [item].concat(state.configItems.filter(function (v) { return v.parent_id === item.item_id; })).map(function (v) { return v.name; });
+    return Analytics.hasWords(names.join(' '), state.itemQuery);
+  }
 
-  function renderListView() {
-    var active = Analytics.getFilteredItems(state.configItems, { includeHidden: false });
-    var hidden = state.configItems.filter(function (v) { return !v.active; });
+  /** The lists, without the search field above them: it must not be redrawn under who is typing. */
+  function renderItemLists() {
+    var isSearching = Boolean(state.itemQuery.trim());
+    var hidden = state.configItems.filter(function (v) { return !v.active && (!isSearching || matchesSearch(v)); });
+    var showHidden = state.hiddenSectionOpen || isSearching;
 
     function blockCard(title, block, hint) {
-      // A detail is shown inside its symptom, so on its own only if that symptom is hidden.
-      var mains = active.filter(function (v) {
-        return v.block === block && !active.some(function (p) { return p.item_id === v.parent_id; });
-      });
+      var mains = mainItems(block).filter(function (v) { return !isSearching || matchesSearch(v); });
       if (mains.length === 0) return '';
-      var bulk = block === 'symptoms' && mains.length > 1
+      var bulk = block === 'symptoms' && mains.length > 1 && !isSearching
         ? '<div class="bulk-row"><span class="card-subtitle">' + tr('Log all of them with:') + '</span>' +
           [['boolean', tr('a tick')], ['scale_0_3', '0–3'], ['scale_0_10', '0–10']].map(function (o) {
             var same = mains.every(function (v) { return v.input_type === o[0]; });
@@ -14246,26 +14491,16 @@ globalThis.TRACKER_SYNC = true;
       return (
         '<section class="card" id="list-' + block + '">' +
         '<h3 class="card-title">' + title + '</h3>' +
-        (hint ? '<div class="card-subtitle">' + hint + '</div>' : '') +
+        (hint && !isSearching ? '<div class="card-subtitle">' + hint + '</div>' : '') +
         '<div class="list-rows">' +
-        splitByGroup(mains, block).map(function (g, i, all) {
-          return (all.length > 1 ? '<div class="habit-group-title">' + esc(g.label) + '</div>' : '') + g.items.map(renderItemRow).join('');
+        listGroups(mains, block).map(function (g, i, all) {
+          return (all.length > 1 ? '<div class="habit-group-title">' + esc(g.label) + '</div>' : '') + '<div class="sort-list">' + g.items.map(renderItemRow).join('') + '</div>';
         }).join('') + '</div>' + bulk +
         '</section>'
       );
     }
 
-    return (
-      '<section class="card">' +
-      '<div class="card-header">' +
-      '<div><h2 class="card-title">' + tr('Your items') + '</h2><div class="card-subtitle">' + tr('“Hide” takes an item off Today and keeps its days. “Delete” removes its days too.') + '</div></div>' +
-      '<div class="toolbar-group">' +
-      '<button type="button" class="btn btn-primary" data-action="open-add-item">+ ' + tr('New item') + '</button>' +
-      '<button type="button" class="btn" data-action="open-picker">' + tr('Suggestions') + '</button>' +
-      '</div>' +
-      '</div>' +
-      '</section>' +
-
+    var html =
       blockCard(tr('Habits'), 'habits') +
       blockCard(tr('Symptoms'), 'symptoms', isPhone()
         ? tr('A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.')
@@ -14276,9 +14511,9 @@ globalThis.TRACKER_SYNC = true;
         ? '<section class="card">' +
           '<div class="card-header">' +
           '<h3 class="card-title">' + tr('Hidden items ({n})', { n: hidden.length }) + '</h3>' +
-          '<button type="button" class="btn btn-sm" data-action="toggle-hidden-section" aria-expanded="' + state.hiddenSectionOpen + '">' + (state.hiddenSectionOpen ? tr('Close') : tr('Show')) + '</button>' +
+          (isSearching ? '' : '<button type="button" class="btn btn-sm" data-action="toggle-hidden-section" aria-expanded="' + state.hiddenSectionOpen + '">' + (state.hiddenSectionOpen ? tr('Close') : tr('Show')) + '</button>') +
           '</div>' +
-          (state.hiddenSectionOpen
+          (showHidden
             ? hidden.map(function (v) {
               var parent = v.parent_id && getItemById(v.parent_id);
               var kind = parent ? tr('Detail of {name}', { name: parent.name }) : tr({ habits: 'Habit', symptoms: 'Symptom', metrics: 'Number' }[v.block]);
@@ -14292,7 +14527,24 @@ globalThis.TRACKER_SYNC = true;
             }).join('')
             : '') +
           '</section>'
-        : '')
+        : '');
+    return html || (isSearching ? '<section class="card"><div class="card-subtitle">' + tr('No item with this name.') + '</div></section>' : '');
+  }
+
+  function renderListView() {
+    var isLong = state.configItems.filter(function (v) { return !v.parent_id; }).length > 10;
+    return (
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div><h2 class="card-title">' + tr('Your items') + '</h2><div class="card-subtitle">' + tr('Drag the dots on the left to choose the order, the same in Today and Month. “Hide” takes an item off Today and keeps its days. “Delete” removes its days too.') + '</div></div>' +
+      '<div class="toolbar-group">' +
+      '<button type="button" class="btn btn-primary" data-action="open-add-item">+ ' + tr('New item') + '</button>' +
+      '<button type="button" class="btn" data-action="open-picker">' + tr('Suggestions') + '</button>' +
+      '</div>' +
+      '</div>' +
+      (isLong || state.itemQuery ? '<input type="search" class="text-input item-search" id="item-search" autocomplete="off" value="' + esc(state.itemQuery) + '" placeholder="' + tr('Search your items') + '" aria-label="' + tr('Search your items') + '" />' : '') +
+      '</section>' +
+      '<div id="item-lists">' + renderItemLists() + '</div>'
     );
   }
 
@@ -14520,14 +14772,6 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /** Items it makes sense to swap with: those shown in the same group. */
-  function getSiblings(item) {
-    return Analytics.getFilteredItems(state.configItems, { block: item.block, includeHidden: false })
-      .filter(function (x) {
-        return (x.parent_id || '') === (item.parent_id || '') && Analytics.isAvoid(x) === Analytics.isAvoid(item) &&
-          (item.parent_id || Analytics.isAvoid(item) || (x.group || '') === (item.group || ''));
-      });
-  }
-
   function itemHasData(itemId) {
     if (itemId === 'met_screen') {
       return state.dailyCore.some(function (row) { return Analytics.hasValue(row.screen_hours); });
@@ -14584,7 +14828,8 @@ globalThis.TRACKER_SYNC = true;
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), tr('Name, times a week, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
+      (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       choice('toggle-archive', '', tr('Hide'), tr('It leaves this list, its days stay in the statistics. You can bring it back from Items.')) +
       (onlyHidden ? '<div class="restore-choice"><small>' + onlyHidden + '</small></div>'
         : choice('delete-item', ' btn-danger', tr('Delete'), days > 0
@@ -14778,13 +15023,11 @@ globalThis.TRACKER_SYNC = true;
 
   function openPicker(isFirst) {
     // Locally, with no logged days, start again from the latest initial list.
-    var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : state.configItems;
+    var base = isFirst && state.mode === 'local' ? Seed.cloneInitialConfigItems() : Analytics.getFilteredItems(state.configItems, { includeHidden: true });
     var items = localizeItems(Seed.withSuggestions(base, state.demo));
-    if (base !== state.configItems) {
-      state.configItems.forEach(function (v) {
-        if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
-      });
-    }
+    state.configItems.forEach(function (v) {
+      if (!items.some(function (x) { return x.item_id === v.item_id; })) items.push(Object.assign({}, v));
+    });
     state.picker = { first: isFirst, items: items, sets: null };
     if (isFirst && Seed.STARTER_SETS) {
       items.forEach(function (v) { setItemActive(v, false); });
@@ -15045,7 +15288,7 @@ globalThis.TRACKER_SYNC = true;
     var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
     var parent = document.getElementById('m-parent');
-    show('m-group', groups.length > 0 && !isAvoid && !(block === 'symptoms' && parent.value));
+    show('m-group', block !== 'habits' && groups.length > 0 && !(block === 'symptoms' && parent.value));
     show('m-goal', block === 'habits');
     show('m-parent', block === 'symptoms' && parent.options.length > 1);
     Array.prototype.forEach.call(type.options, function (o) {
@@ -15123,6 +15366,7 @@ globalThis.TRACKER_SYNC = true;
       state.expanded = {};
       state.focusSymptomId = '';
       state.noteQuery = '';
+      state.itemQuery = '';
       state.activeTab = 'today';
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;
@@ -15641,6 +15885,7 @@ globalThis.TRACKER_SYNC = true;
   function showTab(tab) {
     if (tab === 'settings' && state.activeTab !== 'settings') state.previousTab = state.activeTab;
     state.activeTab = tab;
+    state.itemQuery = '';
     render();
     window.scrollTo(0, 0);
   }
@@ -15672,7 +15917,8 @@ globalThis.TRACKER_SYNC = true;
 
   function handleAction(action, el) {
     var ymd = state.selectedDate;
-    if (action !== 'undo-fill') state.undo = null;
+    // Looking into a menu changes nothing: “Undo” is still on the screen, and still works.
+    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -15794,7 +16040,7 @@ globalThis.TRACKER_SYNC = true;
       setLogValues(ymd, fill, null);
     } else if (action === 'undo-fill') {
       var cleared = {};
-      state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+      if (state.undo) state.undo.ids.forEach(function (id) { cleared[id] = 0; });
       state.undo = null;
       setLogValues(ymd, cleared, null);
     } else if (action === 'toggle-details') {
@@ -15955,7 +16201,7 @@ globalThis.TRACKER_SYNC = true;
         item_id: '',
         name: '',
         block: newSymptom ? 'symptoms' : 'habits',
-        group: newSymptom ? '' : 'health',
+        group: '',
         input_type: newSymptom ? 'scale_0_3' : 'boolean',
         polarity: newSymptom ? 'negative' : 'positive',
         weekly_goal: '',
@@ -16001,23 +16247,10 @@ globalThis.TRACKER_SYNC = true;
         render();
       }
     } else if (action === 'move-item') {
-      var mId = el.getAttribute('data-id');
-      var dir = parseInt(el.getAttribute('data-dir'), 10);
-      var mItem = getItemById(mId);
-      if (mItem) {
-        // Make every order number unique, hidden items included, then swap the two.
-        renumber(mItem.block);
-        var siblings = getSiblings(mItem);
-        var pos = siblings.findIndex(function (x) { return x.item_id === mId; });
-        var swapPos = pos + dir;
-        if (pos !== -1 && swapPos >= 0 && swapPos < siblings.length) {
-          var tmpOrd = siblings[pos].order;
-          siblings[pos].order = siblings[swapPos].order;
-          siblings[swapPos].order = tmpOrd;
-          adapter.saveConfigItems(state.configItems);
-          render();
-        }
-      }
+      moveItem(getItemById(el.getAttribute('data-id')), parseInt(el.getAttribute('data-dir'), 10));
+    } else if (action === 'show-in-list') {
+      closeModal();
+      showInList(el.getAttribute('data-id'));
     } else if (action === 'bulk-symptoms-mode') {
       var newMode = el.getAttribute('data-mode');
       var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
@@ -16155,7 +16388,7 @@ globalThis.TRACKER_SYNC = true;
     }
 
     function canPull(e) {
-      if (working || e.touches.length !== 1 || window.scrollY > 0 || state.picker || document.querySelector('.modal-card')) return false;
+      if (working || e.touches.length !== 1 || window.scrollY > 0 || state.picker || document.querySelector('.modal-card') || e.target.closest('.drag-handle')) return false;
       for (var el = e.target; el && el !== document.body; el = el.parentElement) {
         if (el.scrollTop > 0) return false; // a list that scrolls by itself
       }
@@ -16203,6 +16436,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function setupListeners() {
+    setupDragging();
     // Phone rotated or window resized: charts must be redrawn at the other size.
     phoneQuery.addEventListener('change', render);
     darkQuery.addEventListener('change', function () { applyTheme(prefs.theme); });
@@ -16269,6 +16503,9 @@ globalThis.TRACKER_SYNC = true;
       if (e.target.id === 'note-search') {
         state.noteQuery = e.target.value;
         document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'item-search') {
+        state.itemQuery = e.target.value;
+        document.getElementById('item-lists').innerHTML = renderItemLists();
       } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
@@ -16468,21 +16705,24 @@ globalThis.TRACKER_SYNC = true;
       var goal = obRaw ? Number(obRaw) : '';
       var parentId = block === 'symptoms' ? document.getElementById('m-parent').value : '';
 
+      var added = null;
       if (state.modalItem.isNew) {
-        state.configItems.push(Object.assign(newItem(block, name), {
+        added = Object.assign(newItem(block, name), {
           group: group,
           input_type: type,
           weekly_goal: goal,
           daily_goal: limitValue,
           polarity: polarity,
           parent_id: parentId
-        }));
+        });
+        state.configItems.push(added);
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
           if (!changeInputType([existing], type)) return;
           existing.name = name;
           if (existing.block === block && existing.polarity && block !== 'habits' && !limit) polarity = existing.polarity;
+          if (existing.block !== block) existing.order = newItem(block, name).order;
           existing.block = block;
           existing.group = group;
           existing.input_type = type;
@@ -16496,7 +16736,15 @@ globalThis.TRACKER_SYNC = true;
 
       closeModal();
       adapter.saveConfigItems(state.configItems);
+      // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
+      var isBelow = added && block !== 'habits' && state.activeTab === 'today';
+      if (isBelow && !prefs.moreOpen) {
+        prefs.moreOpen = true;
+        adapter.savePrefs(prefs);
+      }
       render();
+      var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
+      if (place) place.scrollIntoView({ block: 'center' });
     });
   }
 

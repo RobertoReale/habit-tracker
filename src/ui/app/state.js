@@ -22,6 +22,7 @@
     mode: adapter.isGas ? 'gas' : 'local',
     demo: false,
     noteQuery: '',
+    itemQuery: '',
     loading: true,
     loadError: '',
     today: Analytics.todayYMD(),

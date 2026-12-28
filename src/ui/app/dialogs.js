@@ -34,7 +34,7 @@
     var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
     var parent = document.getElementById('m-parent');
-    show('m-group', groups.length > 0 && !isAvoid && !(block === 'symptoms' && parent.value));
+    show('m-group', block !== 'habits' && groups.length > 0 && !(block === 'symptoms' && parent.value));
     show('m-goal', block === 'habits');
     show('m-parent', block === 'symptoms' && parent.options.length > 1);
     Array.prototype.forEach.call(type.options, function (o) {
@@ -112,6 +112,7 @@
       state.expanded = {};
       state.focusSymptomId = '';
       state.noteQuery = '';
+      state.itemQuery = '';
       state.activeTab = 'today';
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;

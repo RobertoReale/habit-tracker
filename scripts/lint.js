@@ -17,7 +17,8 @@ const NODE = ['require', 'module', 'process', '__dirname', 'Buffer', 'console', 
 const BROWSER = [
   'window', 'document', 'navigator', 'location', 'localStorage', 'Storage', 'history', 'CSS', 'Image', 'Blob', 'Event', 'File', 'URL', 'URLSearchParams',
   'fetch', 'Response', 'Request', 'Headers', 'crypto', 'btoa', 'atob', 'TextEncoder', 'TextDecoder', 'XMLSerializer', 'setTimeout', 'clearTimeout',
-  'setInterval', 'clearInterval', 'globalThis', 'console', 'google', 'module', 'require', 'self', 'caches', 'getComputedStyle', 'AbortSignal'
+  'setInterval', 'clearInterval', 'globalThis', 'console', 'google', 'module', 'require', 'self', 'caches', 'getComputedStyle', 'AbortSignal',
+  'requestAnimationFrame', 'cancelAnimationFrame'
 ];
 const SHEETS = ['SpreadsheetApp', 'HtmlService', 'Session', 'Utilities', 'LockService', 'PropertiesService', 'ScriptApp', 'ContentService', 'TrackerAuto', 'globalThis'];
 

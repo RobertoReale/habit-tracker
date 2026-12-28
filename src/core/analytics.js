@@ -447,13 +447,16 @@
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
+  /** Whether a text contains every word of the query, in any order. */
+  function hasWords(text, query) {
+    var plain = plainText(text);
+    return plainText(query).split(/\s+/).every(function (w) { return plain.indexOf(w) !== -1; });
+  }
+
   /** Days whose note contains every word of the query, newest first. */
   function findNotes(dailyCore, query) {
-    var words = plainText(query).split(/\s+/).filter(Boolean);
     return dailyCore.filter(function (c) {
-      if (!c.note || String(c.note).trim() === '') return false;
-      var text = plainText(c.note);
-      return words.every(function (w) { return text.indexOf(w) !== -1; });
+      return Boolean(c.note) && String(c.note).trim() !== '' && hasWords(c.note, query);
     }).map(function (c) {
       return { date: c.date, mood: c.mood, note: String(c.note).trim() };
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
@@ -2596,6 +2599,7 @@
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
     findNotes: findNotes,
+    hasWords: hasWords,
     countCheckinsAfter: countCheckinsAfter,
     datesWithData: datesWithData,
     parseHours: parseHours,

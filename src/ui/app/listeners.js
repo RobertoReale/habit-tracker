@@ -16,7 +16,7 @@
     }
 
     function canPull(e) {
-      if (working || e.touches.length !== 1 || window.scrollY > 0 || state.picker || document.querySelector('.modal-card')) return false;
+      if (working || e.touches.length !== 1 || window.scrollY > 0 || state.picker || document.querySelector('.modal-card') || e.target.closest('.drag-handle')) return false;
       for (var el = e.target; el && el !== document.body; el = el.parentElement) {
         if (el.scrollTop > 0) return false; // a list that scrolls by itself
       }
@@ -64,6 +64,7 @@
   }
 
   function setupListeners() {
+    setupDragging();
     // Phone rotated or window resized: charts must be redrawn at the other size.
     phoneQuery.addEventListener('change', render);
     darkQuery.addEventListener('change', function () { applyTheme(prefs.theme); });
@@ -130,6 +131,9 @@
       if (e.target.id === 'note-search') {
         state.noteQuery = e.target.value;
         document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'item-search') {
+        state.itemQuery = e.target.value;
+        document.getElementById('item-lists').innerHTML = renderItemLists();
       } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
@@ -329,21 +333,24 @@
       var goal = obRaw ? Number(obRaw) : '';
       var parentId = block === 'symptoms' ? document.getElementById('m-parent').value : '';
 
+      var added = null;
       if (state.modalItem.isNew) {
-        state.configItems.push(Object.assign(newItem(block, name), {
+        added = Object.assign(newItem(block, name), {
           group: group,
           input_type: type,
           weekly_goal: goal,
           daily_goal: limitValue,
           polarity: polarity,
           parent_id: parentId
-        }));
+        });
+        state.configItems.push(added);
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
           if (!changeInputType([existing], type)) return;
           existing.name = name;
           if (existing.block === block && existing.polarity && block !== 'habits' && !limit) polarity = existing.polarity;
+          if (existing.block !== block) existing.order = newItem(block, name).order;
           existing.block = block;
           existing.group = group;
           existing.input_type = type;
@@ -357,6 +364,14 @@
 
       closeModal();
       adapter.saveConfigItems(state.configItems);
+      // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
+      var isBelow = added && block !== 'habits' && state.activeTab === 'today';
+      if (isBelow && !prefs.moreOpen) {
+        prefs.moreOpen = true;
+        adapter.savePrefs(prefs);
+      }
       render();
+      var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
+      if (place) place.scrollIntoView({ block: 'center' });
     });
   }

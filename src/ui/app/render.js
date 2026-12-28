@@ -90,6 +90,7 @@
   function showTab(tab) {
     if (tab === 'settings' && state.activeTab !== 'settings') state.previousTab = state.activeTab;
     state.activeTab = tab;
+    state.itemQuery = '';
     render();
     window.scrollTo(0, 0);
   }

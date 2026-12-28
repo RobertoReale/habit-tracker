@@ -463,8 +463,13 @@
 
     /* Items */
     'Your items': 'Le tue voci',
-    '“Hide” takes an item off Today and keeps its days. “Delete” removes its days too.': '“Nascondi” toglie una voce da Oggi e ne conserva i giorni. “Elimina” cancella anche i giorni.',
+    'Drag the dots on the left to choose the order, the same in Today and Month. “Hide” takes an item off Today and keeps its days. “Delete” removes its days too.': 'Trascina i puntini a sinistra per scegliere l’ordine, lo stesso in Oggi e Mese. “Nascondi” toglie una voce da Oggi e ne conserva i giorni. “Elimina” cancella anche i giorni.',
     'New item': 'Nuova voce',
+    'Search your items': 'Cerca tra le voci',
+    'No item with this name.': 'Nessuna voce con questo nome.',
+    'Move': 'Sposta',
+    'Opens Items, where you can drag it where you like.': 'Apre Voci, dove puoi trascinarla dove vuoi.',
+    'Name, goal, how you log it.': 'Nome, obiettivo, come si segna.',
     'Suggestions': 'Suggerimenti',
     'A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.': 'Un sintomo può avere dei dettagli, per esempio a cosa era dovuto: aggiungili con “+ Dettaglio”. In Oggi compaiono quando tocchi il sintomo.',
     'Detail': 'Dettaglio',

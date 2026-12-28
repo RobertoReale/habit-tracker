@@ -130,3 +130,14 @@ test('An item written by hand and hidden is still there after choosing from the 
   await page.locator('[data-action=save-picker]').click();
   expect((await saved(page)).configItems.map((v) => v.item_id)).toContain('mine');
 });
+
+test('“Undo” still works after looking into the menu of an item', async ({ page }) => {
+  await start(page);
+  await page.locator('[data-action=fill-yes]').click();
+  expect((await saved(page)).dailyLog.filter((row) => row.value !== 0).length).toBeGreaterThan(0);
+  await page.locator('button.habit-name').first().click();
+  await page.locator('.modal-card [data-action=close-modal]').click();
+  await page.locator('[data-action=undo-fill]').click();
+  await expect(page.locator('[data-action=undo-fill]')).toHaveCount(0);
+  expect((await saved(page)).dailyLog.filter((row) => row.value !== 0)).toEqual([]);
+});

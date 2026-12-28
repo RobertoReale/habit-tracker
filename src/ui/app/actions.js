@@ -1,6 +1,7 @@
   function handleAction(action, el) {
     var ymd = state.selectedDate;
-    if (action !== 'undo-fill') state.undo = null;
+    // Looking into a menu changes nothing: “Undo” is still on the screen, and still works.
+    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
 
@@ -122,7 +123,7 @@
       setLogValues(ymd, fill, null);
     } else if (action === 'undo-fill') {
       var cleared = {};
-      state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+      if (state.undo) state.undo.ids.forEach(function (id) { cleared[id] = 0; });
       state.undo = null;
       setLogValues(ymd, cleared, null);
     } else if (action === 'toggle-details') {
@@ -283,7 +284,7 @@
         item_id: '',
         name: '',
         block: newSymptom ? 'symptoms' : 'habits',
-        group: newSymptom ? '' : 'health',
+        group: '',
         input_type: newSymptom ? 'scale_0_3' : 'boolean',
         polarity: newSymptom ? 'negative' : 'positive',
         weekly_goal: '',
@@ -329,23 +330,10 @@
         render();
       }
     } else if (action === 'move-item') {
-      var mId = el.getAttribute('data-id');
-      var dir = parseInt(el.getAttribute('data-dir'), 10);
-      var mItem = getItemById(mId);
-      if (mItem) {
-        // Make every order number unique, hidden items included, then swap the two.
-        renumber(mItem.block);
-        var siblings = getSiblings(mItem);
-        var pos = siblings.findIndex(function (x) { return x.item_id === mId; });
-        var swapPos = pos + dir;
-        if (pos !== -1 && swapPos >= 0 && swapPos < siblings.length) {
-          var tmpOrd = siblings[pos].order;
-          siblings[pos].order = siblings[swapPos].order;
-          siblings[swapPos].order = tmpOrd;
-          adapter.saveConfigItems(state.configItems);
-          render();
-        }
-      }
+      moveItem(getItemById(el.getAttribute('data-id')), parseInt(el.getAttribute('data-dir'), 10));
+    } else if (action === 'show-in-list') {
+      closeModal();
+      showInList(el.getAttribute('data-id'));
     } else if (action === 'bulk-symptoms-mode') {
       var newMode = el.getAttribute('data-mode');
       var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
