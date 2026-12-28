@@ -2,6 +2,7 @@
 'use strict';
 
 const base = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
 
 const DAYS = 'tracker_local_db_v3';
 
@@ -74,4 +75,23 @@ async function openDetails(page) {
   if (await more.count() && await more.getAttribute('aria-expanded') !== 'true') await more.click();
 }
 
-module.exports = { test, expect: base.expect, DAYS, start, go, openDemo, saved, restore, daysAgo, lastDays, openDetails };
+/** What is wider than the screen, from the outside in. Something that scrolls by itself is fine. */
+function tooWide(page) {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= width) return [];
+    const wide = [...document.querySelectorAll('body *')].filter((el) => el.getBoundingClientRect().right > width + 1);
+    return wide.filter((el) => !wide.some((other) => other !== el && el.contains(other))).map((el) => el.outerHTML.slice(0, 120)).slice(0, 5);
+  });
+}
+
+/** Nothing sticks out of the screen, no text is broken, and the rules of accessibility are kept. */
+async function check(page, name) {
+  await page.evaluate(() => window.scrollTo(0, 0)); // or the header covers what is being measured
+  base.expect(await tooWide(page), name).toEqual([]);
+  base.expect(await page.locator('body').innerText(), name).not.toMatch(/undefined|NaN|\[object|Infinity|\{\w+\}/);
+  const found = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  base.expect(found.violations.map((v) => v.id + ': ' + v.nodes[0].html.slice(0, 160)), name).toEqual([]);
+}
+
+module.exports = { test, check, tooWide, expect: base.expect, DAYS, start, go, openDemo, saved, restore, daysAgo, lastDays, openDetails };

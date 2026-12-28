@@ -1,7 +1,7 @@
 'use strict';
 
 /** The page inside the Android app, with a phone made of paper: what it says about the values that arrive by themselves. */
-const { test, expect, go } = require('./page.js');
+const { test, expect, go, check } = require('./page.js');
 
 /** What the app would give: `days` as in Handoff.java, `report` as in HealthReader.java. Each reading takes the next. */
 async function withPhone(page, readings, health) {
@@ -96,4 +96,19 @@ test('A name written by another app is only text', async ({ page }) => {
   await go(page, 'settings');
   await expect(row(page, 'sleep')).toContainText('<img src=x onerror=alert(1)> (<b>m</b>)');
   expect(page.asked).toEqual([]);
+});
+
+test('Everything the app adds can be read, reached and fits, whatever the state', async ({ page }) => {
+  const long = [{ app: 'An app with a very long name indeed', device: 'watch', model: '' }, { app: 'W'.repeat(60), device: 'phone', model: '' }];
+  await withPhone(page, [
+    { days: { [ymd(3)]: { sleep: 7, steps: 5000, heart: 60 } }, report: { sleep: { at: at(3), from: long }, steps: { at: at(0), from: long, isCounted: false }, heart: { error: 7 } } },
+    { days: { [ymd(0)]: { sleep: 8, steps: 12345, heart: 60 } }, report: { sleep: { at: at(0), from: long }, steps: { at: at(0), from: long, isCounted: true }, heart: { at: at(0), from: long } } }
+  ]);
+  await page.locator('[data-action=toggle-details]').click();
+  await check(page, 'today, nothing for three days');
+  await go(page, 'settings');
+  await check(page, 'settings, everything wrong');
+  await page.locator('[data-action=check-sources]').click();
+  await expect(page.locator('#source-result')).toContainText('Everything');
+  await check(page, 'settings, everything arrives');
 });

@@ -1,7 +1,7 @@
 'use strict';
 
 /** The order of the items is the one of the user, everywhere; and any item can be found, changed and deleted. */
-const { test, expect, start, go, saved, restore, openDetails } = require('./page.js');
+const { test, expect, check, start, go, saved, restore, openDetails } = require('./page.js');
 
 const item = (id, name, order, more) => ({ item_id: id, name, block: 'habits', input_type: 'boolean', active: true, order, ...more });
 const FEW = [item('a', 'Apple', 1, { group: 'health' }), item('b', 'Bread', 2, { group: 'home' }), item('c', 'Cake', 3, { polarity: 'negative' }), item('d', 'Dates', 4, { group: 'health' })];
@@ -93,6 +93,7 @@ test('Search finds an item by any part of its name, hidden ones too', async ({ p
   await expect(page.locator('.drag-handle')).toHaveCount(0); // among a few of them there is no place to move to
   await search.fill('coffee');
   await expect(found).toHaveText(['Old coffee']);
+  await check(page, 'search');
   await search.fill('office');
   await expect(found).toHaveText(['Tension']);
   await search.fill('nothing');
