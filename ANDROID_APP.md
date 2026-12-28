@@ -20,7 +20,7 @@ All of it is optional. Open **⚙ → Filled in by itself → Choose what to fil
 | Time in apps | Android's own usage data, only for the apps you choose |
 
 - **With a Fitbit or a Pixel Watch**, turn Health Connect on once in the Google Health app: **Connections → Partner apps → Health Connect**.
-- Values arrive each time you open the app, for the last 14 days. Today's are partial until the day is over. The way is long: the watch gives them to its app, that app to Health Connect, and Habit Tracker reads them there. They are never live.
+- Values arrive each time you open the app, and every ten minutes while it stays open, for the last 14 days. Today's are partial until the day is over. The way is long: the watch gives them to its app, that app to Health Connect, and Habit Tracker reads them there. They are never live.
 - Until a value arrives, Today says that it fills in by itself instead of asking you for it. **Write it** is there if you do not want to wait.
 - A value you typed, or an automatic one you emptied, always stays as it is.
 - The items these values need (**Steps**, **Resting heart rate**, **Screen time**) are added to your list the first time. If you hide one, it stays hidden and is no longer filled in.

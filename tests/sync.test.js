@@ -233,6 +233,34 @@ test('What is deleted on one device is deleted on the other, and does not come b
   assert.deepEqual(content(a), content(b));
 });
 
+test('The order chosen on one device is that of the others; chosen on two at once, it ends up the same', async function () {
+  function order(device) {
+    return device.db.configItems.slice().sort(function (x, y) { return x.order - y.order || (x.item_id < y.item_id ? -1 : 1); }).map(function (v) { return v.item_id; }).join('');
+  }
+  function put(device, ids) {
+    device.edit(function (d) { d.configItems.forEach(function (v) { v.order = ids.indexOf(v.item_id) + 1; }); });
+  }
+  var drive = createDrive();
+  var a = createDevice(drive, emptyDb('abcde'.split('').map(function (id, i) { return Object.assign(item(id), { order: i + 1 }); })));
+  a.set('2026-12-10', { mood: 3 });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+  put(a, 'eabcd');
+  await a.cloud.sync();
+  await b.cloud.sync();
+  assert.equal(order(b).replace(/[^a-e]/g, ''), 'eabcd');
+  put(a, 'aebcd');
+  put(b, 'eabdc');
+  for (var i = 0; i < 2; i++) {
+    await a.cloud.sync();
+    await b.cloud.sync();
+  }
+  await a.cloud.sync();
+  assert.equal(order(a), order(b));
+  assert.equal(order(a).split('').sort().join(''), 'abcde', 'nothing is lost');
+});
+
 test('A typed value wins over an automatic one, even if that arrives later', async function () {
   var drive = createDrive();
   var phone = createDevice(drive);

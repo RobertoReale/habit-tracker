@@ -18,7 +18,7 @@ async function withPhone(page, readings, health) {
       info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }),
       values: () => (now < 0 || !readings[now].days ? '' : '#auto=' + btoa(JSON.stringify({ v: 1, days: readings[now].days })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')),
       report: () => (now < 0 ? '' : JSON.stringify(readings[now].report || {})),
-      answers: () => '[]', refresh: () => setTimeout(next, 50)
+      answers: () => '[]', refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
     };
     window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
     window.firstReading = next;
@@ -111,4 +111,25 @@ test('Everything the app adds can be read, reached and fits, whatever the state'
   await page.locator('[data-action=check-sources]').click();
   await expect(page.locator('#source-result')).toContainText('Everything');
   await check(page, 'settings, everything arrives');
+});
+
+test('Left open, it reads again every ten minutes, but not while an item is being dragged', async ({ page }) => {
+  await page.clock.install();
+  await withPhone(page, [{ days: { [ymd(0)]: { sleep: 7 } }, report: {} }], { sleep: true });
+  const asked = () => page.evaluate(() => window.asked || 0);
+  await page.clock.fastForward('05:00');
+  expect(await asked()).toBe(0);
+  await page.clock.fastForward('07:00');
+  expect(await asked()).toBe(1);
+  await go(page, 'list');
+  const box = await page.locator('#list-habits .drag-handle').first().boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + 40, { steps: 4 });
+  await page.clock.fastForward('15:00');
+  expect(await asked()).toBe(1);
+  await expect(page.locator('.dragged')).toHaveCount(1);
+  await page.mouse.up();
+  await page.clock.fastForward('02:00');
+  expect(await asked()).toBe(2);
 });

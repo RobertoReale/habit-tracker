@@ -4177,7 +4177,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.16.0';
+    globalThis.TRACKER_VERSION = '1.16.1';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
@@ -12035,6 +12035,7 @@ globalThis.TRACKER_SYNC = true;
     remindAt: '21:00',
     checking: false,
     checkedAt: 0,
+    readAt: 0,
     picker: null,
     welcome: false,
     tour: null,
@@ -12298,6 +12299,7 @@ globalThis.TRACKER_SYNC = true;
     // What arrives redraws the page, and with it the field where someone is typing.
     function isBusy() {
       return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.locking) ||
+        isDragging() || // redrawn now, the item would slip from under the finger
         (isVisible() && Date.now() - lastTyped < 2500);
     }
 
@@ -14426,6 +14428,10 @@ globalThis.TRACKER_SYNC = true;
     row.classList.add('found');
   }
 
+  function isDragging() {
+    return document.documentElement.classList.contains('dragging');
+  }
+
   /**
    * Dragging a row by its handle, with a finger or the mouse. The other rows move around it: it never leaves the page
    * itself, or the browser would think the finger was lifted.
@@ -14762,8 +14768,16 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** The app reads when it comes to the front. Left open, the steps would stay those of that moment. */
+  function readAgain() {
+    if (!phone || !phone.refresh || state.demo || !state.readAt || isDragging() || Date.now() - state.readAt < 10 * 60000) return;
+    state.readAt = Date.now();
+    phone.refresh();
+  }
+
   /** The app has finished reading: what it found has already arrived, with resume(). */
   function onChecked() {
+    state.readAt = Date.now();
     if (state.checking) state.checkedAt = Date.now();
     state.checking = false;
     if (state.activeTab === 'settings') keepDraft(render);
@@ -17277,7 +17291,9 @@ globalThis.TRACKER_SYNC = true;
     });
     setInterval(function () {
       refreshToday();
-      if (!state.loading && document.visibilityState === 'visible') lookForUpdate();
+      if (state.loading || document.visibilityState !== 'visible') return;
+      lookForUpdate();
+      readAgain();
     }, 60000);
 
     // A reload goes back to where one was, which would leave this warning above the screen.

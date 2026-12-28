@@ -59,6 +59,10 @@
     row.classList.add('found');
   }
 
+  function isDragging() {
+    return document.documentElement.classList.contains('dragging');
+  }
+
   /**
    * Dragging a row by its handle, with a finger or the mouse. The other rows move around it: it never leaves the page
    * itself, or the browser would think the finger was lifted.

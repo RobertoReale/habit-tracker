@@ -113,8 +113,16 @@
     );
   }
 
+  /** The app reads when it comes to the front. Left open, the steps would stay those of that moment. */
+  function readAgain() {
+    if (!phone || !phone.refresh || state.demo || !state.readAt || isDragging() || Date.now() - state.readAt < 10 * 60000) return;
+    state.readAt = Date.now();
+    phone.refresh();
+  }
+
   /** The app has finished reading: what it found has already arrived, with resume(). */
   function onChecked() {
+    state.readAt = Date.now();
     if (state.checking) state.checkedAt = Date.now();
     state.checking = false;
     if (state.activeTab === 'settings') keepDraft(render);

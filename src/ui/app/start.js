@@ -146,7 +146,9 @@
     });
     setInterval(function () {
       refreshToday();
-      if (!state.loading && document.visibilityState === 'visible') lookForUpdate();
+      if (state.loading || document.visibilityState !== 'visible') return;
+      lookForUpdate();
+      readAgain();
     }, 60000);
 
     // A reload goes back to where one was, which would leave this warning above the screen.

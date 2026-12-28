@@ -37,6 +37,7 @@
     // What arrives redraws the page, and with it the field where someone is typing.
     function isBusy() {
       return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.locking) ||
+        isDragging() || // redrawn now, the item would slip from under the finger
         (isVisible() && Date.now() - lastTyped < 2500);
     }
 
