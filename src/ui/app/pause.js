@@ -16,7 +16,7 @@
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Pause: {name}', { name: esc(item.name) }) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       '<p class="card-subtitle">' + tr('The days of the pause do not count, for or against, and do not break the days in a row. If you do it anyway, tick it: that counts.') + '</p>' +
-      '<form id="pause-form">' +
+      '<form id="pause-form" novalidate>' + // an emptied date can keep some browsers from sending it, without a word
       '<div class="pause-days">' +
       '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(state.selectedDate) + '" /></div>' +
       '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" /></div>' +
@@ -42,11 +42,13 @@
   }
 
   function submitPause() {
-    var from = document.getElementById('pause-from').value;
+    var first = document.getElementById('pause-from');
+    var from = first.value;
     var to = document.getElementById('pause-to');
-    if (to.value && to.value < from) {
-      to.setAttribute('aria-invalid', 'true');
-      to.focus();
+    var wrong = !from || from < FIRST_DAY ? first : to.value && to.value < from ? to : null;
+    [first, to].forEach(function (field) { field.setAttribute('aria-invalid', String(field === wrong)); });
+    if (wrong) {
+      wrong.focus();
       return;
     }
     var all = document.getElementById('pause-all');

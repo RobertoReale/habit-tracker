@@ -3360,7 +3360,7 @@ button.habit-name:hover i {
   gap: 8px;
 }
 
-#pause-to[aria-invalid="true"],
+.pause-days [aria-invalid="true"],
 .limit-row [aria-invalid="true"] {
   border-color: var(--danger);
 }

@@ -52,6 +52,9 @@ test('A pause from a day of last week to today, for all the habits, and then bac
   await go(page, 'today');
   await openPause(page, 'a');
   await check(page, 'the pause');
+  await page.locator('#pause-from').fill('');
+  await page.locator('#pause-form [type=submit]').click();
+  await expect(page.locator('#pause-from')).toHaveAttribute('aria-invalid', 'true');
   await page.locator('#pause-from').fill('2026-12-15');
   await page.locator('#pause-to').fill('2026-12-10');
   await page.locator('#pause-form [type=submit]').click();
@@ -59,6 +62,7 @@ test('A pause from a day of last week to today, for all the habits, and then bac
   await page.locator('#pause-to').fill('');
   await page.locator('#pause-all').check();
   await page.locator('#pause-form [type=submit]').click();
+  await expect(page.locator('#pause-form')).toHaveCount(0);
 
   await expect(page.locator('.habit-name[data-id=a]')).toContainText('on pause');
   await expect(cell(page, 'a', '2026-12-17')).toHaveClass(/ off/);
