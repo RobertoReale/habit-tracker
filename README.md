@@ -125,6 +125,7 @@ On the first run you pick one or more ready-made lists (the basics, sleep and ca
 
 - No photos or several moods per day. The widget, the lock, automatic values and a reminder you can answer need the Android app: elsewhere **⚙ → Reminder** puts an event in your calendar, which rings also on the days already logged.
 - On iPhone and iPad, add the page to the Home Screen before you start: in Safari the days could be deleted after a week without opening it.
+- Not tried on a real iPhone yet, only on Apple's simulator. There, **File for the calendar** opened the event from Safari on iOS 26, but nothing appeared in one try on iOS 18, and it is untested from the Home Screen. If nothing opens, use **Google Calendar** next to it.
 - The page saved and opened from a file ([`dist/tracker.html`](dist/tracker.html)) works, but without the sync.
 - In the browser the sync goes on as long as you are signed in to Google there. In browsers that block Google inside other pages, the page may go to Google and back for a moment, about once an hour.
 - Not a medical tool. "Impacts" show what goes together, not what causes what. Even with nothing to find, about one person in twenty sees a link that is only chance, up to one in ten when good and bad spells last for days.
