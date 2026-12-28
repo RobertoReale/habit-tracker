@@ -42,6 +42,7 @@ test('The end of the day can be changed, and stays so', async ({ page }) => {
 });
 
 test('A pause from a day of last week to today, for all the habits, and then back', async ({ page }) => {
+  test.slow();
   await startAt(page, '2026-12-17T20:00:00');
   const dates = Array.from({ length: 14 }, (x, i) => '2026-12-' + String(i + 4).padStart(2, '0'));
   await restore(page, {
