@@ -16,6 +16,11 @@
     return value === 0 ? 1 : -1;
   }
 
+  /** Not on pause that day, or done all the same. */
+  function isAsked(item, ymd) {
+    return !Analytics.isPaused(item, ymd) || habitValue(item.item_id, ymd) > 0;
+  }
+
   function isScale(item) {
     return Boolean(item) && Analytics.scaleMax(item) > 1;
   }
@@ -119,7 +124,7 @@
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
     var dates = Analytics.listDatesBetween(Analytics.addDays(end, 1 - cols), end);
-    var asked = habits.filter(function (h) { return !Analytics.isPaused(h, ymd) || habitValue(h.item_id, ymd) > 0; });
+    var asked = habits.filter(function (h) { return isAsked(h, ymd); });
     var done = asked.filter(function (h) { return Analytics.isGood(h, habitValue(h.item_id, ymd)); }).length;
     var open = asked.filter(function (h) { return habitValue(h.item_id, ymd) === 0; }).length;
     var wanted = asked.length - asked.filter(function (h) { return habitClass(h, habitValue(h.item_id, ymd)) === ' rest'; }).length;

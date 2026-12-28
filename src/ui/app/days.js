@@ -14,7 +14,7 @@
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && !Analytics.isPaused(h, state.today); });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget

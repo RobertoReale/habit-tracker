@@ -18,7 +18,7 @@ async function withPhone(page, readings, health) {
       info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }),
       values: () => (now < 0 || !readings[now].days ? '' : '#auto=' + btoa(JSON.stringify({ v: 1, days: readings[now].days })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')),
       report: () => (now < 0 ? '' : JSON.stringify(readings[now].report || {})),
-      answers: () => '[]', refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
+      answers: () => '[]', ask: (text) => { window.lastAsk = JSON.parse(text); }, refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
     };
     window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
     window.firstReading = next;
@@ -90,6 +90,21 @@ test('A reading that failed is not “nothing yet”, and trying again puts it r
   await expect(row(page, 'steps')).toContainText('not counted');
   await expect(page.locator('#phone-sources .setting-warn')).toContainText('Data sources and priority');
   await expect(check).toBeEnabled();
+});
+
+test('The widget and the reminder leave out a habit on pause, unless it was done all the same', async ({ page }) => {
+  await withPhone(page, [{}]);
+  const asked = () => page.evaluate(() => window.lastAsk.habits.map((h) => h.id));
+  const all = await asked();
+  expect(await page.evaluate(() => window.lastAsk.dayEnd)).toBe(3);
+  await page.locator('.day-cell.selected[data-id=' + all[0] + ']').click();
+  for (const id of all.slice(0, 2)) {
+    await page.locator('.habit-name[data-id=' + id + ']').click();
+    await page.locator('[data-action=pause-item]').click();
+    await page.locator('#pause-form [type=submit]').click();
+  }
+  expect(await asked()).toEqual([all[0]].concat(all.slice(2)));
+  await expect(page.locator('.day-progress')).toContainText('1 of ' + (all.length - 1));
 });
 
 test('A name written by another app is only text', async ({ page }) => {
