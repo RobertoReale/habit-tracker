@@ -95,10 +95,14 @@ jobs:
             sleep 15
           done
           echo "::warning::$page is not there yet: the old address stays as it is."
+      # A name for each attempt: with two files of the same name in a run, trying again would never work.
       - if: steps.new.outputs.there
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: published/old
       - if: steps.new.outputs.there
         id: publish
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
