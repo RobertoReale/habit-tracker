@@ -459,6 +459,15 @@
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
   }
 
+  /** The days with something in them, automatic values too. One filled in and emptied again leaves a trace, not a day. */
+  function datesWithData(coreMap, logMap) {
+    return Object.keys(Object.assign({}, coreMap, logMap)).filter(function (d) {
+      var core = coreMap[d] || {};
+      var log = logMap[d] || {};
+      return isDayCompiled(d, coreMap, logMap) || hasValue(core.screen_hours) || Object.keys(log).some(function (id) { return Number(log[id]); });
+    }).sort();
+  }
+
   /** Days logged by hand after `since` (all of them when it is empty). */
   function countCheckinsAfter(since, coreMap, logMap) {
     return Object.keys(Object.assign({}, coreMap, logMap)).filter(function (d) {
@@ -758,6 +767,26 @@
     };
   }
 
+  /** A weekday or a time of day says something about the others only after a few times. */
+  var ENOUGH_TIMES = 3;
+  /** A mood is called steady, or up and down, only after two weeks of it. */
+  var STABILITY_DAYS = 14;
+
+  /** The one with the highest `valueOf`, or null when two are the same: then none of them stands out. */
+  function onlyHighest(list, valueOf) {
+    var best = null;
+    var isTie = false;
+    list.forEach(function (x) {
+      var diff = best ? valueOf(x) - valueOf(best) : 1;
+      if (Math.abs(diff) < 1e-9) isTie = true;
+      else if (diff > 0) {
+        best = x;
+        isTie = false;
+      }
+    });
+    return isTie ? null : best;
+  }
+
   function computeWeekdayMoods(dates, coreMap) {
     var buckets = WEEKDAY_SHORT.map(function (lbl, idx) {
       return { dowIndex: idx, label: lbl, sum: 0, count: 0, avg: null };
@@ -778,20 +807,19 @@
       }
     }
 
-    var bestDow = null;
-    var worstDow = null;
     for (var j = 0; j < buckets.length; j++) {
-      if (buckets[j].count > 0) {
-        buckets[j].avg = buckets[j].sum / buckets[j].count;
-        if (!bestDow || buckets[j].avg > bestDow.avg) bestDow = buckets[j];
-        if (!worstDow || buckets[j].avg < worstDow.avg) worstDow = buckets[j];
-      }
+      if (buckets[j].count > 0) buckets[j].avg = buckets[j].sum / buckets[j].count;
     }
+    // One good Sunday does not make Sunday the best day.
+    var known = buckets.filter(function (b) { return b.count >= ENOUGH_TIMES; });
+    var bestDow = known.length < 2 ? null : onlyHighest(known, function (b) { return b.avg; });
+    var worstDow = known.length < 2 ? null : onlyHighest(known, function (b) { return -b.avg; });
 
     return {
       weekdays: buckets,
       bestDow: bestDow,
       worstDow: worstDow,
+      isTooEarly: known.length < 2,
       ratedCount: ratedCount,
       hasEnoughData: ratedCount >= 3,
       missingDays: Math.max(0, 3 - ratedCount)
@@ -818,11 +846,11 @@
         prevMood = null;
       }
     }
-    if (vals.length < 3 || stepCount < 2) {
+    if (vals.length < STABILITY_DAYS || stepCount < STABILITY_DAYS / 2) {
       return {
         hasEnoughData: false,
         ratedCount: vals.length,
-        missingDays: Math.max(1, 3 - vals.length),
+        missingDays: Math.max(1, STABILITY_DAYS - vals.length),
         score: null,
         madStep: null,
         stdDev: null
@@ -864,7 +892,9 @@
         bandLabel: '',
         prevScore: null,
         delta: null,
-        explanation: tr('At least 3 consecutive days of mood are needed to compute stability.')
+        explanation: dates.length < STABILITY_DAYS
+          ? tr('Choose a longer period: it takes at least {n} days with a mood.', { n: STABILITY_DAYS })
+          : tr('It takes at least {n} days with a mood, most of them in a row.', { n: STABILITY_DAYS })
       };
     }
 
@@ -1149,7 +1179,8 @@
       selectedMood: targetMood,
       totalMoodDays: moodDates.length,
       items: items,
-      hasEnoughData: moodDates.length >= 1
+      hasEnoughData: moodDates.length >= ENOUGH_TIMES,
+      missingDays: Math.max(0, ENOUGH_TIMES - moodDates.length)
     };
   }
 
@@ -1786,20 +1817,11 @@
       }
     }
 
-    var peakWeekday = null;
-    for (var w = 0; w < weekdayBuckets.length; w++) {
-      var wb = weekdayBuckets[w];
+    weekdayBuckets.forEach(function (wb) {
       wb.episodePct = wb.totalCompiled > 0 ? Math.round((wb.episodeCount / wb.totalCompiled) * 100) : 0;
-      if (wb.episodeCount > 0) {
-        if (
-          !peakWeekday ||
-          wb.episodePct > peakWeekday.episodePct ||
-          (wb.episodePct === peakWeekday.episodePct && wb.episodeCount > peakWeekday.episodeCount)
-        ) {
-          peakWeekday = wb;
-        }
-      }
-    }
+    });
+    var knownWeekdays = weekdayBuckets.filter(function (wb) { return wb.totalCompiled >= ENOUGH_TIMES; });
+    var peakWeekday = knownWeekdays.length < 2 ? null : onlyHighest(knownWeekdays, function (wb) { return wb.episodeCount / wb.totalCompiled; });
 
     var timeOfDay = TIMES_OF_DAY.map(function (m) {
       var c = momentCounts[m.key];
@@ -1811,12 +1833,7 @@
       };
     });
 
-    var peakTimeOfDay = null;
-    for (var t = 0; t < timeOfDay.length; t++) {
-      if (timeOfDay[t].count > 0 && (!peakTimeOfDay || timeOfDay[t].count > peakTimeOfDay.count)) {
-        peakTimeOfDay = timeOfDay[t];
-      }
-    }
+    var peakTimeOfDay = recordedTimeCount < ENOUGH_TIMES ? null : onlyHighest(timeOfDay, function (m) { return m.count; });
 
     // Triggers & co-occurrences (days with the symptom vs the others)
     var candidateRisks = [
@@ -2059,7 +2076,8 @@
     var s = String(raw).trim();
     var isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
     if (isoMatch) {
-      return isoMatch[1] + '-' + pad2(parseInt(isoMatch[2], 10)) + '-' + pad2(parseInt(isoMatch[3], 10));
+      var iso = isoMatch[1] + '-' + pad2(parseInt(isoMatch[2], 10)) + '-' + pad2(parseInt(isoMatch[3], 10));
+      return parseYMD(iso) ? iso : '';
     }
     var slashMatch = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(s);
     if (slashMatch) {
@@ -2579,6 +2597,7 @@
     buildTrackedTest: buildTrackedTest,
     findNotes: findNotes,
     countCheckinsAfter: countCheckinsAfter,
+    datesWithData: datesWithData,
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     arrivesByItself: arrivesByItself,

@@ -69,7 +69,7 @@
     Analytics.computeNumbersReport(dates, [], what.configItems, what.coreMap, what.logMap, what.includeHidden).rows.forEach(function (r) {
       if (r.id === 'mood' || r.count < 2) return;
       add('num:' + r.id, r.name, tr('Average') + ' ' + withUnit(r.avg, r.unit) + ' · ' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) +
-        (r.goal ? ' · ' + tr('Goal reached on {n} of {total} days', { n: r.goalDays, total: r.count }) : ''),
+        (r.goal ? ' · ' + tr('Goal reached on {days}', { days: trn(r.goalDays, '{n} day out of {total}', '{n} days out of {total}', { total: r.count }) }) : ''),
         Charts.renderNumberTrendSvg(r.series, r.unit, compact));
     });
 

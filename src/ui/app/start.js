@@ -12,6 +12,7 @@
       state.weekAnchorDate = now;
     }
     if (state.gridMonthYM === state.today.slice(0, 7)) state.gridMonthYM = now.slice(0, 7);
+    if (state.yearView === Number(state.today.slice(0, 4))) state.yearView = Number(now.slice(0, 4));
     if (state.reportWeekMonday === Analytics.getWeekMonday(state.today)) {
       state.reportWeekMonday = Analytics.getWeekMonday(now);
     }
@@ -110,7 +111,9 @@
     });
 
     startCloud();
-    adapter.onExternalChange(reloadFrom);
+    adapter.onExternalChange(function (data) {
+      keepDraft(function () { reloadFrom(data); });
+    });
     setupListeners();
     if (phone) setupPull();
 

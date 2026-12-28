@@ -87,7 +87,9 @@
       });
     });
 
-    var dates = what.dates.filter(function (d) { return what.coreMap[d] || what.logMap[d]; });
+    var filled = {};
+    Analytics.datesWithData(what.coreMap, what.logMap).forEach(function (d) { filled[d] = true; });
+    var dates = what.dates.filter(function (d) { return filled[d]; });
     function rowsWith(way) {
       return dates.map(function (d) {
         var core = what.coreMap[d] || {};

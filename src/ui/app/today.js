@@ -161,7 +161,7 @@
       '<button type="button" class="btn btn-sm btn-arrow" data-action="shift-week" data-delta="-' + cols + '" aria-label="' + tr('Previous days') + '">‹</button>' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="shift-week" data-delta="' + cols + '" aria-label="' + tr('Next days') + '"' + (end >= state.today ? ' disabled' : '') + '>›</button>' +
       '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
-      '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
+      '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" min="' + FIRST_DAY + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
       '</div></div>' +
       (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
       (habits.length > 0

@@ -76,6 +76,8 @@
     syncError: ''
   };
 
+  var FIRST_DAY = '2000-01-01'; // the earliest that can be chosen: before it there are only typing mistakes
+
   function esc(str) {
     return String(str === null || str === undefined ? '' : str)
       .replace(/&/g, '&amp;')

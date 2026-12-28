@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 const NODE = ['require', 'module', 'process', '__dirname', 'Buffer', 'console', 'global', 'setImmediate', 'TrackerPack', 'TrackerAnalytics'];
 const BROWSER = [
-  'window', 'document', 'navigator', 'location', 'localStorage', 'Storage', 'history', 'CSS', 'Image', 'Blob', 'File', 'URL', 'URLSearchParams',
+  'window', 'document', 'navigator', 'location', 'localStorage', 'Storage', 'history', 'CSS', 'Image', 'Blob', 'Event', 'File', 'URL', 'URLSearchParams',
   'fetch', 'Response', 'Request', 'Headers', 'crypto', 'btoa', 'atob', 'TextEncoder', 'TextDecoder', 'XMLSerializer', 'setTimeout', 'clearTimeout',
   'setInterval', 'clearInterval', 'globalThis', 'console', 'google', 'module', 'require', 'self', 'caches', 'getComputedStyle', 'AbortSignal'
 ];

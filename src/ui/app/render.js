@@ -94,9 +94,13 @@
     window.scrollTo(0, 0);
   }
 
+  function isModalOpen() {
+    return Boolean(state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting || state.locking);
+  }
+
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.exporting || state.locking) closeModal();
+    if (isModalOpen()) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();

@@ -28,13 +28,13 @@
       var backup = Analytics.normalizeBackup(parsed);
       if (!backup.ok) throw new Error(backup.error);
       leaveDemo();
-      var current = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
+      var current = Analytics.datesWithData(state.coreMap, state.logMap).length;
       if (current > 0) {
         state.restoring = { data: backup.data, days: backup.days, current: current };
         renderModal();
         return null;
       }
-      if (!window.confirm(tr('The backup contains {days} days and {items} items. Restore it?', {
+      if (!window.confirm(tr('Days in the backup: {days}. Items: {items}. Restore it?', {
         days: backup.days, items: backup.data.configItems.length
       }))) return null;
       return putBackup(backup.data, true);
@@ -151,9 +151,11 @@
         var c = state.coreMap[en.date];
         return c && Analytics.hasValue(c.sleep_hours) && Number(c.sleep_hours) !== en.sleep_hours;
       }).length;
-      if (!window.confirm(tr('Found {n} nights ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
+      if (!window.confirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
           (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))) return;
       reloadFrom(adapter.importSleepEntries(entries));
+    }).catch(function (err) {
+      window.alert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -174,7 +176,7 @@
         return;
       }
       var c = Analytics.countScreenImport(parsed.entries, state.coreMap);
-      if (!window.confirm(tr('Found {n} days ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
+      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
           tr('{n} will change.', { n: c.changed }) +
           (c.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: c.kept }) : '') + ' ' + tr('Import?'))) return;
       var byDate = {};

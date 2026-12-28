@@ -69,7 +69,7 @@
 
   /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
   function renderResetChoice(rootEl) {
-    var days = Object.keys(Object.assign({}, state.coreMap, state.logMap)).length;
+    var days = Analytics.datesWithData(state.coreMap, state.logMap).length;
     var synced = cloudIsOn();
     function choice(where, danger, label, note) {
       return '<div class="restore-choice"><button type="button" class="btn' + (danger ? ' btn-danger' : '') + '" data-action="' + where + '">' + label + '</button>' +
@@ -80,7 +80,7 @@
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Start again from zero') + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
-      '<p>' + tr('This deletes {days} days and {items} items. It cannot be undone.', { days: days, items: state.configItems.length }) +
+      '<p>' + tr('This deletes {days} and {items}. It cannot be undone.', { days: trn(days, '{n} day', '{n} days'), items: trn(state.configItems.length, '{n} item', '{n} items') }) +
       (phone ? ' ' + tr('The values of the watch and the phone come back for the last 14 days, if they are still allowed.') : '') + '</p>' +
       (days > 0 ? choice('export-json', false, tr('Download backup'), tr('To change your mind later: restoring it brings everything back.')) : '') +
       (synced
@@ -197,8 +197,8 @@
     var days = Object.keys(byDate).length;
     if (days > 0) {
       var rule = losesDetail
-        ? tr('The values already logged ({n} days) will be converted to 3 levels: 1–3 → 1, 4–6 → 2, 7–10 → 3. The exact numbers cannot be recovered. Continue?', { n: days })
-        : tr('The values already logged ({n} days) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { n: days });
+        ? tr('The values already logged ({days}) will be converted to 3 levels: 1–3 → 1, 4–6 → 2, 7–10 → 3. The exact numbers cannot be recovered. Continue?', { days: trn(days, '{n} day', '{n} days') })
+        : tr('The values already logged ({days}) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { days: trn(days, '{n} day', '{n} days') });
       if (!window.confirm(rule)) return false;
       state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
       rebuildMaps();

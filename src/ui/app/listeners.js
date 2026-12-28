@@ -106,7 +106,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!state.modalItem && !state.scalePick && !state.itemMenu && !state.restoring && !state.resetting && !state.exporting) return;
+      if (!isModalOpen()) return;
       if (e.key === 'Escape') {
         closeModal();
       } else if (e.key === 'Tab') {
@@ -201,14 +201,18 @@
 
     document.addEventListener('change', onChange);
 
+    /** While a date is typed it is empty at first, then its year is 0002, 0020 and 0202: only the last one is a day. */
+    function isWholeDate(el) {
+      return el.value >= el.min && el.value !== '';
+    }
+
     function onChange(e) {
       var id = e.target.id;
       if (e.target.hasAttribute('data-export')) {
-        // Empty while a date is being written.
-        if (e.target.type !== 'date' || e.target.value) setExport(e.target.getAttribute('data-export'), e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+        if (e.target.type !== 'date' || isWholeDate(e.target)) setExport(e.target.getAttribute('data-export'), e.target.type === 'checkbox' ? e.target.checked : e.target.value);
       } else if (id === 'sleep-input' || id === 'screen-input' || e.target.hasAttribute('data-metric-id')) {
         commitNumber(e.target);
-      } else if (id === 'today-date-picker' && e.target.value) {
+      } else if (id === 'today-date-picker' && isWholeDate(e.target)) {
         var picked = e.target.value > state.today ? state.today : e.target.value;
         state.selectedDate = picked;
         state.weekAnchorDate = picked;
@@ -240,8 +244,6 @@
       } else if (id === 'impact-lag-select') {
         state.impactLag = Number(e.target.value);
         render();
-
-        adapter.savePrefs(prefs);
       } else if (id === 'pref-theme') {
         applyTheme(e.target.value);
         adapter.savePrefs(prefs);

@@ -151,9 +151,13 @@
     var now = new Date().toISOString();
     var order = {};
     state.phoneStep = Boolean(phone) && state.picker.first;
+    // Added by another device while the choice was open.
+    state.configItems.forEach(function (v) {
+      if (!state.picker.items.some(function (x) { return x.item_id === v.item_id; })) state.picker.items.push(v);
+    });
     state.configItems = state.picker.items.filter(function (v) {
-      // A suggestion that was never used is not a hidden item: it stays a suggestion.
-      return v.active || (before[v.item_id] && itemHasData(v.item_id));
+      // A suggestion that was never used is not a hidden item: it stays a suggestion. One written by hand is not lost.
+      return v.active || (before[v.item_id] && (itemHasData(v.item_id) || !Seed.nameOf(v.item_id)));
     });
     state.configItems.forEach(function (v) {
       order[v.block] = (order[v.block] || 0) + 1;

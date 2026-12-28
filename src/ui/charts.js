@@ -18,6 +18,10 @@
     return root.TrackerI18n.tr(text, params);
   }
 
+  function trn(n, one, many, params) {
+    return root.TrackerI18n.trn(n, one, many, params);
+  }
+
   function decimal(value) {
     return root.TrackerI18n.decimal(value);
   }
@@ -459,7 +463,7 @@
       var isBest = bestDow && bestDow.dowIndex === w.dowIndex;
       return (
         '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + col + '">' +
-        '<title>' + esc(tr('{day}: average {avg} ({n} days)', { day: tr(w.label), avg: decimal(w.avg.toFixed(2)), n: w.count })) + '</title></rect>' +
+        '<title>' + esc(tr('{day}: average {avg} ({days})', { day: tr(w.label), avg: decimal(w.avg.toFixed(2)), days: trn(w.count, '{n} day', '{n} days') })) + '</title></rect>' +
         '<text x="' + cx.toFixed(1) + '" y="' + (y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">' + decimal(w.avg.toFixed(1)) + (isBest ? ' ★' : '') + '</text>' +
         label
       );
@@ -539,7 +543,7 @@
           : g.level >= 3 ? plotH : g.level === 2 ? plotH * 0.68 : plotH * 0.42;
         markers.push(
           '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (padT + plotH - bandH).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bandH.toFixed(1) + '" rx="3" fill="var(--mood-2)" opacity="0.34">' +
-          '<title>' + esc(whenText(g.date, size) + ': ' + (size > 1 ? tr('{n} days of {total}', { n: g.times, total: g.total }) : max === 1 ? '✓' : g.level + ' / ' + (max || 3))) + '</title></rect>'
+          '<title>' + esc(whenText(g.date, size) + ': ' + (size > 1 ? trn(g.times, '{n} day out of {total}', '{n} days out of {total}', { total: g.total }) : max === 1 ? '✓' : g.level + ' / ' + (max || 3))) + '</title></rect>'
         );
       }
 

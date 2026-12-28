@@ -6,6 +6,9 @@
     state.dailyCore = data.dailyCore;
     state.dailyLog = data.dailyLog;
     rebuildMaps();
+    // Deleted in the meantime on another device or in another tab: there is nothing left to choose about it.
+    var shown = state.itemMenu || (state.scalePick || {}).id || (state.modalItem || {}).item_id;
+    if (shown && !getItemById(shown)) closeModal();
     render();
   }
 

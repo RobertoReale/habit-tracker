@@ -79,34 +79,29 @@ test('Local dates and resolveDateRange have no UTC shift', function () {
 });
 
 test('Mood stats: timeline, counts, weekdays, stability and often together', function () {
+  var twoWeeks = analytics.listDatesBetween('2026-12-10', '2026-12-23');
+  function rated(toMood) {
+    return analytics.buildMaps(twoWeeks.map(function (d, i) { return { date: d, mood: toMood(i) }; }), []);
+  }
+
   // Constant mood = stability 100
-  var coreConst = [
-    { date: '2026-12-21', mood: 4 },
-    { date: '2026-12-22', mood: 4 },
-    { date: '2026-12-23', mood: 4 }
-  ];
-  var mConst = analytics.buildMaps(coreConst, []);
-  var stabConst = analytics.computeMoodStability(['2026-12-21', '2026-12-22', '2026-12-23'], [], mConst.coreMap);
+  var stabConst = analytics.computeMoodStability(twoWeeks, [], rated(function () { return 4; }).coreMap);
   assert.equal(stabConst.hasEnoughData, true);
   assert.equal(stabConst.score, 100);
   assert.equal(stabConst.bandLabel, 'Very stable');
 
   // Mood swinging 1 <-> 5 = low stability
-  var coreSwing = [
-    { date: '2026-12-20', mood: 1 },
-    { date: '2026-12-21', mood: 5 },
-    { date: '2026-12-22', mood: 1 },
-    { date: '2026-12-23', mood: 5 }
-  ];
-  var mSwing = analytics.buildMaps(coreSwing, []);
-  var stabSwing = analytics.computeMoodStability(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'], [], mSwing.coreMap);
+  var mSwing = rated(function (i) { return i % 2 ? 5 : 1; });
+  var stabSwing = analytics.computeMoodStability(twoWeeks, [], mSwing.coreMap);
   assert.equal(stabSwing.hasEnoughData, true);
   assert.ok(stabSwing.score < 20, 'low stability on maximum swing: ' + stabSwing.score);
 
-  // < 3 days => empty state
-  var stabFew = analytics.computeMoodStability(['2026-12-22', '2026-12-23'], [], mSwing.coreMap);
+  // Less than two weeks: no verdict, and in a short period the way to get one is to choose a longer one
+  var stabFew = analytics.computeMoodStability(twoWeeks.slice(1), [], mSwing.coreMap);
   assert.equal(stabFew.hasEnoughData, false);
   assert.equal(stabFew.missingDays, 1);
+  assert.match(stabFew.explanation, /longer period/);
+  assert.doesNotMatch(analytics.computeMoodStability(analytics.listDatesBetween('2026-12-11', '2027-01-09'), [], mSwing.coreMap).explanation, /longer period/);
 
   // 30-day demo: full check
   var demo = seed.generateDemoDataset('2026-12-23', 30);
@@ -507,13 +502,60 @@ test('A new or archived item is only evaluated on the days it was tracked', func
 });
 
 test('Stability ignores gaps: two distant days are not a swing', function () {
-  var core = [
-    { date: '2026-12-01', mood: 1 }, { date: '2026-12-02', mood: 1 },
-    { date: '2026-12-10', mood: 5 }, { date: '2026-12-11', mood: 5 }
-  ];
-  var maps = analytics.buildMaps(core, []);
-  var res = analytics.computeMoodStability(analytics.listDatesBetween('2026-12-01', '2026-12-11'), [], maps.coreMap);
+  function days(from, to, mood) {
+    return analytics.listDatesBetween(from, to).map(function (d) { return { date: d, mood: mood }; });
+  }
+  var maps = analytics.buildMaps(days('2026-12-01', '2026-12-07', 1).concat(days('2026-12-15', '2026-12-21', 5)), []);
+  var res = analytics.computeMoodStability(analytics.listDatesBetween('2026-12-01', '2026-12-21'), [], maps.coreMap);
+  assert.equal(res.hasEnoughData, true);
   assert.equal(res.madStep, 0);
+});
+
+test('Best and lowest day: only with 3 moods for each weekday, and never one of two that are the same', function () {
+  function best(moods) { // week after week from a Monday
+    var core = moods.map(function (m, i) { return { date: analytics.addDays('2026-11-02', i), mood: m }; });
+    var dates = core.map(function (c) { return c.date; });
+    var res = analytics.computeWeekdayMoods(dates, analytics.buildMaps(core, []).coreMap);
+    return [res.bestDow && res.bestDow.label, res.worstDow && res.worstDow.label, res.isTooEarly];
+  }
+  var week = [3, 3, 3, 2, 2, 2, 5];
+  assert.deepEqual(best(week), [null, null, true], 'one Sunday is not a habit of Sundays');
+  assert.deepEqual(best(week.concat(week)), [null, null, true]);
+  assert.deepEqual(best(week.concat(week, week)), ['Sun', null, false], 'Thursday, Friday and Saturday are the same');
+  assert.deepEqual(best([3, 3, 3, 2, 1, 2, 5, 3, 3, 3, 2, 1, 2, 5, 3, 3, 3, 2, 1, 2, 5]), ['Sun', 'Fri', false]);
+  assert.deepEqual(best(Array(21).fill(4)), [null, null, false], 'all the same');
+});
+
+test('Often together and the days of a symptom wait for at least 3 times', function () {
+  var cfg = seed.cloneInitialConfigItems();
+  var symptom = cfg.find(function (v) { return v.block === 'symptoms' && !v.parent_id; });
+  symptom.active = true;
+  var dates = analytics.listDatesBetween('2026-11-02', '2026-11-22');
+  function report(count) {
+    var some = dates.slice(0, count);
+    var maps = analytics.buildMaps(
+      some.map(function (d) { return { date: d, mood: 4, symptom_time: analytics.getWeekdayIndexMondayFirst(d) === 1 ? 'evening' : '' }; }),
+      some.filter(function (d) { return analytics.getWeekdayIndexMondayFirst(d) === 1; }).map(function (d) { return { date: d, item_id: symptom.item_id, value: 1 }; })
+    );
+    return {
+      often: analytics.computeOftenTogether(dates, 4, cfg, maps.coreMap, maps.logMap, false).hasEnoughData,
+      focus: analytics.computeFocusReport(symptom.item_id, dates, cfg, maps.coreMap, maps.logMap, false)
+    };
+  }
+  assert.equal(report(2).often, false);
+  assert.equal(report(3).often, true);
+  assert.equal(report(7).focus.peakWeekday, null);
+  assert.equal(report(7).focus.peakTimeOfDay, null);
+  assert.equal(report(21).focus.peakWeekday.label, 'Tue');
+  assert.equal(report(21).focus.peakTimeOfDay.key, 'evening');
+});
+
+test('A day filled in and emptied again is not a day, one with automatic values only is', function () {
+  var maps = analytics.buildMaps([
+    { date: '2020-01-03', mood: '', sleep_hours: '', screen_hours: '', note: '' }, { date: '2026-12-01', sleep_hours: 7 }, { date: '2026-12-03', mood: 3 }
+  ], [{ date: '2026-12-02', item_id: 'met_steps', value: 5 }]);
+  maps.logMap['2021-05-05'] = {};
+  assert.deepEqual(analytics.datesWithData(maps.coreMap, maps.logMap), ['2026-12-01', '2026-12-02', '2026-12-03']);
 });
 
 test('Backup: rejects unrelated files and cleans invalid values', function () {

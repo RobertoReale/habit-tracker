@@ -64,6 +64,7 @@
     prefs.toured = !isBack;
     adapter.savePrefs(prefs);
     state.gridMonthYM = state.today.slice(0, 7);
+    state.gridBlockFilter = 'habits';
     state.activeTab = 'today';
     leaveDemo();
     window.scrollTo(0, 0);

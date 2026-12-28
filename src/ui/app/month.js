@@ -171,7 +171,7 @@
       '<div class="toolbar-group grid-month">' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="grid-shift-month" data-delta="-1" aria-label="' + tr('Previous month') + '">‹</button>' +
       '<strong style="font-size:16px;min-width:140px;text-align:center;">' + esc(capitalize(monthYear(bounds.ym))) + '</strong>' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="grid-shift-month" data-delta="1" aria-label="' + tr('Next month') + '">›</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="grid-shift-month" data-delta="1" aria-label="' + tr('Next month') + '"' + (bounds.ym >= state.today.slice(0, 7) ? ' disabled' : '') + '>›</button>' +
       '<button type="button" class="btn btn-sm' + (isCurrentMonth ? ' is-current' : '') + '" data-action="grid-current-month">' + tr('This month') + '</button>' +
       '</div>' +
       '<div class="toolbar-group">' +

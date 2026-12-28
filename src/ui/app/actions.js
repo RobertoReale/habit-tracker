@@ -33,7 +33,8 @@
       var metricPatch = {};
       var metricId = el.getAttribute('data-id');
       var metricNow = Analytics.loggedNumber(dayLog[metricId]);
-      var metricNext = (metricNow || 0) + Number(el.getAttribute('data-delta'));
+      // 2.2 - 1 is 1.2000000000000002 for a computer, which would be over a limit of 1.2.
+      var metricNext = Math.round(((metricNow || 0) + Number(el.getAttribute('data-delta'))) * 1000) / 1000;
       // Below zero there is only "no answer", unless there was none: then the first tap on − is the quick way to say zero.
       metricPatch[metricId] = Analytics.numberToLog(metricNext >= 0 ? metricNext : metricNow === 0 ? '' : 0);
       setLogValues(ymd, metricPatch, null);
@@ -156,6 +157,8 @@
         subPatch[pId] = 1;
       }
       setLogValues(ymd, subPatch, kCur === 0 ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'all-calm-today' && core.no_symptoms_confirmed && symptomsOf(ymd).length === 0) {
+      setCoreFields(ymd, { no_symptoms_confirmed: false }); // tapped by mistake: tapped again it is taken back
     } else if (action === 'all-calm-today') {
       var calmPatch = {};
       state.configItems.forEach(function (v) {
@@ -220,7 +223,12 @@
       render();
     } else if (action === 'toggle-more') {
       var moreKey = el.getAttribute('data-key');
-      state.expanded[moreKey] = !state.expanded[moreKey];
+      if (moreKey === 'moodCharts') { // like the optional part of Today, it stays as it was left
+        prefs.moodMore = !prefs.moodMore;
+        adapter.savePrefs(prefs);
+      } else {
+        state.expanded[moreKey] = !state.expanded[moreKey];
+      }
       render();
     } else if (action === 'stats-more') {
       state.statsMoreOpen = !state.statsMoreOpen;

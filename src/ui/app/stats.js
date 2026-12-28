@@ -1,6 +1,6 @@
   /* ================= VIEW 3: STATS & REPORTS ================= */
   function renderStatsView() {
-    var allDataDates = Object.keys(Object.assign({}, state.coreMap, state.logMap));
+    var allDataDates = Analytics.datesWithData(state.coreMap, state.logMap);
     var range = Analytics.resolveDateRange(state.statsPeriod, state.today, state.gridMonthYM, allDataDates);
     // Current month and year: future days would squash the charts.
     var pastDates = range.dates.filter(function (d) { return d <= state.today; });
@@ -75,7 +75,7 @@
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: withUnit(Math.abs(diff), r.unit) })) + '</small></div></div>' +
         (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, r.unit, isPhone()), 'num:' + r.id) : '') +
         '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + '</div>' +
-        (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + tr('{n} of {total} days', { n: r.goalDays, total: r.count }) + '</strong></div>' : '') +
+        (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + trn(r.goalDays, '{n} day out of {total}', '{n} days out of {total}', { total: r.count }) + '</strong></div>' : '') +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
       );
@@ -180,8 +180,8 @@
       '<div class="kpi-row">' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Other days') + '</div><div class="kpi-val" style="color:var(--positive);">' + rep.calmDaysCount + '</div></div>' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Most frequent time of day') + '</div><div class="kpi-val">' + (rep.peakTimeOfDay ? esc(tr(rep.peakTimeOfDay.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakTimeOfDay ? tr('{pct}% of timed episodes', { pct: rep.peakTimeOfDay.pct }) : tr('Use Morning/Afternoon/Evening')) + '</div></div>' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Most sensitive day') + '</div><div class="kpi-val">' + (rep.peakWeekday ? esc(tr(rep.peakWeekday.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakWeekday ? trn(rep.peakWeekday.episodeCount, '{n} episode ({pct}%)', '{n} episodes ({pct}%)', { pct: rep.peakWeekday.episodePct }) : tr('No episodes')) + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Most frequent time of day') + '</div><div class="kpi-val">' + (rep.peakTimeOfDay ? esc(tr(rep.peakTimeOfDay.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakTimeOfDay ? tr('{pct}% of timed episodes', { pct: rep.peakTimeOfDay.pct }) : rep.timeOfDay.some(function (t) { return t.count > 0; }) ? tr('Not clear yet') : tr('Use Morning/Afternoon/Evening')) + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Most sensitive day') + '</div><div class="kpi-val">' + (rep.peakWeekday ? esc(tr(rep.peakWeekday.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakWeekday ? trn(rep.peakWeekday.episodeCount, '{n} episode ({pct}%)', '{n} episodes ({pct}%)', { pct: rep.peakWeekday.episodePct }) : tr('Not clear yet')) + '</div></div>' +
       '</div>';
 
     var timeBars = rep.timeOfDay.map(function (t) {
@@ -232,7 +232,7 @@
             '<div class="progress-track"><div class="progress-fill positive" style="width:' + Math.min(100, pf.effect * 200).toFixed(1) + '%;"></div></div>' +
             '<div class="impact-meta">' +
             '<span>' + tr('Average level <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(pf.meanWith, 1), b: num(pf.meanWithout, 1) }) + '</span>' +
-            '<span>' + tr('{a} days with, {b} without', { a: pf.nWith, b: pf.nWithout }) + '</span>' +
+            '<span>' + tr('{days} with, {b} without', { days: trn(pf.nWith, '{n} day', '{n} days'), b: pf.nWithout }) + '</span>' +
             '</div>' +
             '</div>'
           );
@@ -321,7 +321,7 @@
       '<strong>' + year + '</strong>' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="year-shift" data-shift="1" aria-label="' + tr('Next year') + '"' + (year >= thisYear ? ' disabled' : '') + '>›</button>' +
       '</div></div>' +
-      '<div class="tip-area"><div class="year-grid" role="img" aria-label="' + tr('Mood in {year}: {n} days logged', { year: year, n: count }) + '">' + rows + '</div>' +
+      '<div class="tip-area"><div class="year-grid" role="img" aria-label="' + tr('Mood in {year}, days logged: {n}', { year: year, n: count }) + '">' + rows + '</div>' +
       (count > 0 ? '<div class="chart-foot"><div class="chart-tip hint" aria-live="polite">' + tr('Tap a colored day to read it') + '</div>' + exportButton('year:' + year) + '</div>' : '<div class="chart-tip"></div>') + '</div>' +
       '<div class="year-legend">' + Seed.MOOD_LEVELS.map(function (l) {
         return '<span><i style="background:' + l.color + '"></i>' + esc(tr(l.label)) + '</span>';
@@ -394,9 +394,9 @@
       ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
       : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone()), 'mood') +
         (highlightItem && timeline.highlightedCount > 0
-          ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({n} days): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
+          ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({days}): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
               name: esc(highlightItem.name),
-              n: timeline.highlightedCount,
+              days: trn(timeline.highlightedCount, '{n} day', '{n} days'),
               a: timeline.avgHighlighted !== null ? num(timeline.avgHighlighted, 2) : '—',
               b: timeline.avgNonHighlighted !== null ? num(timeline.avgNonHighlighted, 2) : '—'
             }) + '</div>'
@@ -422,9 +422,7 @@
       '</section>';
 
     // 2. Mood count
-    var countsContent = !counts.hasEnoughData
-      ? renderEmptyBanner(counts.missingDays)
-      : '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;">' +
+    var countsContent = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;">' +
         '<div class="mood-arc">' + Charts.renderMoodArcSvg(counts.levels, counts.total) + '</div>' +
         '<div class="mood-row" style="width:100%;margin-bottom:0;">' +
         counts.levels.slice().reverse().map(function (lvl) {
@@ -445,10 +443,10 @@
       ? renderEmptyBanner(weekday.missingDays)
       : '<div class="svg-chart-wrap">' + Charts.renderWeekdayBarsSvg(weekday.weekdays, weekday.bestDow) + '</div>' +
         '<div class="card-subtitle" style="margin-top:6px;">' +
-        (weekday.bestDow ? tr('Best day') + ': <strong>' + esc(tr(weekday.bestDow.label)) + '</strong> (' + num(weekday.bestDow.avg, 2) + ')' : '') +
-        (weekday.worstDow && weekday.bestDow && weekday.worstDow.dowIndex !== weekday.bestDow.dowIndex
-          ? ' · ' + tr('Lowest') + ': <strong>' + esc(tr(weekday.worstDow.label)) + '</strong> (' + num(weekday.worstDow.avg, 2) + ')'
-          : '') +
+        (weekday.isTooEarly ? tr('The best day appears when at least two weekdays have 3 moods each.')
+          : [[tr('Best day'), weekday.bestDow], [tr('Lowest'), weekday.worstDow]].filter(function (x) { return x[1]; }).map(function (x) {
+              return x[0] + ': <strong>' + esc(tr(x[1].label)) + '</strong> (' + num(x[1].avg, 2) + ')';
+            }).join(' · ')) +
         '</div>' + '<div class="chart-foot">' + exportButton('weekday') + '</div>';
 
     // 4. Mood stability (0-100)
@@ -483,7 +481,7 @@
     });
     var thisWeek = Analytics.listDatesBetween(Analytics.getWeekMonday(state.today), state.today);
     Analytics.computeNumbersReport(thisWeek, [], state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden).rows.forEach(function (r) {
-      if (r.goal) goalLines.push(goalLine(r.name + ' (' + goalText(getItemById(r.id), r.goal) + ')', tr('{n} of {total} days', { n: r.goalDays, total: r.count }), Math.round(r.goalDays / r.count * 100), r.goalDays === r.count, false));
+      if (r.goal) goalLines.push(goalLine(r.name + ' (' + goalText(getItemById(r.id), r.goal) + ')', trn(r.goalDays, '{n} day out of {total}', '{n} days out of {total}', { total: r.count }), Math.round(r.goalDays / r.count * 100), r.goalDays === r.count, false));
     });
     var goalsHtml = goalLines.join('');
 
@@ -510,7 +508,8 @@
     }).join('');
 
     var oftenList = !often.hasEnoughData
-      ? '<div class="empty-chart-box" style="margin-top:10px;">' + tr('No days with this mood in the selected period.') + '</div>'
+      ? '<div class="empty-chart-box" style="margin-top:10px;">' + (often.totalMoodDays === 0 ? tr('No days with this mood in the selected period.')
+        : tr('It takes at least 3 days with this mood ({n} so far in this period).', { n: often.totalMoodDays })) + '</div>'
       : often.items.length === 0
       ? '<div class="card-subtitle" style="margin-top:10px;">' + tr('No activity or symptom logged on these days.') + '</div>'
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
@@ -520,7 +519,7 @@
         }).join('') +
         '</div>';
 
-    var moreCharts = Boolean(state.expanded.moodCharts);
+    var moreCharts = Boolean(prefs.moodMore);
     // Whoever rates few of the days came for the habits.
     var loggedDays = range.dates.filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); });
     var ratedDays = loggedDays.filter(function (d) { return Analytics.hasValue((state.coreMap[d] || {}).mood); });
@@ -534,19 +533,20 @@
       '</div>';
     var html =
       renderSummaryCard(range, actRes, hasMood) +
-      (habitsFirst ? habitsRow + timelineCard : timelineCard + habitsRow) +
-      (hasMood ? renderYearCard() : '');
+      (habitsFirst ? habitsRow + timelineCard : timelineCard + habitsRow);
     if (!hasMood) return html;
     html +=
-      '<button type="button" class="more-toggle" data-action="toggle-more" data-key="moodCharts" aria-expanded="' + moreCharts + '"><span><strong>' + tr('More about mood') + '</strong><small>' + tr('Count, weekdays, stability, what comes with it') + '</small></span><i aria-hidden="true">' + (moreCharts ? '▴' : '▾') + '</i></button>';
+      (counts.hasEnoughData
+        ? '<div class="stats-grid-2">' +
+          '<section class="card" id="mood-count"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Mood count') + '</h3>' + countsContent + '</section>' +
+          '<section class="card" id="mood-weekday"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Average mood by weekday') + '</h3>' + weekdayContent + '</section>' +
+          '</div>'
+        : '') +
+      renderYearCard() +
+      '<button type="button" class="more-toggle" data-action="toggle-more" data-key="moodCharts" aria-expanded="' + moreCharts + '"><span><strong>' + tr('More about mood') + '</strong><small>' + tr('How steady it is, and what comes with it') + '</small></span><i aria-hidden="true">' + (moreCharts ? '▴' : '▾') + '</i></button>';
     if (!moreCharts) return html;
     return (
       html +
-      '<div class="stats-grid-2">' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Mood count') + '</h3>' + countsContent + '</section>' +
-      '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Average mood by weekday') + '</h3>' + weekdayContent + '</section>' +
-      '</div>' +
-
       '<div class="stats-grid-2">' +
       '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Mood stability') + '</h3>' + stabilityContent + '</section>' +
       '<section class="card"><h3 class="card-title" style="margin-bottom:8px;">' + tr('Often together') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('What comes up most often when you feel') + ':</div><div class="toolbar-group">' + oftenButtons + '</div>' + oftenList + '</section>' +
@@ -632,7 +632,7 @@
             '<div class="diverge-track"><div class="diverge-center"></div><div class="diverge-fill ' + colorCls + '" style="' + fillStyle + '"></div></div>' +
             '<div class="impact-meta">' +
             '<span>' + tr('Average <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1) }) + '</span>' +
-            '<span>' + tr('{a} days with, {b} without', { a: f.nWith, b: f.nWithout }) + '</span>' +
+            '<span>' + tr('{days} with, {b} without', { days: trn(f.nWith, '{n} day', '{n} days'), b: f.nWithout }) + '</span>' +
             '</div>' +
             '</div>'
           );
@@ -669,12 +669,16 @@
   }
 
   function renderWeeklyCard() {
+    function versusLastWeek(diff, toText) {
+      if (diff === null) return '';
+      return Math.abs(diff) < 0.05 ? tr('same as before') : tr('{diff} vs last week', { diff: (diff > 0 ? '+' : '−') + toText(Math.abs(diff)) });
+    }
     var weekly = Analytics.computeWeeklyReport(state.reportWeekMonday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
 
     // Only the boxes with something to say.
     var boxes =
-      (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 1) + '</div><div class="kpi-sub">' + (weekly.deltaMood !== null ? tr('{diff} vs last week', { diff: (weekly.deltaMood >= 0 ? '+' : '−') + num(Math.abs(weekly.deltaMood), 1) }) : tr('First period')) + '</div></div>') +
-      (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + (weekly.deltaSleep !== null ? tr('{diff} vs last week', { diff: (weekly.deltaSleep >= 0 ? '+' : '−') + formatDuration(Math.abs(weekly.deltaSleep)) }) : tr('First period')) + '</div></div>') +
+      (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 1) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaMood, function (v) { return num(v, 1); }) + '</div></div>') +
+      (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaSleep, formatDuration) + '</div></div>') +
       (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
     var weeklyBody = !weekly.hasEnoughData
       ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.'))

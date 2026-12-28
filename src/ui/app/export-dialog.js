@@ -38,7 +38,7 @@
     var x = state.exporting;
     var range = x.period === 'custom' && x.from && x.to
       ? Analytics.customDateRange(x.from, x.to)
-      : Analytics.resolveDateRange(x.period, state.today, state.gridMonthYM, Object.keys(Object.assign({}, state.coreMap, state.logMap)));
+      : Analytics.resolveDateRange(x.period, state.today, state.gridMonthYM, Analytics.datesWithData(state.coreMap, state.logMap));
     var dates = range.dates.filter(function (d) { return d <= state.today; });
     var isOne = x.format === 'picture' && x.chart !== 'all';
     return {
@@ -96,7 +96,9 @@
       ['csv', tr('Raw data'), 'CSV', tr('For other programs')]
     ];
     var what = exportWhat();
-    var hasDays = what.dates.some(function (d) { return state.coreMap[d] || state.logMap[d]; });
+    var filled = Analytics.datesWithData(state.coreMap, state.logMap);
+    var count = what.dates.filter(function (d) { return filled.indexOf(d) !== -1; }).length;
+    var hasDays = count > 0;
     var list = x.format === 'picture' ? Exporter.charts(Object.assign({}, what, { symptoms: true, wholeYears: true })) : [];
     if (x.chart !== 'all' && x.format === 'picture' && !list.some(function (c) { return c.id === x.chart; })) {
       if (list.length === 0) hasDays = false;
@@ -116,7 +118,6 @@
       (x.format !== 'picture' && Analytics.findNotes(state.dailyCore, '').length > 0 ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
       (state.configItems.some(function (v) { return !v.active; }) ? tick('hidden', tr('Hidden items')) : '');
 
-    var count = !hasDays ? 0 : what.dates.filter(function (d) { return state.coreMap[d] || state.logMap[d]; }).length;
     var about = !hasDays ? tr('Nothing logged in this period.')
       : x.format === 'report' ? tr('A window for printing opens: to get a file, choose “Save as PDF” there.')
       : x.format === 'sheet' ? trn(count, '{n} day. Four sheets: days, items, months and a guide to the numbers.', '{n} days. Four sheets: days, items, months and a guide to the numbers.')
@@ -144,7 +145,7 @@
         ], x.period) + '</select></div>' +
         (x.period === 'custom'
           ? '<div class="export-dates">' + [['from', tr('From')], ['to', tr('To')]].map(function (d) {
-              return '<div class="form-field"><label for="export-' + d[0] + '">' + d[1] + '</label><input type="date" class="text-input" id="export-' + d[0] + '" data-export="' + d[0] + '" max="' + state.today + '" value="' + esc(x[d[0]]) + '" /></div>';
+              return '<div class="form-field"><label for="export-' + d[0] + '">' + d[1] + '</label><input type="date" class="text-input" id="export-' + d[0] + '" data-export="' + d[0] + '" min="' + FIRST_DAY + '" max="' + state.today + '" value="' + esc(x[d[0]]) + '" /></div>';
             }).join('') + '</div>'
           : '')) +
       (ticks ? '<div class="export-ticks" role="group" aria-label="' + tr('Include') + '"><strong>' + tr('Include') + '</strong>' + ticks + '</div>' : '') +
@@ -197,6 +198,7 @@
     }
     x[name] = value;
     x.done = '';
+    x.turn = (x.turn || 0) + 1; // the picture still being drawn is not wanted any more
     state.exportChoices = { symptoms: x.symptoms, notes: x.notes };
     renderModal();
   }
