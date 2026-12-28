@@ -8,7 +8,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { siteFiles } = require('../../scripts/build-site.js');
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
 const PORT = Number(process.argv[2]);
 const at = (port) => 'http://127.0.0.1:' + port + '/';
 

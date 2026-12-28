@@ -8,20 +8,32 @@
 'use strict';
 
 const CACHE = 'habit-tracker-page';
+const ASSETS = 'habit-tracker-assets';
 const PAGE = self.registration.scope;
 const PATIENCE_MS = 4000;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(PAGE)));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.add(PAGE))
+      .then(() => caches.open(ASSETS).then((cache) => cache.addAll([PAGE + 'manifest.webmanifest', PAGE + 'icon.svg'])).catch(() => {}))
+  );
 });
 
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (event) => {
   const address = event.request.url.split(/[?#]/)[0];
-  if (event.request.mode !== 'navigate' || (address !== PAGE && address !== PAGE + 'index.html')) return;
-  event.respondWith(openPage(event));
+  if (event.request.mode === 'navigate' && (address === PAGE || address === PAGE + 'index.html')) {
+    event.respondWith(openPage(event));
+  } else if (address === PAGE + 'manifest.webmanifest' || address === PAGE + 'icon.svg') {
+    event.respondWith(
+      fetch(event.request).then(async (answer) => {
+        if (answer.ok) await (await caches.open(ASSETS)).put(address, answer.clone());
+        return answer;
+      }).catch(() => caches.open(ASSETS).then((cache) => cache.match(address)).then((kept) => kept || Response.error()))
+    );
+  }
 });
 
 async function openPage(event) {

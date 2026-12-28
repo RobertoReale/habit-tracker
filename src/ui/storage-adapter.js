@@ -275,7 +275,7 @@
    * The answers given in the notification of the Android app, [{ day, what: 'mood' or an item, value, time }], each
    * at the time it was given: what was changed later, here or on another device, stays.
    */
-  function applyAnswers(db, answers) {
+  function applyAnswers(db, answers, seen) {
     answers.forEach(function (a) {
       var iso = new Date(a.time).toISOString();
       if (a.what === 'mood') {
@@ -284,7 +284,9 @@
           rec = emptyCore(a.day);
           db.dailyCore.push(rec);
         }
-        if (rec.mood && rec.updated_at > iso) return;
+        var moodEntry = seen && seen['day|' + a.day + '|mood'];
+        var moodUpdated = moodEntry && moodEntry[0] > 1e6 && rec.mood === moodEntry[1] ? new Date(moodEntry[0]).toISOString() : rec.updated_at;
+        if (rec.mood && moodUpdated > iso) return;
         rec.mood = a.value;
         if (rec.updated_at < iso) rec.updated_at = iso;
         return;
@@ -795,7 +797,7 @@
       /** See applyAnswers. False when they are not saved: they have to be kept. */
       takeAnswers: function (answers) {
         var db = readJson(LOCAL_DB_KEY, null);
-        return isValidDb(db) && writeDays(applyAnswers(db, answers));
+        return isValidDb(db) && writeDays(applyAnswers(db, answers, readJson(SEEN_KEY, null)));
       },
       onLocalChange: function (cb) {
         changeListener = cb;

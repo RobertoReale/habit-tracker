@@ -61,6 +61,7 @@
     logMap: {},
     modalItem: null,
     scalePick: null,
+    numberPick: null,
     itemMenu: '',
     pausing: '',
     restoring: null,
@@ -107,6 +108,8 @@
     var isDark = typeof info.dark === 'boolean' ? info.dark : darkQuery.matches;
     var shown = prefs.theme === 'auto' ? (isDark ? 'dark' : 'light') : prefs.theme;
     document.documentElement.setAttribute('data-theme', shown);
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', shown === 'light' ? '#f3f5f9' : '#1b202b');
     if (phone) phone.look(shown);
   }
 

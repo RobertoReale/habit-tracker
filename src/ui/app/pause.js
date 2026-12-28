@@ -8,6 +8,10 @@
   /** From which day to which, also in the past: often one knows it was a pause only afterwards. */
   function renderPause(rootEl) {
     var item = getItemById(state.pausing);
+    if (!item) {
+      closeModal();
+      return;
+    }
     var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
     rootEl.innerHTML =

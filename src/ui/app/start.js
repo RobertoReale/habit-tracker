@@ -29,7 +29,9 @@
   /** What the Android app left in the address. It waits for the first good load, so it is never lost. */
   function takePhoneValues() {
     if (!phoneValues || state.demo || state.picker) return;
-    var missing = Analytics.phoneItemsToAdd(phoneValues, state.today, state.configItems);
+    var calToday = Analytics.formatYMD(new Date());
+    var phoneToday = calToday > state.today ? calToday : state.today;
+    var missing = Analytics.phoneItemsToAdd(phoneValues, phoneToday, state.configItems);
     if (missing.length > 0) {
       missing.forEach(function (id) {
         var v = Seed.itemOf(id);
@@ -40,7 +42,7 @@
       adapter.saveConfigItems(state.configItems);
       render();
     }
-    var byDate = Analytics.parsePhoneValues(phoneValues, state.today, state.configItems, state.coreMap);
+    var byDate = Analytics.parsePhoneValues(phoneValues, phoneToday, state.configItems, state.coreMap);
     phoneValues = '';
     adapter.clearHandoff();
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));

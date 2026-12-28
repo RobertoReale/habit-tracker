@@ -24,7 +24,11 @@ function siteFiles(newPage, oldPage) {
   const old = filesOf('site-old');
   // A page left open asks for it, to say that there is a new version.
   page['version.txt'] = old['version.txt'] = Buffer.from(pkg.version + '\n');
-  page['index.html'] = fs.readFileSync(path.join(ROOT, 'dist/tracker.html'));
+  page['index.html'] = Buffer.from(
+    fs.readFileSync(path.join(ROOT, 'dist/tracker.html'), 'utf8')
+      .replace('</head>', '  <link rel="manifest" href="manifest.webmanifest" />\n</head>'),
+    'utf8'
+  );
   old['apple-touch-icon.png'] = page['apple-touch-icon.png'];
 
   const pack = fs.readFileSync(path.join(ROOT, 'src/core/pack.js'), 'utf8');

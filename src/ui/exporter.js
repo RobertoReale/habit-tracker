@@ -127,7 +127,7 @@
   }
 
   function symptoms(what) {
-    return Analytics.computeSymptomsReport(what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
+    return Analytics.computeSymptomsReport(what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden, what.today);
   }
 
   /* ================= PICTURES ================= */
@@ -286,7 +286,7 @@
   function linksTable(what) {
     var factors = Analytics.computeImpacts({
       dates: what.dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0,
-      configItems: what.configItems, coreMap: what.coreMap, logMap: what.logMap, includeHidden: what.includeHidden
+      configItems: what.configItems, coreMap: what.coreMap, logMap: what.logMap, includeHidden: what.includeHidden, today: what.today
     }).factors.filter(function (f) {
       return f.isClear && !f.lowSample && f.isImprovement !== null && (what.symptoms || f.category !== 'symptoms');
     });
@@ -315,7 +315,7 @@
 
   function episodesTable(what) {
     if (!what.focus) return '';
-    var found = Analytics.computeFocusReport(what.focus.item_id, what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden).episodesLog || [];
+    var found = Analytics.computeFocusReport(what.focus.item_id, what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden, what.today).episodesLog || [];
     if (found.length === 0) return '';
     return table([tr('Date'), tr('Intensity'), tr('When'), tr('Sleep'), what.notes ? tr('Notes and details') : tr('Details')], found.slice(0, MOST_EPISODES).map(function (ep) {
       var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
@@ -338,7 +338,7 @@
     var pick = function (ids) { return ids.map(function (id) { return byId[id] ? figure(byId[id]) : ''; }).join(''); };
     var logged = dates.filter(function (d) { return Analytics.isCheckinDay(d, what.coreMap, what.logMap); }).length;
     var mood = Analytics.computeMoodCounts(dates, what.coreMap);
-    var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap);
+    var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
     var done = habits(what);
     var sym = what.symptoms ? symptoms(what) : null;
     var found = sym ? sym.breakdown.filter(function (b) { return b.daysCount > 0; }) : [];
@@ -354,7 +354,7 @@
       '<div class="print-boxes">' +
       box(tr('Days logged'), logged + ' <small>' + tr('of {total}', { total: dates.length }) + '</small>') +
       box(tr('Average mood'), mood.avgMood ? num(mood.avgMood, 1) + ' <small>/ 5</small>' : '—') +
-      box(tr('Average sleep'), sleep.avgSleep ? num(sleep.avgSleep, 1) + ' <small>h</small>' : '—') +
+      box(tr('Average sleep'), sleep.avgSleep ? I18n.duration(sleep.avgSleep) : '—') +
       (found.length > 0 ? box(tr('Symptom-free days'), sym.symptomFreeDays + ' <small>(' + sym.symptomFreePct + '%)</small>') : '') +
       '</div>' +
       section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +

@@ -108,9 +108,10 @@
           }
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
+          var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
           return (
             '<td class="' + tdCls + '">' +
-            '<button type="button" class="' + btnCls + '" data-action="' + (item.block === 'metrics' ? 'open-day' : 'grid-toggle') + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
+            '<button type="button" class="' + btnCls + '" data-action="' + cellAction + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
             (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
             esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +

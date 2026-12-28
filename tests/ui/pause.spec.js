@@ -130,3 +130,20 @@ test('On a Monday the week shown is the one that is over', async ({ page }) => {
   await card.locator('[data-action=report-shift-week]').first().click();
   await expect(card).toContainText('14 Dec – 20 Dec');
 });
+
+test('A habit can be paused and resumed directly from Items', async ({ page }) => {
+  await startAt(page, '2026-12-17T20:00:00');
+  await restore(page, { configItems: [item('a'), item('b', { order: 2 })], dailyCore: [], dailyLog: [] });
+  await go(page, 'list');
+  const row = page.locator('.list-item-row[data-item=a]');
+  const openBtn = row.locator('.list-open');
+  if (await openBtn.isVisible() && await openBtn.getAttribute('aria-expanded') !== 'true') await openBtn.click();
+  await row.locator('[data-action=pause-item]').click();
+  await page.locator('#pause-form [type=submit]').click();
+  await expect(row).toContainText('on pause');
+  if (await openBtn.isVisible() && await openBtn.getAttribute('aria-expanded') !== 'true') await openBtn.click();
+  await expect(row.locator('[data-action=resume-item]')).toBeVisible();
+  await check(page, 'items on pause');
+  await row.locator('[data-action=resume-item]').click();
+  await expect(row).not.toContainText('on pause');
+});

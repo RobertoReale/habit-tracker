@@ -148,7 +148,7 @@
       if (error) error.remove();
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
-      var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
+      var max = el.id === 'sleep-input' || el.id === 'screen-input' ? 24 : 100000;
       var val = Analytics.parseHours(el.value);
       if (Number.isNaN(val) || val > max) {
         el.setAttribute('aria-invalid', 'true');
@@ -325,6 +325,11 @@
         submitPause();
         return;
       }
+      if (e.target.id === 'grid-number-form') {
+        e.preventDefault();
+        submitGridNumber();
+        return;
+      }
       if (e.target.id !== 'item-modal-form') return;
       e.preventDefault();
       var name = document.getElementById('m-name').value.trim();
@@ -334,7 +339,7 @@
       var type = document.getElementById('m-type').value;
       var limit = block === 'metrics' && type === 'number' ? document.getElementById('m-limit').value : '';
       var limitValue = limit ? Analytics.parseHours(document.getElementById('m-limit-value').value) : '';
-      if (limit && !(limitValue > 0)) {
+      if (limit && !(limitValue > 0 && limitValue <= 100000)) {
         document.getElementById('m-limit-value').setAttribute('aria-invalid', 'true');
         document.getElementById('m-limit-value').focus();
         return;

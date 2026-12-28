@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#1b202b" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <title>Habit Tracker</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23134e4a'/%3E%3Cpath d='M6 12.8l3.8 3.8L18 8' fill='none' stroke='%232dd4bf' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -7324,6 +7325,7 @@ globalThis.TRACKER_SYNC = true;
     var coreMap = p.coreMap || {};
     var logMap = p.logMap || {};
     var includeHidden = Boolean(p.includeHidden);
+    var today = p.today || todayYMD();
     var wasTracked = buildTrackedTest(configItems, logMap);
 
     function itemPredicate(itemId) {
@@ -7372,13 +7374,16 @@ globalThis.TRACKER_SYNC = true;
       if (!isCheckinDay(dOut, coreMap, logMap)) return null;
       if (outcomeTarget === 'symptom_index') {
         var sum = 0;
+        var trackedCount = 0;
         for (var si = 0; si < symptomItemsForIndex.length; si++) {
           var symItem = symptomItemsForIndex[si];
+          if (!wasTracked(symItem.item_id, dOut)) continue;
+          trackedCount++;
           var symVal = Number((logMap[dOut] && logMap[dOut][symItem.item_id]) || 0);
           // Both scales weigh the same in the index.
           sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : Math.min(scaleMax(symItem), symVal);
         }
-        return sum;
+        return trackedCount === 0 ? null : sum * (symptomItemsForIndex.length / trackedCount);
       }
       if (!wasTracked(outcomeTarget, dOut)) return null;
       var raw = Number((logMap[dOut] && logMap[dOut][outcomeTarget]) || 0);
@@ -7449,7 +7454,10 @@ globalThis.TRACKER_SYNC = true;
       .filter(function (item) { return item.item_id !== 'met_screen'; })
       .forEach(function (item) {
         if (item.input_type === 'number') {
-          addNumber(item.item_id, 'metrics', item.name, function (d) { return loggedNumber((logMap[d] || {})[item.item_id]); }, decimal);
+          addNumber(item.item_id, 'metrics', item.name, function (d) {
+            if (item.item_id === 'met_steps' && d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'item:met_steps')) return null;
+            return loggedNumber((logMap[d] || {})[item.item_id]);
+          }, decimal);
           return;
         }
         predictors.push({ id: item.item_id, label: item.name, category: 'metrics', evalDay: itemPredicate(item.item_id) });
@@ -7457,7 +7465,10 @@ globalThis.TRACKER_SYNC = true;
 
     var screenCfg = byId['met_screen'];
     if (screenCfg && (screenCfg.active || includeHidden)) {
-      var readScreen = function (d) { return coreNumber(d, 'screen_hours'); };
+      var readScreen = function (d) {
+        if (d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'screen_hours')) return null;
+        return coreNumber(d, 'screen_hours');
+      };
       if (screenCfg.input_type === 'boolean') {
         predictors.push({
           id: 'screen_bool_yes',
@@ -7620,7 +7631,7 @@ globalThis.TRACKER_SYNC = true;
     };
   }
 
-  function computeSymptomsReport(dates, configItems, coreMap, logMap, includeHidden) {
+  function computeSymptomsReport(dates, configItems, coreMap, logMap, includeHidden, today) {
     var allSymptoms = orderWithChildrenGrouped(
       getFilteredItems(configItems, {
         block: 'symptoms',
@@ -7688,7 +7699,7 @@ globalThis.TRACKER_SYNC = true;
 
     var topFactors = computeImpacts({
       dates: dates, factorCategory: 'all', outcomeTarget: 'symptom_index', lagDays: 0,
-      configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+      configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden, today: today
     }).factors.filter(function (f) { return f.isClear && f.isImprovement !== null && f.category !== 'metrics'; });
 
     return {
@@ -7703,8 +7714,8 @@ globalThis.TRACKER_SYNC = true;
     };
   }
 
-  function computeSleepReport(dates, configItems, coreMap, logMap) {
-    var mainSymptoms = getFilteredItems(configItems, { block: 'symptoms', includeChildren: false });
+  function computeSleepReport(dates, configItems, coreMap, logMap, includeHidden) {
+    var mainSymptoms = getFilteredItems(configItems, { block: 'symptoms', includeHidden: Boolean(includeHidden), includeChildren: false });
     var sleepValues = [];
     var series = [];
     var minSleep = null;
@@ -7895,7 +7906,8 @@ globalThis.TRACKER_SYNC = true;
    * Dedicated analysis of one symptom: when it shows up and what goes with it (time of day, weekdays,
    * triggers/co-occurrences, protective factors and episode log).
    */
-  function computeFocusReport(symptomId, dates, configItems, coreMap, logMap, includeHidden) {
+  function computeFocusReport(symptomId, dates, configItems, coreMap, logMap, includeHidden, today) {
+    today = today || todayYMD();
     var byId = {};
     for (var idx = 0; idx < (configItems || []).length; idx++) {
       byId[configItems[idx].item_id] = configItems[idx];
@@ -7986,6 +7998,7 @@ globalThis.TRACKER_SYNC = true;
 
     var screenCfg = byId['met_screen'];
     var screenOf = function (d) {
+      if (d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'screen_hours')) return null;
       var c = coreMap[d];
       return c && hasValue(c.screen_hours) ? Number(c.screen_hours) : null;
     };
@@ -8089,7 +8102,7 @@ globalThis.TRACKER_SYNC = true;
     [0, 1].forEach(function (lagDays) {
       computeImpacts({
         dates: dates, factorCategory: 'all', outcomeTarget: symptomId, lagDays: lagDays,
-        configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+        configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden, today: today
       }).factors.forEach(function (f) {
         // Short sleep is never listed as protective
         if (!f.isImprovement || f.id === 'sleep_lt_6') return;
@@ -9424,11 +9437,22 @@ globalThis.TRACKER_SYNC = true;
    */
   function renderNumberTrendSvg(series, unit, compact) {
     var size = groupSize(series.length);
+    var segments = [];
+    var curSeg = [];
     var points = [];
     inGroups(series).forEach(function (g) {
       var some = g.days.filter(function (p) { return p.value !== null; });
-      if (some.length > 0) points.push({ at: g.at, date: some[0].date, value: average(some.map(function (p) { return p.value; })) });
+      if (some.length > 0) {
+        var pt = { at: g.at, date: some[0].date, value: average(some.map(function (p) { return p.value; })) };
+        points.push(pt);
+        curSeg.push(pt);
+      } else if (curSeg.length > 0) {
+        segments.push(curSeg);
+        curSeg = [];
+      }
     });
+    if (curSeg.length > 0) segments.push(curSeg);
+    if (points.length === 0) return '';
     var values = points.map(function (p) { return p.value; });
     var top = Math.max.apply(null, values);
     var low = Math.min.apply(null, values);
@@ -9437,9 +9461,21 @@ globalThis.TRACKER_SYNC = true;
     low = Math.floor(low / step) * step;
     top = Math.max(low + step, Math.ceil(top / step) * step);
 
+    function text(value) {
+      return decimal(value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+    }
+
+    var ticks = [];
+    var maxLen = 0;
+    for (var line = low; line <= top + step / 2; line += step) {
+      var lbl = text(line);
+      ticks.push({ value: line, label: lbl });
+      if (lbl.length > maxLen) maxLen = lbl.length;
+    }
+
     var width = compact ? 330 : 660;
     var height = 140;
-    var padL = 34;
+    var padL = Math.max(34, maxLen * 7 + 10);
     var padR = 12;
     var padT = 10;
     var plotH = height - padT - 24;
@@ -9449,21 +9485,19 @@ globalThis.TRACKER_SYNC = true;
     function yFor(value) {
       return padT + plotH - ((value - low) / (top - low)) * plotH;
     }
-    function text(value) {
-      return decimal(value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
-    }
 
     var out = [];
-    for (var line = low; line <= top + step / 2; line += step) {
+    ticks.forEach(function (t) {
       out.push(
-        '<line x1="' + padL + '" y1="' + yFor(line).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(line).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="' + (padL - 6) + '" y="' + (yFor(line) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11">' + text(line) + '</text>'
+        '<line x1="' + padL + '" y1="' + yFor(t.value).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(t.value).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (yFor(t.value) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11">' + t.label + '</text>'
       );
-    }
-    if (points.length > 1) {
+    });
+    segments.forEach(function (seg) {
+      if (seg.length < 2) return;
       out.push('<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' +
-        points.map(function (p) { return xFor(p.at).toFixed(1) + ',' + yFor(p.value).toFixed(1); }).join(' ') + '"/>');
-    }
+        seg.map(function (p) { return xFor(p.at).toFixed(1) + ',' + yFor(p.value).toFixed(1); }).join(' ') + '"/>');
+    });
     var radius = points.length > 45 ? 1.8 : 3;
     points.forEach(function (p) {
       out.push('<circle cx="' + xFor(p.at).toFixed(1) + '" cy="' + yFor(p.value).toFixed(1) + '" r="' + radius + '" fill="var(--accent)"><title>' +
@@ -10133,7 +10167,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function symptoms(what) {
-    return Analytics.computeSymptomsReport(what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
+    return Analytics.computeSymptomsReport(what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden, what.today);
   }
 
   /* ================= PICTURES ================= */
@@ -10292,7 +10326,7 @@ globalThis.TRACKER_SYNC = true;
   function linksTable(what) {
     var factors = Analytics.computeImpacts({
       dates: what.dates, factorCategory: 'all', outcomeTarget: 'mood', lagDays: 0,
-      configItems: what.configItems, coreMap: what.coreMap, logMap: what.logMap, includeHidden: what.includeHidden
+      configItems: what.configItems, coreMap: what.coreMap, logMap: what.logMap, includeHidden: what.includeHidden, today: what.today
     }).factors.filter(function (f) {
       return f.isClear && !f.lowSample && f.isImprovement !== null && (what.symptoms || f.category !== 'symptoms');
     });
@@ -10321,7 +10355,7 @@ globalThis.TRACKER_SYNC = true;
 
   function episodesTable(what) {
     if (!what.focus) return '';
-    var found = Analytics.computeFocusReport(what.focus.item_id, what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden).episodesLog || [];
+    var found = Analytics.computeFocusReport(what.focus.item_id, what.dates, what.configItems, what.coreMap, what.logMap, what.includeHidden, what.today).episodesLog || [];
     if (found.length === 0) return '';
     return table([tr('Date'), tr('Intensity'), tr('When'), tr('Sleep'), what.notes ? tr('Notes and details') : tr('Details')], found.slice(0, MOST_EPISODES).map(function (ep) {
       var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
@@ -10344,7 +10378,7 @@ globalThis.TRACKER_SYNC = true;
     var pick = function (ids) { return ids.map(function (id) { return byId[id] ? figure(byId[id]) : ''; }).join(''); };
     var logged = dates.filter(function (d) { return Analytics.isCheckinDay(d, what.coreMap, what.logMap); }).length;
     var mood = Analytics.computeMoodCounts(dates, what.coreMap);
-    var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap);
+    var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
     var done = habits(what);
     var sym = what.symptoms ? symptoms(what) : null;
     var found = sym ? sym.breakdown.filter(function (b) { return b.daysCount > 0; }) : [];
@@ -10360,7 +10394,7 @@ globalThis.TRACKER_SYNC = true;
       '<div class="print-boxes">' +
       box(tr('Days logged'), logged + ' <small>' + tr('of {total}', { total: dates.length }) + '</small>') +
       box(tr('Average mood'), mood.avgMood ? num(mood.avgMood, 1) + ' <small>/ 5</small>' : '—') +
-      box(tr('Average sleep'), sleep.avgSleep ? num(sleep.avgSleep, 1) + ' <small>h</small>' : '—') +
+      box(tr('Average sleep'), sleep.avgSleep ? I18n.duration(sleep.avgSleep) : '—') +
       (found.length > 0 ? box(tr('Symptom-free days'), sym.symptomFreeDays + ' <small>(' + sym.symptomFreePct + '%)</small>') : '') +
       '</div>' +
       section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +
@@ -10665,7 +10699,7 @@ globalThis.TRACKER_SYNC = true;
    * The answers given in the notification of the Android app, [{ day, what: 'mood' or an item, value, time }], each
    * at the time it was given: what was changed later, here or on another device, stays.
    */
-  function applyAnswers(db, answers) {
+  function applyAnswers(db, answers, seen) {
     answers.forEach(function (a) {
       var iso = new Date(a.time).toISOString();
       if (a.what === 'mood') {
@@ -10674,7 +10708,9 @@ globalThis.TRACKER_SYNC = true;
           rec = emptyCore(a.day);
           db.dailyCore.push(rec);
         }
-        if (rec.mood && rec.updated_at > iso) return;
+        var moodEntry = seen && seen['day|' + a.day + '|mood'];
+        var moodUpdated = moodEntry && moodEntry[0] > 1e6 && rec.mood === moodEntry[1] ? new Date(moodEntry[0]).toISOString() : rec.updated_at;
+        if (rec.mood && moodUpdated > iso) return;
         rec.mood = a.value;
         if (rec.updated_at < iso) rec.updated_at = iso;
         return;
@@ -11185,7 +11221,7 @@ globalThis.TRACKER_SYNC = true;
       /** See applyAnswers. False when they are not saved: they have to be kept. */
       takeAnswers: function (answers) {
         var db = readJson(LOCAL_DB_KEY, null);
-        return isValidDb(db) && writeDays(applyAnswers(db, answers));
+        return isValidDb(db) && writeDays(applyAnswers(db, answers, readJson(SEEN_KEY, null)));
       },
       onLocalChange: function (cb) {
         changeListener = cb;
@@ -12237,6 +12273,7 @@ globalThis.TRACKER_SYNC = true;
     logMap: {},
     modalItem: null,
     scalePick: null,
+    numberPick: null,
     itemMenu: '',
     pausing: '',
     restoring: null,
@@ -12283,6 +12320,8 @@ globalThis.TRACKER_SYNC = true;
     var isDark = typeof info.dark === 'boolean' ? info.dark : darkQuery.matches;
     var shown = prefs.theme === 'auto' ? (isDark ? 'dark' : 'light') : prefs.theme;
     document.documentElement.setAttribute('data-theme', shown);
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', shown === 'light' ? '#f3f5f9' : '#1b202b');
     if (phone) phone.look(shown);
   }
 
@@ -12516,7 +12555,7 @@ globalThis.TRACKER_SYNC = true;
 
     // What arrives redraws the page, and with it the field where someone is typing.
     function isBusy() {
-      return Boolean(state.picker || state.modalItem || state.scalePick || state.itemMenu || state.restoring || state.resetting || state.locking) ||
+      return isModalOpen() || Boolean(state.picker || state.tour || state.phoneStep) ||
         isDragging() || // redrawn now, the item would slip from under the finger
         (isVisible() && Date.now() - lastTyped < 2500);
     }
@@ -12956,7 +12995,7 @@ globalThis.TRACKER_SYNC = true;
     state.dailyLog = data.dailyLog;
     rebuildMaps();
     // Deleted in the meantime on another device or in another tab: there is nothing left to choose about it.
-    var shown = state.itemMenu || (state.scalePick || {}).id || (state.modalItem || {}).item_id;
+    var shown = state.itemMenu || state.pausing || (state.scalePick || {}).id || (state.numberPick || {}).id || (state.modalItem || {}).item_id;
     if (shown && !getItemById(shown)) closeModal();
     render();
   }
@@ -13153,15 +13192,18 @@ globalThis.TRACKER_SYNC = true;
     });
     if (!best) return;
     var titleEl = best.querySelector('title');
-    var text = titleEl ? titleEl.textContent : best.getAttribute('data-tip');
-    var date = text.slice(0, 10);
+    var text = (titleEl ? titleEl.textContent : best.getAttribute('data-tip')) || '';
+    var m = /^([^0-9]*)(\d{4}-\d{2}-\d{2})([\s\S]*)$/.exec(text);
+    var date = m && Analytics.parseYMD(m[2]) ? m[2] : '';
     var old = area.querySelector('.picked');
     if (old) old.classList.remove('picked');
     best.classList.add('picked');
     var tip = area.querySelector('.chart-tip');
     tip.classList.remove('hint');
-    tip.innerHTML = '<span><strong>' + esc(formatDisplayDate(date)) + '</strong>' + esc(text.slice(10)) + '</span>' +
-      '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(date) + '">' + tr('Open') + '</button>';
+    tip.innerHTML = date
+      ? '<span><strong>' + esc(m[1] + formatDisplayDate(date)) + '</strong>' + esc(m[3]) + '</span>' +
+        '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(date) + '">' + tr('Open') + '</button>'
+      : '<span>' + esc(text) + '</span>';
   }
 
   /* ================= VIEW 1: TODAY ================= */
@@ -13719,9 +13761,10 @@ globalThis.TRACKER_SYNC = true;
           }
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
+          var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
           return (
             '<td class="' + tdCls + '">' +
-            '<button type="button" class="' + btnCls + '" data-action="' + (item.block === 'metrics' ? 'open-day' : 'grid-toggle') + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
+            '<button type="button" class="' + btnCls + '" data-action="' + cellAction + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
             (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
             esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +
@@ -13990,7 +14033,8 @@ globalThis.TRACKER_SYNC = true;
       state.configItems,
       state.coreMap,
       state.logMap,
-      state.statsIncludeHidden
+      state.statsIncludeHidden,
+      state.today
     );
 
     if (!rep.hasEnoughData) {
@@ -14406,7 +14450,8 @@ globalThis.TRACKER_SYNC = true;
       configItems: state.configItems,
       coreMap: state.coreMap,
       logMap: state.logMap,
-      includeHidden: state.statsIncludeHidden
+      includeHidden: state.statsIncludeHidden,
+      today: state.today
     });
 
     var controls =
@@ -14550,7 +14595,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function renderSymptomReport(range) {
-    var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     var symBody = !symRep.hasEnoughData
       ? renderEmptyBanner(symRep.missingDays)
       : '<div class="kpi-row">' +
@@ -14582,7 +14627,7 @@ globalThis.TRACKER_SYNC = true;
 
   /** What changes with more or less sleep. */
   function renderSleepTable(range) {
-    var sleepRep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap);
+    var sleepRep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
     if (!sleepRep.hasEnoughData) return '';
     return (
       '<h4 class="sub-heading">' + tr('With more or less sleep') + '</h4>' +
@@ -14802,6 +14847,7 @@ globalThis.TRACKER_SYNC = true;
     var isOpen = state.listOpenId === v.item_id;
     // Only what tells an item from the ordinary ones: a plain tick needs no label.
     var badges = (isScale(v) ? '<span class="pill-badge">0–' + Analytics.scaleMax(v) + '</span>' : '') +
+      (v.block === 'habits' && Analytics.isPaused(v, state.today) ? '<span class="pill-badge warn">' + tr('on pause') + '</span>' : '') +
       (Analytics.isAvoid(v) && !v.weekly_goal ? '<span class="pill-badge">' + tr('To avoid') + '</span>' : '') +
       (v.weekly_goal ? '<span class="pill-badge positive">' + (Analytics.isAvoid(v) ? tr('at most {n}× a week', { n: esc(v.weekly_goal) }) : tr('{n}× a week', { n: esc(v.weekly_goal) })) + '</span>' : '') +
       (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '');
@@ -14818,6 +14864,11 @@ globalThis.TRACKER_SYNC = true;
       '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="1" aria-label="' + tr('Move down {name}', { name: esc(v.name) }) + '"' + (pos < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' : '') +
       (v.block === 'symptoms' && !v.parent_id
         ? '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(v.item_id) + '" aria-expanded="' + (state.detailFor === v.item_id) + '">+ ' + tr('Detail') + '</button>'
+        : '') +
+      (v.block === 'habits'
+        ? (Analytics.isPaused(v, state.today)
+          ? '<button type="button" class="btn btn-sm" data-action="resume-item" data-id="' + esc(v.item_id) + '">' + tr('Resume') + '</button>'
+          : '<button type="button" class="btn btn-sm" data-action="pause-item" data-id="' + esc(v.item_id) + '">' + tr('Pause') + '</button>')
         : '') +
       '<button type="button" class="btn btn-sm" data-action="open-edit-item" data-id="' + esc(v.item_id) + '">' + tr('Edit') + '</button>' +
       '<button type="button" class="btn btn-sm" data-action="toggle-archive" data-id="' + esc(v.item_id) + '">' + tr('Hide') + '</button>' +
@@ -15340,6 +15391,10 @@ globalThis.TRACKER_SYNC = true;
   /** From which day to which, also in the past: often one knows it was a pause only afterwards. */
   function renderPause(rootEl) {
     var item = getItemById(state.pausing);
+    if (!item) {
+      closeModal();
+      return;
+    }
     var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
     rootEl.innerHTML =
@@ -15886,6 +15941,7 @@ globalThis.TRACKER_SYNC = true;
     state.modalFrom = '';
     state.modalItem = null;
     state.scalePick = null;
+    state.numberPick = null;
     state.itemMenu = '';
     state.pausing = '';
     state.restoring = null;
@@ -15985,6 +16041,100 @@ globalThis.TRACKER_SYNC = true;
     renderModal();
   }
 
+  function openNumberPick(itemId, ymd) {
+    state.numberPick = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  function updateNumberPickChips(val) {
+    var box = document.getElementById('grid-number-form');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.qchip'), function (chip) {
+      var on = val !== '' && val !== null && !Number.isNaN(Number(val)) && Math.abs(Number(chip.getAttribute('data-val')) - Number(val)) < 0.01;
+      chip.classList.toggle('active', on);
+      chip.setAttribute('aria-pressed', on);
+    });
+  }
+
+  function renderNumberPick(rootEl) {
+    var item = getItemById(state.numberPick.id);
+    if (!item) {
+      closeModal();
+      return;
+    }
+    var ymd = state.numberPick.date;
+    var core = state.coreMap[ymd] || {};
+    var dayLog = state.logMap[ymd] || {};
+    var isScreen = item.item_id === 'met_screen';
+    var val = isScreen
+      ? (Analytics.hasValue(core.screen_hours) ? core.screen_hours : '')
+      : Analytics.loggedNumber(dayLog[item.item_id]);
+    var displayVal = val === null || val === '' ? '' : (isScreen ? formatClock(val) : formatHoursValue(val));
+    var note = goalNote(item, val);
+    var chips = isScreen
+      ? '<div class="quick-chips">' + [0, 0.5, 1, 1.5, 2, 3].map(function (h) {
+          var act = val !== '' && val !== null && Math.abs(Number(val) - h) < 0.01;
+          return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="chip-grid-number" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
+        }).join('') + '</div>'
+      : '';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(ymd)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<form id="grid-number-form" novalidate>' +
+      (note ? '<div style="margin-bottom:8px;">' + note + '</div>' : '') +
+      '<div class="form-field">' +
+      '<div class="stepper-row">' +
+      '<button type="button" class="btn btn-sm" data-action="step-grid-number" data-delta="' + (isScreen ? '-0.25' : '-1') + '" aria-label="' +
+      (isScreen ? tr('Remove 15 minutes') : tr('Decrease {name}', { name: esc(item.name) })) + '">' + (isScreen ? '−15m' : '−1') + '</button>' +
+      '<input type="text" inputmode="' + (isScreen ? 'text' : 'decimal') + '" autocomplete="off" class="stepper-input" id="grid-number-input" value="' + esc(displayVal) + '" placeholder="' + (isScreen ? tr('hours') : '—') + '" aria-label="' +
+      (isScreen ? tr('{name} in hours, for example 1.5 or 1:30', { name: esc(item.name) }) : esc(item.name)) + '" />' +
+      '<button type="button" class="btn btn-sm" data-action="step-grid-number" data-delta="' + (isScreen ? '0.25' : '1') + '" aria-label="' +
+      (isScreen ? tr('Add 15 minutes') : tr('Increase {name}', { name: esc(item.name) })) + '">' + (isScreen ? '+15m' : '+1') + '</button>' +
+      '</div>' +
+      chips +
+      '</div>' +
+      '<div class="lock-problem" id="grid-number-error" role="alert"></div>' +
+      '<div class="toolbar-group modal-actions">' +
+      (displayVal !== '' ? '<button type="button" class="btn" data-action="clear-grid-number">' + tr('Clear') + '</button>' : '') +
+      '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
+      '<button type="submit" class="btn btn-primary">' + tr('Save') + '</button>' +
+      '</div>' +
+      '</form>' +
+      '</div></div>';
+    var input = document.getElementById('grid-number-input');
+    input.focus();
+    input.select();
+  }
+
+  function submitGridNumber() {
+    var pick = state.numberPick;
+    if (!pick) return;
+    var isScreen = pick.id === 'met_screen';
+    var max = isScreen ? 24 : 100000;
+    var input = document.getElementById('grid-number-input');
+    var errEl = document.getElementById('grid-number-error');
+    var val = Analytics.parseHours(input.value);
+    if (Number.isNaN(val) || val > max) {
+      input.setAttribute('aria-invalid', 'true');
+      errEl.textContent = isScreen
+        ? tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max })
+        : tr('Enter a number, for example 3 or 2.5');
+      input.focus();
+      return;
+    }
+    closeModal();
+    if (isScreen) {
+      setCoreFields(pick.date, { screen_hours: val });
+    } else {
+      var patch = {};
+      patch[pick.id] = Analytics.numberToLog(val);
+      setLogValues(pick.date, patch, null);
+    }
+  }
+
   function renderScalePad(rootEl) {
     var item = getItemById(state.scalePick.id);
     var value = habitValue(item.item_id, state.scalePick.date);
@@ -16062,6 +16212,10 @@ globalThis.TRACKER_SYNC = true;
     }
     if (state.scalePick) {
       renderScalePad(rootEl);
+      return;
+    }
+    if (state.numberPick) {
+      renderNumberPick(rootEl);
       return;
     }
     if (state.itemMenu) {
@@ -16473,7 +16627,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
@@ -16556,14 +16710,14 @@ globalThis.TRACKER_SYNC = true;
       setSleep(ymd, Analytics.hasValue(core.sleep_hours) && Number(core.sleep_hours) === sleepChip ? '' : sleepChip);
     } else if (action === 'step-sleep') {
       var curS = Analytics.hasValue(core.sleep_hours) ? Number(core.sleep_hours) : 7;
-      var nextS = Math.max(0, Math.min(14, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      var nextS = Math.max(0, Math.min(24, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
       setSleep(ymd, nextS);
     } else if (action === 'set-screen') {
       var screenChip = Number(el.getAttribute('data-val'));
       setCoreFields(ymd, { screen_hours: Analytics.hasValue(core.screen_hours) && Number(core.screen_hours) === screenChip ? '' : screenChip });
     } else if (action === 'step-screen') {
       var curY = Analytics.hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
-      var nextY = Math.max(0, Math.min(16, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      var nextY = Math.max(0, Math.min(24, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
       setCoreFields(ymd, { screen_hours: nextY });
 
     } else if (action === 'toggle-item') {
@@ -16689,6 +16843,51 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'grid-current-month') {
       state.gridMonthYM = state.today.slice(0, 7);
       render();
+    } else if (action === 'edit-grid-number') {
+      openNumberPick(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'step-grid-number') {
+      var numPick = state.numberPick;
+      if (!numPick) return;
+      var numInput = document.getElementById('grid-number-input');
+      var numErr = document.getElementById('grid-number-error');
+      if (numErr) numErr.textContent = '';
+      numInput.removeAttribute('aria-invalid');
+      var isScreenPick = numPick.id === 'met_screen';
+      var parsedNum = Analytics.parseHours(numInput.value);
+      var numDelta = Number(el.getAttribute('data-delta'));
+      var stepped;
+      if (isScreenPick) {
+        var curScr = parsedNum === '' || Number.isNaN(parsedNum) ? 0 : Number(parsedNum);
+        stepped = Math.max(0, Math.min(24, Math.round((curScr + numDelta) * 4) / 4));
+        numInput.value = formatClock(stepped);
+      } else {
+        var curNum = parsedNum === '' || Number.isNaN(parsedNum) ? null : Number(parsedNum);
+        var rawNext = Math.round(((curNum || 0) + numDelta) * 1000) / 1000;
+        stepped = rawNext >= 0 ? Math.min(100000, rawNext) : curNum === 0 ? '' : 0;
+        numInput.value = formatHoursValue(stepped);
+      }
+      updateNumberPickChips(stepped);
+    } else if (action === 'chip-grid-number') {
+      var chipInput = document.getElementById('grid-number-input');
+      var chipErr = document.getElementById('grid-number-error');
+      if (chipErr) chipErr.textContent = '';
+      chipInput.removeAttribute('aria-invalid');
+      var chipVal = Number(el.getAttribute('data-val'));
+      var curChip = Analytics.parseHours(chipInput.value);
+      var nextChip = curChip !== '' && !Number.isNaN(curChip) && Math.abs(Number(curChip) - chipVal) < 0.01 ? '' : chipVal;
+      chipInput.value = formatClock(nextChip);
+      updateNumberPickChips(nextChip);
+    } else if (action === 'clear-grid-number') {
+      var clrPick = state.numberPick;
+      if (!clrPick) return;
+      closeModal();
+      if (clrPick.id === 'met_screen') {
+        setCoreFields(clrPick.date, { screen_hours: '' });
+      } else {
+        var clrPatch = {};
+        clrPatch[clrPick.id] = 0;
+        setLogValues(clrPick.date, clrPatch, null);
+      }
     } else if (action === 'grid-toggle' && usesPad(getItemById(el.getAttribute('data-id')))) {
       openScalePad(el.getAttribute('data-id'), el.getAttribute('data-date'));
     } else if (action === 'grid-toggle' || action === 'pick-scale') {
@@ -16696,6 +16895,11 @@ globalThis.TRACKER_SYNC = true;
       var gd = pad ? pad.date : el.getAttribute('data-date');
       var gid = pad ? pad.id : el.getAttribute('data-id');
       var gCfg = getItemById(gid);
+      if (!pad && gid === 'met_screen') {
+        var curScreen = Number((state.coreMap[gd] && state.coreMap[gd].screen_hours) || 0);
+        setCoreFields(gd, { screen_hours: curScreen > 0 ? '' : 1 });
+        return;
+      }
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
       var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
       if (pad) {
@@ -17120,7 +17324,7 @@ globalThis.TRACKER_SYNC = true;
       if (error) error.remove();
       var ymd = state.selectedDate;
       var isMetric = el.hasAttribute('data-metric-id');
-      var max = el.id === 'sleep-input' ? 14 : el.id === 'screen-input' ? 16 : 100000;
+      var max = el.id === 'sleep-input' || el.id === 'screen-input' ? 24 : 100000;
       var val = Analytics.parseHours(el.value);
       if (Number.isNaN(val) || val > max) {
         el.setAttribute('aria-invalid', 'true');
@@ -17297,6 +17501,11 @@ globalThis.TRACKER_SYNC = true;
         submitPause();
         return;
       }
+      if (e.target.id === 'grid-number-form') {
+        e.preventDefault();
+        submitGridNumber();
+        return;
+      }
       if (e.target.id !== 'item-modal-form') return;
       e.preventDefault();
       var name = document.getElementById('m-name').value.trim();
@@ -17306,7 +17515,7 @@ globalThis.TRACKER_SYNC = true;
       var type = document.getElementById('m-type').value;
       var limit = block === 'metrics' && type === 'number' ? document.getElementById('m-limit').value : '';
       var limitValue = limit ? Analytics.parseHours(document.getElementById('m-limit-value').value) : '';
-      if (limit && !(limitValue > 0)) {
+      if (limit && !(limitValue > 0 && limitValue <= 100000)) {
         document.getElementById('m-limit-value').setAttribute('aria-invalid', 'true');
         document.getElementById('m-limit-value').focus();
         return;
@@ -17580,7 +17789,9 @@ globalThis.TRACKER_SYNC = true;
   /** What the Android app left in the address. It waits for the first good load, so it is never lost. */
   function takePhoneValues() {
     if (!phoneValues || state.demo || state.picker) return;
-    var missing = Analytics.phoneItemsToAdd(phoneValues, state.today, state.configItems);
+    var calToday = Analytics.formatYMD(new Date());
+    var phoneToday = calToday > state.today ? calToday : state.today;
+    var missing = Analytics.phoneItemsToAdd(phoneValues, phoneToday, state.configItems);
     if (missing.length > 0) {
       missing.forEach(function (id) {
         var v = Seed.itemOf(id);
@@ -17591,7 +17802,7 @@ globalThis.TRACKER_SYNC = true;
       adapter.saveConfigItems(state.configItems);
       render();
     }
-    var byDate = Analytics.parsePhoneValues(phoneValues, state.today, state.configItems, state.coreMap);
+    var byDate = Analytics.parsePhoneValues(phoneValues, phoneToday, state.configItems, state.coreMap);
     phoneValues = '';
     adapter.clearHandoff();
     if (Object.keys(byDate).length > 0) reloadFrom(adapter.queueAutoValues(byDate));

@@ -162,7 +162,8 @@
       state.configItems,
       state.coreMap,
       state.logMap,
-      state.statsIncludeHidden
+      state.statsIncludeHidden,
+      state.today
     );
 
     if (!rep.hasEnoughData) {
@@ -578,7 +579,8 @@
       configItems: state.configItems,
       coreMap: state.coreMap,
       logMap: state.logMap,
-      includeHidden: state.statsIncludeHidden
+      includeHidden: state.statsIncludeHidden,
+      today: state.today
     });
 
     var controls =
@@ -722,7 +724,7 @@
   }
 
   function renderSymptomReport(range) {
-    var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     var symBody = !symRep.hasEnoughData
       ? renderEmptyBanner(symRep.missingDays)
       : '<div class="kpi-row">' +
@@ -754,7 +756,7 @@
 
   /** What changes with more or less sleep. */
   function renderSleepTable(range) {
-    var sleepRep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap);
+    var sleepRep = Analytics.computeSleepReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
     if (!sleepRep.hasEnoughData) return '';
     return (
       '<h4 class="sub-heading">' + tr('With more or less sleep') + '</h4>' +

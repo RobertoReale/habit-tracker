@@ -374,6 +374,24 @@ test('The answers given in the notification go among the days at the time they w
   out.dailyCore[0].mood = 2;
   out.dailyCore[0].updated_at = '2026-05-02T21:00:00.000Z';
   assert.equal(ctx.TrackerStorage.applyAnswers(out, answers).dailyCore[0].mood, 2);
+
+  // Mood set earlier (19:00 in seen), then a note bumped rec.updated_at to 20:00: widget mood at 19:30 still wins.
+  var withNote = {
+    configItems: [],
+    dailyCore: [{ date: day, mood: 3, note: 'later', updated_at: '2026-05-02T20:00:00.000Z' }],
+    dailyLog: []
+  };
+  var seen = { 'day|2026-05-02|mood': [Date.parse('2026-05-02T19:00:00.000Z'), 3] };
+  var widgetMood = [{ day: day, what: 'mood', value: 5, time: Date.parse('2026-05-02T19:30:00.000Z') }];
+  assert.equal(ctx.TrackerStorage.applyAnswers(plain(withNote), widgetMood, seen).dailyCore[0].mood, 5);
+  var newerSeen = { 'day|2026-05-02|mood': [Date.parse('2026-05-02T19:45:00.000Z'), 3] };
+  assert.equal(ctx.TrackerStorage.applyAnswers(plain(withNote), widgetMood, newerSeen).dailyCore[0].mood, 3);
+  var localChanged = {
+    configItems: [],
+    dailyCore: [{ date: day, mood: 1, note: 'later', updated_at: '2026-05-02T20:00:00.000Z' }],
+    dailyLog: []
+  };
+  assert.equal(ctx.TrackerStorage.applyAnswers(plain(localChanged), widgetMood, seen).dailyCore[0].mood, 1);
 });
 
 test('Answers are kept by the app until they are saved', function () {

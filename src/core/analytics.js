@@ -1293,6 +1293,7 @@
     var coreMap = p.coreMap || {};
     var logMap = p.logMap || {};
     var includeHidden = Boolean(p.includeHidden);
+    var today = p.today || todayYMD();
     var wasTracked = buildTrackedTest(configItems, logMap);
 
     function itemPredicate(itemId) {
@@ -1341,13 +1342,16 @@
       if (!isCheckinDay(dOut, coreMap, logMap)) return null;
       if (outcomeTarget === 'symptom_index') {
         var sum = 0;
+        var trackedCount = 0;
         for (var si = 0; si < symptomItemsForIndex.length; si++) {
           var symItem = symptomItemsForIndex[si];
+          if (!wasTracked(symItem.item_id, dOut)) continue;
+          trackedCount++;
           var symVal = Number((logMap[dOut] && logMap[dOut][symItem.item_id]) || 0);
           // Both scales weigh the same in the index.
           sum += symItem.input_type === 'scale_0_10' ? symVal * 0.3 : Math.min(scaleMax(symItem), symVal);
         }
-        return sum;
+        return trackedCount === 0 ? null : sum * (symptomItemsForIndex.length / trackedCount);
       }
       if (!wasTracked(outcomeTarget, dOut)) return null;
       var raw = Number((logMap[dOut] && logMap[dOut][outcomeTarget]) || 0);
@@ -1418,7 +1422,10 @@
       .filter(function (item) { return item.item_id !== 'met_screen'; })
       .forEach(function (item) {
         if (item.input_type === 'number') {
-          addNumber(item.item_id, 'metrics', item.name, function (d) { return loggedNumber((logMap[d] || {})[item.item_id]); }, decimal);
+          addNumber(item.item_id, 'metrics', item.name, function (d) {
+            if (item.item_id === 'met_steps' && d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'item:met_steps')) return null;
+            return loggedNumber((logMap[d] || {})[item.item_id]);
+          }, decimal);
           return;
         }
         predictors.push({ id: item.item_id, label: item.name, category: 'metrics', evalDay: itemPredicate(item.item_id) });
@@ -1426,7 +1433,10 @@
 
     var screenCfg = byId['met_screen'];
     if (screenCfg && (screenCfg.active || includeHidden)) {
-      var readScreen = function (d) { return coreNumber(d, 'screen_hours'); };
+      var readScreen = function (d) {
+        if (d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'screen_hours')) return null;
+        return coreNumber(d, 'screen_hours');
+      };
       if (screenCfg.input_type === 'boolean') {
         predictors.push({
           id: 'screen_bool_yes',
@@ -1589,7 +1599,7 @@
     };
   }
 
-  function computeSymptomsReport(dates, configItems, coreMap, logMap, includeHidden) {
+  function computeSymptomsReport(dates, configItems, coreMap, logMap, includeHidden, today) {
     var allSymptoms = orderWithChildrenGrouped(
       getFilteredItems(configItems, {
         block: 'symptoms',
@@ -1657,7 +1667,7 @@
 
     var topFactors = computeImpacts({
       dates: dates, factorCategory: 'all', outcomeTarget: 'symptom_index', lagDays: 0,
-      configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+      configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden, today: today
     }).factors.filter(function (f) { return f.isClear && f.isImprovement !== null && f.category !== 'metrics'; });
 
     return {
@@ -1672,8 +1682,8 @@
     };
   }
 
-  function computeSleepReport(dates, configItems, coreMap, logMap) {
-    var mainSymptoms = getFilteredItems(configItems, { block: 'symptoms', includeChildren: false });
+  function computeSleepReport(dates, configItems, coreMap, logMap, includeHidden) {
+    var mainSymptoms = getFilteredItems(configItems, { block: 'symptoms', includeHidden: Boolean(includeHidden), includeChildren: false });
     var sleepValues = [];
     var series = [];
     var minSleep = null;
@@ -1864,7 +1874,8 @@
    * Dedicated analysis of one symptom: when it shows up and what goes with it (time of day, weekdays,
    * triggers/co-occurrences, protective factors and episode log).
    */
-  function computeFocusReport(symptomId, dates, configItems, coreMap, logMap, includeHidden) {
+  function computeFocusReport(symptomId, dates, configItems, coreMap, logMap, includeHidden, today) {
+    today = today || todayYMD();
     var byId = {};
     for (var idx = 0; idx < (configItems || []).length; idx++) {
       byId[configItems[idx].item_id] = configItems[idx];
@@ -1955,6 +1966,7 @@
 
     var screenCfg = byId['met_screen'];
     var screenOf = function (d) {
+      if (d === today && Auto().isAutomatic(coreMap[d], logMap[d], 'screen_hours')) return null;
       var c = coreMap[d];
       return c && hasValue(c.screen_hours) ? Number(c.screen_hours) : null;
     };
@@ -2058,7 +2070,7 @@
     [0, 1].forEach(function (lagDays) {
       computeImpacts({
         dates: dates, factorCategory: 'all', outcomeTarget: symptomId, lagDays: lagDays,
-        configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden
+        configItems: configItems, coreMap: coreMap, logMap: logMap, includeHidden: includeHidden, today: today
       }).factors.forEach(function (f) {
         // Short sleep is never listed as protective
         if (!f.isImprovement || f.id === 'sleep_lt_6') return;

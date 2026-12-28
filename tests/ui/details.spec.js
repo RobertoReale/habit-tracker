@@ -141,3 +141,55 @@ test('“Undo” still works after looking into the menu of an item', async ({ p
   await expect(page.locator('[data-action=undo-fill]')).toHaveCount(0);
   expect((await saved(page)).dailyLog.filter((row) => row.value !== 0)).toEqual([]);
 });
+
+test('Tapping a grouped point on a long-period chart opens a valid day', async ({ page }) => {
+  await start(page);
+  const dates = await lastDays(page, 120);
+  await restore(page, {
+    configItems: [habit],
+    dailyCore: dates.map((date, i) => ({ date, mood: 1 + (i % 5) })),
+    dailyLog: []
+  });
+  await go(page, 'stats');
+  await page.locator('#stats-period-select').selectOption('all');
+  await page.locator('.tip-area svg').first().click();
+  const openBtn = page.locator('.chart-tip [data-action=open-day]');
+  await expect(openBtn).toBeVisible();
+  const pickedDate = await openBtn.getAttribute('data-date');
+  expect(pickedDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await openBtn.click();
+  await expect(page.locator('.habit-card .date-heading')).toBeVisible();
+  await expect(page.locator('.day-head.selected')).toHaveAttribute('data-date', pickedDate);
+});
+
+test('A number cell in Month can be edited and cleared inline without leaving Month', async ({ page }) => {
+  await start(page);
+  const today = await daysAgo(page, 0);
+  await restore(page, {
+    configItems: [
+      habit,
+      { item_id: 'met_coffee', name: 'Coffees', block: 'metrics', input_type: 'number', active: true, order: 1 },
+      { item_id: 'met_screen', name: 'Screen time', block: 'metrics', input_type: 'number', active: true, order: 2 }
+    ],
+    dailyCore: [],
+    dailyLog: []
+  });
+  await go(page, 'month');
+  await page.locator('#grid-block-filter').selectOption('all');
+  const coffeeCell = page.locator('.grid-cell-btn[data-id=met_coffee][data-date="' + today + '"]');
+  await coffeeCell.click();
+  await expect(page.locator('#grid-number-form')).toBeVisible();
+  await page.locator('[data-action=step-grid-number][data-delta="1"]').click();
+  await page.locator('#grid-number-form [type=submit]').click();
+  await expect(page.locator('#grid-block-filter')).toBeVisible();
+  await expect(coffeeCell).toHaveText('1');
+  await coffeeCell.click();
+  await page.locator('[data-action=clear-grid-number]').click();
+  await expect(coffeeCell).toHaveText('');
+
+  const screenCell = page.locator('.grid-cell-btn[data-id=met_screen][data-date="' + today + '"]');
+  await screenCell.click();
+  await page.locator('[data-action=chip-grid-number][data-val="1"]').click();
+  await page.locator('#grid-number-form [type=submit]').click();
+  await expect(screenCell).toHaveText('1');
+});

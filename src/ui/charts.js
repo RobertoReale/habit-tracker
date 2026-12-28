@@ -614,11 +614,22 @@
    */
   function renderNumberTrendSvg(series, unit, compact) {
     var size = groupSize(series.length);
+    var segments = [];
+    var curSeg = [];
     var points = [];
     inGroups(series).forEach(function (g) {
       var some = g.days.filter(function (p) { return p.value !== null; });
-      if (some.length > 0) points.push({ at: g.at, date: some[0].date, value: average(some.map(function (p) { return p.value; })) });
+      if (some.length > 0) {
+        var pt = { at: g.at, date: some[0].date, value: average(some.map(function (p) { return p.value; })) };
+        points.push(pt);
+        curSeg.push(pt);
+      } else if (curSeg.length > 0) {
+        segments.push(curSeg);
+        curSeg = [];
+      }
     });
+    if (curSeg.length > 0) segments.push(curSeg);
+    if (points.length === 0) return '';
     var values = points.map(function (p) { return p.value; });
     var top = Math.max.apply(null, values);
     var low = Math.min.apply(null, values);
@@ -627,9 +638,21 @@
     low = Math.floor(low / step) * step;
     top = Math.max(low + step, Math.ceil(top / step) * step);
 
+    function text(value) {
+      return decimal(value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
+    }
+
+    var ticks = [];
+    var maxLen = 0;
+    for (var line = low; line <= top + step / 2; line += step) {
+      var lbl = text(line);
+      ticks.push({ value: line, label: lbl });
+      if (lbl.length > maxLen) maxLen = lbl.length;
+    }
+
     var width = compact ? 330 : 660;
     var height = 140;
-    var padL = 34;
+    var padL = Math.max(34, maxLen * 7 + 10);
     var padR = 12;
     var padT = 10;
     var plotH = height - padT - 24;
@@ -639,21 +662,19 @@
     function yFor(value) {
       return padT + plotH - ((value - low) / (top - low)) * plotH;
     }
-    function text(value) {
-      return decimal(value >= 100 ? Math.round(value) : Math.round(value * 100) / 100);
-    }
 
     var out = [];
-    for (var line = low; line <= top + step / 2; line += step) {
+    ticks.forEach(function (t) {
       out.push(
-        '<line x1="' + padL + '" y1="' + yFor(line).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(line).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
-        '<text x="' + (padL - 6) + '" y="' + (yFor(line) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11">' + text(line) + '</text>'
+        '<line x1="' + padL + '" y1="' + yFor(t.value).toFixed(1) + '" x2="' + (width - padR) + '" y2="' + yFor(t.value).toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (yFor(t.value) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11">' + t.label + '</text>'
       );
-    }
-    if (points.length > 1) {
+    });
+    segments.forEach(function (seg) {
+      if (seg.length < 2) return;
       out.push('<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' +
-        points.map(function (p) { return xFor(p.at).toFixed(1) + ',' + yFor(p.value).toFixed(1); }).join(' ') + '"/>');
-    }
+        seg.map(function (p) { return xFor(p.at).toFixed(1) + ',' + yFor(p.value).toFixed(1); }).join(' ') + '"/>');
+    });
     var radius = points.length > 45 ? 1.8 : 3;
     points.forEach(function (p) {
       out.push('<circle cx="' + xFor(p.at).toFixed(1) + '" cy="' + yFor(p.value).toFixed(1) + '" r="' + radius + '" fill="var(--accent)"><title>' +

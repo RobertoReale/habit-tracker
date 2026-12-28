@@ -1104,3 +1104,88 @@ test('Each symptom has its own time of day; the one for the whole day of older v
   assert.equal(analytics.withSymptomTime({ symptom_time: 'evening' }, 'sym_a', 'night', ['sym_a', 'sym_b']), 'sym_a=night sym_b=evening');
   assert.equal(analytics.withSymptomTime(core, 'sym_a', '', ['sym_a', 'sym_ab']), 'sym_ab=night');
 });
+
+test('Impacts and focus: today still-growing automatic steps and screen time stay out', function () {
+  var items = seed.withSuggestions([]).filter(function (v) { return ['met_steps', 'met_screen', 'sym_headache'].indexOf(v.item_id) !== -1; })
+    .map(function (v) { return Object.assign(v, { active: true }); });
+  var dates = analytics.listDatesBetween('2026-02-01', '2026-02-12');
+  var core = {};
+  var log = {};
+  dates.forEach(function (d, i) {
+    core[d] = { date: d, mood: i % 2 ? 4 : 3, screen_hours: i < 6 ? 2 : 5 };
+    log[d] = { met_steps: i < 6 ? 5 : 9, sym_headache: i % 2 ? 0 : 2 };
+  });
+  core['2026-02-12'].screen_hours = 0.25;
+  core['2026-02-12'].auto = JSON.stringify({ screen_phone: 0.25, 'item:met_steps': 0.5 });
+  log['2026-02-12'].met_steps = 0.5;
+
+  var duringToday = analytics.computeImpacts({
+    dates: dates, outcomeTarget: 'mood', configItems: items, coreMap: core, logMap: log, today: '2026-02-12'
+  });
+  var scr = duringToday.factors.find(function (f) { return f.id === 'screen_high'; });
+  var stp = duringToday.factors.find(function (f) { return f.id === 'met_steps'; });
+  assert.equal(scr.nWith + scr.nWithout, 11);
+  assert.equal(stp.nWith + stp.nWithout, 11);
+
+  var nextDay = analytics.computeImpacts({
+    dates: dates, outcomeTarget: 'mood', configItems: items, coreMap: core, logMap: log, today: '2026-02-13'
+  });
+  var scrNext = nextDay.factors.find(function (f) { return f.id === 'screen_high'; });
+  assert.equal(scrNext.nWith + scrNext.nWithout, 12);
+
+  var focusToday = analytics.computeFocusReport('sym_headache', dates, items, core, log, false, '2026-02-12');
+  var focusScreen = focusToday.triggerFactors.concat(focusToday.protectiveFactors).find(function (f) { return f.id === 'risk_high_screen' || f.id === 'screen_high'; });
+  assert.equal(focusScreen.nWith !== undefined ? focusScreen.nWith + focusScreen.nWithout : focusScreen.epValid + focusScreen.calmValid, 11);
+});
+
+test('symptom_index: adding a symptom mid-period does not bias earlier days', function () {
+  var items = [
+    { item_id: 'hab_a', name: 'A', block: 'habits', input_type: 'boolean', active: true, order: 1, polarity: 'positive', created_at: '' },
+    { item_id: 'sym_old', name: 'Old', block: 'symptoms', input_type: 'scale_0_3', active: true, order: 1, parent_id: '', created_at: '' },
+    { item_id: 'sym_new', name: 'New', block: 'symptoms', input_type: 'scale_0_3', active: true, order: 2, parent_id: '', created_at: '2026-12-06T10:00:00.000Z' }
+  ];
+  var dates = analytics.listDatesBetween('2026-12-01', '2026-12-10');
+  var core = {};
+  var log = {};
+  dates.forEach(function (d, i) {
+    core[d] = { date: d, mood: 3 };
+    log[d] = { hab_a: i >= 5 ? 1 : -1, sym_old: 2 };
+    if (i >= 5) log[d].sym_new = 2;
+  });
+  var res = analytics.computeImpacts({
+    dates: dates, factorCategory: 'habits', outcomeTarget: 'symptom_index', lagDays: 0, configItems: items, coreMap: core, logMap: log
+  });
+  var fac = res.factors.find(function (f) { return f.id === 'hab_a'; });
+  assert.equal(fac.meanWith, 4);
+  assert.equal(fac.meanWithout, 4);
+});
+
+test('computeSleepReport: includeHidden controls hidden symptoms', function () {
+  var items = [{ item_id: 'sym_h', name: 'Hidden', block: 'symptoms', input_type: 'boolean', active: false, order: 1, parent_id: '' }];
+  var dates = ['2026-12-01', '2026-12-02', '2026-12-03'];
+  var core = {
+    '2026-12-01': { mood: 3, sleep_hours: 5.5 },
+    '2026-12-02': { mood: 3, sleep_hours: 5.5 },
+    '2026-12-03': { mood: 3, sleep_hours: 5.5 }
+  };
+  var log = { '2026-12-01': { sym_h: 1 }, '2026-12-02': { sym_h: 1 }, '2026-12-03': { sym_h: 1 } };
+  assert.equal(analytics.computeSleepReport(dates, items, core, log, false).buckets[0].symptomPct, 0);
+  assert.equal(analytics.computeSleepReport(dates, items, core, log, true).buckets[0].symptomPct, 100);
+});
+
+test('renderNumberTrendSvg: breaks lines across gaps and expands padL for large numbers', function () {
+  var charts = globalThis.TrackerCharts;
+  var series = [
+    { date: '2026-12-01', value: 10000 },
+    { date: '2026-12-02', value: 12000 },
+    { date: '2026-12-03', value: null },
+    { date: '2026-12-04', value: null },
+    { date: '2026-12-05', value: 15000 },
+    { date: '2026-12-06', value: 18000 }
+  ];
+  var svg = charts.renderNumberTrendSvg(series, '', false);
+  assert.equal((svg.match(/<polyline /g) || []).length, 2);
+  assert.ok(!/NaN|undefined/.test(svg));
+  var tickMatch = /<text x="([\d.]+)"[^>]*text-anchor="end"/.exec(svg);
+  assert.ok(tickMatch && Number(tickMatch[1]) > 34, 'padL expands for 5-digit axis labels');
+});

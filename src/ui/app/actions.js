@@ -57,14 +57,14 @@
       setSleep(ymd, Analytics.hasValue(core.sleep_hours) && Number(core.sleep_hours) === sleepChip ? '' : sleepChip);
     } else if (action === 'step-sleep') {
       var curS = Analytics.hasValue(core.sleep_hours) ? Number(core.sleep_hours) : 7;
-      var nextS = Math.max(0, Math.min(14, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      var nextS = Math.max(0, Math.min(24, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
       setSleep(ymd, nextS);
     } else if (action === 'set-screen') {
       var screenChip = Number(el.getAttribute('data-val'));
       setCoreFields(ymd, { screen_hours: Analytics.hasValue(core.screen_hours) && Number(core.screen_hours) === screenChip ? '' : screenChip });
     } else if (action === 'step-screen') {
       var curY = Analytics.hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
-      var nextY = Math.max(0, Math.min(16, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
+      var nextY = Math.max(0, Math.min(24, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
       setCoreFields(ymd, { screen_hours: nextY });
 
     } else if (action === 'toggle-item') {
@@ -190,6 +190,51 @@
     } else if (action === 'grid-current-month') {
       state.gridMonthYM = state.today.slice(0, 7);
       render();
+    } else if (action === 'edit-grid-number') {
+      openNumberPick(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'step-grid-number') {
+      var numPick = state.numberPick;
+      if (!numPick) return;
+      var numInput = document.getElementById('grid-number-input');
+      var numErr = document.getElementById('grid-number-error');
+      if (numErr) numErr.textContent = '';
+      numInput.removeAttribute('aria-invalid');
+      var isScreenPick = numPick.id === 'met_screen';
+      var parsedNum = Analytics.parseHours(numInput.value);
+      var numDelta = Number(el.getAttribute('data-delta'));
+      var stepped;
+      if (isScreenPick) {
+        var curScr = parsedNum === '' || Number.isNaN(parsedNum) ? 0 : Number(parsedNum);
+        stepped = Math.max(0, Math.min(24, Math.round((curScr + numDelta) * 4) / 4));
+        numInput.value = formatClock(stepped);
+      } else {
+        var curNum = parsedNum === '' || Number.isNaN(parsedNum) ? null : Number(parsedNum);
+        var rawNext = Math.round(((curNum || 0) + numDelta) * 1000) / 1000;
+        stepped = rawNext >= 0 ? Math.min(100000, rawNext) : curNum === 0 ? '' : 0;
+        numInput.value = formatHoursValue(stepped);
+      }
+      updateNumberPickChips(stepped);
+    } else if (action === 'chip-grid-number') {
+      var chipInput = document.getElementById('grid-number-input');
+      var chipErr = document.getElementById('grid-number-error');
+      if (chipErr) chipErr.textContent = '';
+      chipInput.removeAttribute('aria-invalid');
+      var chipVal = Number(el.getAttribute('data-val'));
+      var curChip = Analytics.parseHours(chipInput.value);
+      var nextChip = curChip !== '' && !Number.isNaN(curChip) && Math.abs(Number(curChip) - chipVal) < 0.01 ? '' : chipVal;
+      chipInput.value = formatClock(nextChip);
+      updateNumberPickChips(nextChip);
+    } else if (action === 'clear-grid-number') {
+      var clrPick = state.numberPick;
+      if (!clrPick) return;
+      closeModal();
+      if (clrPick.id === 'met_screen') {
+        setCoreFields(clrPick.date, { screen_hours: '' });
+      } else {
+        var clrPatch = {};
+        clrPatch[clrPick.id] = 0;
+        setLogValues(clrPick.date, clrPatch, null);
+      }
     } else if (action === 'grid-toggle' && usesPad(getItemById(el.getAttribute('data-id')))) {
       openScalePad(el.getAttribute('data-id'), el.getAttribute('data-date'));
     } else if (action === 'grid-toggle' || action === 'pick-scale') {
@@ -197,6 +242,11 @@
       var gd = pad ? pad.date : el.getAttribute('data-date');
       var gid = pad ? pad.id : el.getAttribute('data-id');
       var gCfg = getItemById(gid);
+      if (!pad && gid === 'met_screen') {
+        var curScreen = Number((state.coreMap[gd] && state.coreMap[gd].screen_hours) || 0);
+        setCoreFields(gd, { screen_hours: curScreen > 0 ? '' : 1 });
+        return;
+      }
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
       var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
       if (pad) {

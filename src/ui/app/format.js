@@ -7,7 +7,7 @@
     state.dailyLog = data.dailyLog;
     rebuildMaps();
     // Deleted in the meantime on another device or in another tab: there is nothing left to choose about it.
-    var shown = state.itemMenu || (state.scalePick || {}).id || (state.modalItem || {}).item_id;
+    var shown = state.itemMenu || state.pausing || (state.scalePick || {}).id || (state.numberPick || {}).id || (state.modalItem || {}).item_id;
     if (shown && !getItemById(shown)) closeModal();
     render();
   }
@@ -204,13 +204,16 @@
     });
     if (!best) return;
     var titleEl = best.querySelector('title');
-    var text = titleEl ? titleEl.textContent : best.getAttribute('data-tip');
-    var date = text.slice(0, 10);
+    var text = (titleEl ? titleEl.textContent : best.getAttribute('data-tip')) || '';
+    var m = /^([^0-9]*)(\d{4}-\d{2}-\d{2})([\s\S]*)$/.exec(text);
+    var date = m && Analytics.parseYMD(m[2]) ? m[2] : '';
     var old = area.querySelector('.picked');
     if (old) old.classList.remove('picked');
     best.classList.add('picked');
     var tip = area.querySelector('.chart-tip');
     tip.classList.remove('hint');
-    tip.innerHTML = '<span><strong>' + esc(formatDisplayDate(date)) + '</strong>' + esc(text.slice(10)) + '</span>' +
-      '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(date) + '">' + tr('Open') + '</button>';
+    tip.innerHTML = date
+      ? '<span><strong>' + esc(m[1] + formatDisplayDate(date)) + '</strong>' + esc(m[3]) + '</span>' +
+        '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(date) + '">' + tr('Open') + '</button>'
+      : '<span>' + esc(text) + '</span>';
   }

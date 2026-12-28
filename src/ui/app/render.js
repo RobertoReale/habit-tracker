@@ -96,7 +96,7 @@
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */

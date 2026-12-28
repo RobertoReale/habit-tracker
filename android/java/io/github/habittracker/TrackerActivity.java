@@ -219,8 +219,12 @@ public final class TrackerActivity extends Activity {
         if (request == PICK_FILE && picked != null) {
             picked.onReceiveValue(result == RESULT_OK && data != null ? chosen(data) : null);
             picked = null;
-        } else if (request == SAVE_FILE && result == RESULT_OK && data != null) {
-            saveTo(data.getData());
+        } else if (request == SAVE_FILE) {
+            if (result == RESULT_OK && data != null) saveTo(data.getData());
+            else {
+                fileContent = null;
+                fileName = null;
+            }
         } else if (request == CHOOSE_ACCOUNT && accountFor != null) {
             DriveCopy.Answer answer = answerTo(accountFor);
             accountFor = null;
@@ -257,6 +261,7 @@ public final class TrackerActivity extends Activity {
         if (saved) tell("saved(" + JSONObject.quote(fileName) + ")");
         else deleteEmpty(target);
         fileContent = null;
+        fileName = null;
     }
 
     /** A file that was created but not written looks like a backup, and is not. */

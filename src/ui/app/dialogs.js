@@ -55,6 +55,7 @@
     state.modalFrom = '';
     state.modalItem = null;
     state.scalePick = null;
+    state.numberPick = null;
     state.itemMenu = '';
     state.pausing = '';
     state.restoring = null;
@@ -154,6 +155,100 @@
     renderModal();
   }
 
+  function openNumberPick(itemId, ymd) {
+    state.numberPick = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  function updateNumberPickChips(val) {
+    var box = document.getElementById('grid-number-form');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.qchip'), function (chip) {
+      var on = val !== '' && val !== null && !Number.isNaN(Number(val)) && Math.abs(Number(chip.getAttribute('data-val')) - Number(val)) < 0.01;
+      chip.classList.toggle('active', on);
+      chip.setAttribute('aria-pressed', on);
+    });
+  }
+
+  function renderNumberPick(rootEl) {
+    var item = getItemById(state.numberPick.id);
+    if (!item) {
+      closeModal();
+      return;
+    }
+    var ymd = state.numberPick.date;
+    var core = state.coreMap[ymd] || {};
+    var dayLog = state.logMap[ymd] || {};
+    var isScreen = item.item_id === 'met_screen';
+    var val = isScreen
+      ? (Analytics.hasValue(core.screen_hours) ? core.screen_hours : '')
+      : Analytics.loggedNumber(dayLog[item.item_id]);
+    var displayVal = val === null || val === '' ? '' : (isScreen ? formatClock(val) : formatHoursValue(val));
+    var note = goalNote(item, val);
+    var chips = isScreen
+      ? '<div class="quick-chips">' + [0, 0.5, 1, 1.5, 2, 3].map(function (h) {
+          var act = val !== '' && val !== null && Math.abs(Number(val) - h) < 0.01;
+          return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="chip-grid-number" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
+        }).join('') + '</div>'
+      : '';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(ymd)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<form id="grid-number-form" novalidate>' +
+      (note ? '<div style="margin-bottom:8px;">' + note + '</div>' : '') +
+      '<div class="form-field">' +
+      '<div class="stepper-row">' +
+      '<button type="button" class="btn btn-sm" data-action="step-grid-number" data-delta="' + (isScreen ? '-0.25' : '-1') + '" aria-label="' +
+      (isScreen ? tr('Remove 15 minutes') : tr('Decrease {name}', { name: esc(item.name) })) + '">' + (isScreen ? '−15m' : '−1') + '</button>' +
+      '<input type="text" inputmode="' + (isScreen ? 'text' : 'decimal') + '" autocomplete="off" class="stepper-input" id="grid-number-input" value="' + esc(displayVal) + '" placeholder="' + (isScreen ? tr('hours') : '—') + '" aria-label="' +
+      (isScreen ? tr('{name} in hours, for example 1.5 or 1:30', { name: esc(item.name) }) : esc(item.name)) + '" />' +
+      '<button type="button" class="btn btn-sm" data-action="step-grid-number" data-delta="' + (isScreen ? '0.25' : '1') + '" aria-label="' +
+      (isScreen ? tr('Add 15 minutes') : tr('Increase {name}', { name: esc(item.name) })) + '">' + (isScreen ? '+15m' : '+1') + '</button>' +
+      '</div>' +
+      chips +
+      '</div>' +
+      '<div class="lock-problem" id="grid-number-error" role="alert"></div>' +
+      '<div class="toolbar-group modal-actions">' +
+      (displayVal !== '' ? '<button type="button" class="btn" data-action="clear-grid-number">' + tr('Clear') + '</button>' : '') +
+      '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
+      '<button type="submit" class="btn btn-primary">' + tr('Save') + '</button>' +
+      '</div>' +
+      '</form>' +
+      '</div></div>';
+    var input = document.getElementById('grid-number-input');
+    input.focus();
+    input.select();
+  }
+
+  function submitGridNumber() {
+    var pick = state.numberPick;
+    if (!pick) return;
+    var isScreen = pick.id === 'met_screen';
+    var max = isScreen ? 24 : 100000;
+    var input = document.getElementById('grid-number-input');
+    var errEl = document.getElementById('grid-number-error');
+    var val = Analytics.parseHours(input.value);
+    if (Number.isNaN(val) || val > max) {
+      input.setAttribute('aria-invalid', 'true');
+      errEl.textContent = isScreen
+        ? tr('Enter hours, for example 7.5 or 7:30 (maximum {max})', { max: max })
+        : tr('Enter a number, for example 3 or 2.5');
+      input.focus();
+      return;
+    }
+    closeModal();
+    if (isScreen) {
+      setCoreFields(pick.date, { screen_hours: val });
+    } else {
+      var patch = {};
+      patch[pick.id] = Analytics.numberToLog(val);
+      setLogValues(pick.date, patch, null);
+    }
+  }
+
   function renderScalePad(rootEl) {
     var item = getItemById(state.scalePick.id);
     var value = habitValue(item.item_id, state.scalePick.date);
@@ -231,6 +326,10 @@
     }
     if (state.scalePick) {
       renderScalePad(rootEl);
+      return;
+    }
+    if (state.numberPick) {
+      renderNumberPick(rootEl);
       return;
     }
     if (state.itemMenu) {
