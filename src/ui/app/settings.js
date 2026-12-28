@@ -81,39 +81,6 @@
     );
   }
 
-  /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
-  function renderPhoneSources(info) {
-    var h = info.health || {};
-    var rows = [
-      [tr('Sleep'), h.sleep, 'sleep_hours'], [tr('Steps'), h.steps, 'item:met_steps'], [tr('Resting heart rate'), h.heart, 'item:met_heart'],
-      [tr('Time in the apps you choose'), info.usage, 'screen_hours']
-    ];
-    // Allowed is not the same as arriving: there may be no watch yet, or its app may have stopped sharing.
-    function stateOf(r) {
-      if (!r[1]) return tr('off');
-      if (state.demo) return '✓ ' + tr('on');
-      var item = { 'item:met_steps': 'met_steps', 'item:met_heart': 'met_heart', screen_hours: 'met_screen' }[r[2]];
-      // An item that was never in the list is added with the first value.
-      if (item && getItemById(item) && !getItemById(item).active) return tr('hidden in your items');
-      if (Analytics.arrivesByItself(state.coreMap, state.today, r[2])) return '✓ ' + tr('it arrives');
-      return Analytics.hasArrived(state.coreMap, r[2]) ? '⚠ ' + tr('it does not arrive any more') : tr('nothing yet');
-    }
-    var fromWatch = rows.slice(0, 3).map(stateOf);
-    return (
-      '<div class="card-subtitle">' + tr('Your watch or band and the phone can fill in these by themselves. A value you type is never replaced.') + '</div>' +
-      '<ul class="source-list">' + rows.map(function (r) {
-        var text = stateOf(r);
-        return '<li class="' + (text.charAt(0) === '✓' ? 'on' : '') + '">' + r[0] + '<span>' + text + '</span></li>';
-      }).join('') + '</ul>' +
-      (fromWatch.some(function (text) { return text.charAt(0) === '⚠'; })
-        ? '<div class="setting-warn">' + tr('Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.') + '</div>'
-        : fromWatch[0] === tr('nothing yet')
-        ? '<div class="card-subtitle source-note">' + tr('Sleep needs a watch or a band: it starts by itself after the first night. Until then you can write it in Today.') + '</div>' : '') +
-      '<div class="toolbar-group"><button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button></div>'
-    );
-  }
-
-
   function renderSettingsView() {
     var isAndroid = /Android/i.test(navigator.userAgent);
     var info = phone ? phoneInfo() : null;

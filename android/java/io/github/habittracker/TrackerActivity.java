@@ -65,6 +65,7 @@ public final class TrackerActivity extends Activity {
     private String fileName;
     private byte[] fileContent;
     private volatile String values = "";
+    private volatile String report = "";
     private boolean reading;
     private boolean isInFront;
 
@@ -173,11 +174,14 @@ public final class TrackerActivity extends Activity {
         if (reading) return;
         reading = true;
         new Thread(() -> {
-            String found = Handoff.values(this);
+            JSONObject how = new JSONObject();
+            String found = Handoff.values(this, how);
             runOnUiThread(() -> {
                 reading = false;
                 values = found;
+                report = how.toString();
                 if (!found.isEmpty()) tell("resume()");
+                tell("checked()");
             });
         }).start();
     }
@@ -363,6 +367,12 @@ public final class TrackerActivity extends Activity {
             return values;
         }
 
+        @Override
+        @JavascriptInterface
+        public String report() {
+            return report;
+        }
+
         /** Looks for a new version, or installs it. The answer comes later, to TrackerPage.update(). */
         @JavascriptInterface
         public void update(boolean install) {
@@ -373,7 +383,7 @@ public final class TrackerActivity extends Activity {
             });
         }
 
-        /** Reads sleep, steps and the rest again; when there is something the page is told with resume(). */
+        /** Reads sleep, steps and the rest again; when there is something the page is told with resume(), and in any case with checked(). */
         @JavascriptInterface
         public void refresh() {
             runOnUiThread(TrackerActivity.this::readValues);

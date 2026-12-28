@@ -68,6 +68,8 @@
     locking: null,
     undo: null,
     remindAt: '21:00',
+    checking: false,
+    checkedAt: 0,
     picker: null,
     welcome: false,
     tour: null,

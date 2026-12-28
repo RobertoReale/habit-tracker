@@ -2372,11 +2372,33 @@
     });
   }
 
-  /** True if a value of `field` has arrived at least once, however long ago. */
-  function hasArrived(coreMap, field) {
-    return Object.keys(coreMap).some(function (d) {
-      return Boolean(coreMap[d] && coreMap[d].auto) && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
-    });
+  /** The last automatic value of a field: {date, value}, or null if none has ever arrived. */
+  function lastArrival(coreMap, today, field) {
+    var date = Object.keys(coreMap).filter(function (d) {
+      return d <= today && Boolean(coreMap[d] && coreMap[d].auto) && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
+    }).sort().pop();
+    return date ? { date: date, value: Auto().autoValue(Auto().parseAuto(coreMap[date].auto), field) } : null;
+  }
+
+  /** Nothing yesterday and nothing today. The value of today alone may still be on its way. */
+  function isLate(date, today) {
+    return date <= addDays(today, -2);
+  }
+
+  /**
+   * How a value that fills in by itself is doing. Allowed is not the same as arriving: there may be no watch yet, its
+   * app may have stopped sharing, or the phone may not have been able to read it.
+   * @param {{allowed: boolean, hidden: boolean, report: {error?: number, at?: number, isCounted?: boolean}, last: ?{date: string}, today: string}} s
+   *        report: how the last reading went, see Handoff.values() in the Android app
+   * @returns {string} off, hidden, error, ok, uncounted (it is there, but in no total), late or none
+   */
+  function sourceState(s) {
+    if (!s.allowed) return 'off';
+    if (s.hidden) return 'hidden';
+    if (s.report.error !== undefined) return 'error';
+    if (s.last && !isLate(s.last.date, s.today)) return 'ok';
+    if (s.report.at && s.report.isCounted === false) return 'uncounted';
+    return s.last ? 'late' : 'none';
   }
 
   /**
@@ -2605,7 +2627,9 @@
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     arrivesByItself: arrivesByItself,
-    hasArrived: hasArrived,
+    lastArrival: lastArrival,
+    isLate: isLate,
+    sourceState: sourceState,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,

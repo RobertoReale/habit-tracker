@@ -3194,8 +3194,53 @@ button.habit-name:hover i {
   margin-bottom: 12px;
 }
 
-.source-list span {
+.source-list div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.source-list small {
+  display: block;
+  margin-top: 2px;
   color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.source-list span {
+  flex-shrink: 0;
+  max-width: 50%;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.setting-warn + .setting-warn {
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.source-list .wrong span {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.source-result:empty {
+  display: none;
+}
+
+.source-result {
+  margin-bottom: 12px;
+}
+
+.text-link {
+  padding: 6px 0;
+  margin: -6px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .source-list .on span {

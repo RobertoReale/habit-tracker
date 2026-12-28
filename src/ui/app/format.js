@@ -82,11 +82,20 @@
     );
   }
 
+  /** After two days it is no longer on its way: the watch may be off, or its app may have stopped sharing. */
+  function missingText(field) {
+    if (state.selectedDate !== state.today) return tr('Nothing arrived for this day');
+    var last = Analytics.lastArrival(state.coreMap, state.today, field);
+    if (!last || !Analytics.isLate(last.date, state.today)) return tr('Not here yet: it fills in by itself');
+    return tr('Nothing after {date}', { date: formatShortDate(last.date) }) +
+      (phone ? '. <button type="button" class="text-link" data-action="see-sources">' + tr('See why') + '</button>' : '');
+  }
+
   /** The same line while the value is on its way, or when nothing came that day. */
   function renderMissingValue(name, field, note) {
     return (
       '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '<small>' +
-      (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
+      missingText(field) + '</small></div>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
       '</div></div>'
     );

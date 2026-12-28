@@ -956,9 +956,28 @@ test('Values that arrive by themselves: known from the days around', function ()
   assert.equal(analytics.arrivesByItself(core, '2026-02-09', 'sleep_hours'), false, 'more than a week ago');
   assert.equal(analytics.arrivesByItself(core, '2026-02-02', 'item:met_steps'), false);
   assert.equal(analytics.arrivesByItself({}, '2026-02-02', 'sleep_hours'), false);
-  assert.equal(analytics.hasArrived(core, 'sleep_hours'), true);
-  assert.equal(analytics.hasArrived(core, 'item:met_steps'), false);
-  assert.equal(analytics.hasArrived({ '2026-02-05': { sleep_hours: 6 } }, 'sleep_hours'), false, 'typed by hand');
+  assert.deepEqual(analytics.lastArrival(core, '2026-02-08', 'sleep_hours'), { date: '2026-02-01', value: 7 });
+  assert.equal(analytics.lastArrival(core, '2026-01-31', 'sleep_hours'), null, 'not from the future');
+  assert.equal(analytics.lastArrival(core, '2026-02-08', 'item:met_steps'), null);
+  assert.equal(analytics.lastArrival({ '2026-02-05': { sleep_hours: 6 } }, '2026-02-08', 'sleep_hours'), null, 'typed by hand');
+  assert.deepEqual(analytics.lastArrival({ '2026-02-05': { auto: '{"screen_phone":0,"screen_pc":2}' } }, '2026-02-08', 'screen_phone'), { date: '2026-02-05', value: 0 }, 'the phone alone');
+});
+
+test('How a value that fills in by itself is doing', function () {
+  function stateOf(over) {
+    return analytics.sourceState(Object.assign({ allowed: true, hidden: false, report: {}, last: null, today: '2026-02-10' }, over));
+  }
+  function last(date) { return { date: date, value: 1 }; }
+  assert.equal(stateOf({ allowed: false, last: last('2026-02-10') }), 'off');
+  assert.equal(stateOf({ hidden: true, last: last('2026-02-10') }), 'hidden');
+  assert.equal(stateOf({}), 'none');
+  assert.equal(stateOf({ last: last('2026-02-10') }), 'ok');
+  assert.equal(stateOf({ last: last('2026-02-09') }), 'ok', 'the value of today may still be on its way');
+  assert.equal(stateOf({ last: last('2026-02-08') }), 'late', 'nothing yesterday and nothing today');
+  assert.equal(stateOf({ last: last('2026-02-10'), report: { error: 0 } }), 'error', 'no answer is not the same as no value');
+  assert.equal(stateOf({ report: { at: 1, isCounted: false } }), 'uncounted');
+  assert.equal(stateOf({ last: last('2026-02-10'), report: { at: 1, isCounted: false } }), 'ok', 'a few steps after midnight');
+  assert.equal(stateOf({ last: last('2026-02-01'), report: { at: 1, isCounted: true } }), 'late');
 });
 
 test('Lengths of time read as hours and minutes', function () {

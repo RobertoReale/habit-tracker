@@ -208,6 +208,7 @@
         lookForUpdate();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
+      checked: onChecked,
       cloud: function (id, code, text) {
         if (cloud) cloud.answer(id, code, text);
       },

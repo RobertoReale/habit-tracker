@@ -20,7 +20,7 @@ All of it is optional. Open **⚙ → Filled in by itself → Choose what to fil
 | Time in apps | Android's own usage data, only for the apps you choose |
 
 - **With a Fitbit or a Pixel Watch**, turn Health Connect on once in the Google Health app: **Connections → Partner apps → Health Connect**.
-- Values arrive each time you open the app, for the last 14 days. Today's are partial until the day is over.
+- Values arrive each time you open the app, for the last 14 days. Today's are partial until the day is over. The way is long: the watch gives them to its app, that app to Health Connect, and Habit Tracker reads them there. They are never live.
 - Until a value arrives, Today says that it fills in by itself instead of asking you for it. **Write it** is there if you do not want to wait.
 - A value you typed, or an automatic one you emptied, always stays as it is.
 - The items these values need (**Steps**, **Resting heart rate**, **Screen time**) are added to your list the first time. If you hide one, it stays hidden and is no longer filled in.
@@ -36,9 +36,19 @@ Android blocks usage access for apps that do not come from a store, until you al
 
 ### If something does not arrive
 
-**⚙ → Filled in by itself** says for each value whether it is really arriving. **Nothing yet** is normal for sleep and resting heart rate until you wear a watch or a band.
+**⚙ → Filled in by itself** says for each value whether it is really arriving, with the last one, its day, and what measured it: a watch, a band, or only the phone. **Check now** reads everything again and says what is missing.
 
-- **Sleep arrives but steps don't:** open **Health Connect → Data sources and priority → Activity** and add the app of your watch or band. Health Connect counts steps only from the apps in that list.
+| It says | It means |
+| :--- | :--- |
+| **It arrives** | There is a value of today or yesterday |
+| **Nothing yet** | Allowed, but nothing has ever come. Normal for sleep and resting heart rate until you wear a watch or a band |
+| **It does not arrive any more** | Nothing yesterday and nothing today. Today says it too |
+| **Not counted** | The steps are in Health Connect, but it leaves them out of its totals: see below |
+| **Not read** | Health Connect did not answer. Try again in a minute |
+
+**To see whether a new watch works**, look at the sleep after the first night: steps may also come from the phone, and then it says so.
+
+- **Sleep arrives but steps don't:** open **Health Connect → Manage data → Data sources and priority → Activity** and add the app of your watch or band. Health Connect counts steps only from the apps in that list.
 - **Nothing arrives:** check in Health Connect that the app of your watch or band is allowed to write.
 - **Time in apps is missing for older days:** Android remembers it for only a few days. The app saves the totals twice a day, so it starts from when you allowed it.
 

@@ -250,6 +250,10 @@
     } else if (action === 'see-sources') {
       showTab('settings');
       document.getElementById('phone-sources').scrollIntoView();
+    } else if (action === 'check-sources') {
+      state.checking = true;
+      render();
+      phone.refresh();
     } else if (action === 'phone-settings') {
       phone.openSettings();
     } else if (action === 'remind-at') {

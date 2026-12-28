@@ -156,6 +156,12 @@ class PageBridge {
         return "";
     }
 
+    /** How the last reading of Health Connect went, as Handoff.values() reports it, or "" before the first. */
+    @JavascriptInterface
+    public String report() {
+        return "";
+    }
+
     /** The language chosen in the page, for the screens and the notification of the app. Empty: like the phone. */
     @JavascriptInterface
     public void language(String tag) {

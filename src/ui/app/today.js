@@ -393,7 +393,7 @@
         '</div>' +
         '<div class="quick-chips">' + sleepChips + '</div>' +
         (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours') &&
-          Analytics.hasArrived(state.coreMap, 'sleep_hours') // without a watch there is nothing to look into
+          Analytics.lastArrival(state.coreMap, state.today, 'sleep_hours') // without a watch there is nothing to look into
           ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 

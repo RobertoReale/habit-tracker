@@ -3207,8 +3207,53 @@ button.habit-name:hover i {
   margin-bottom: 12px;
 }
 
-.source-list span {
+.source-list div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.source-list small {
+  display: block;
+  margin-top: 2px;
   color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.source-list span {
+  flex-shrink: 0;
+  max-width: 50%;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.setting-warn + .setting-warn {
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.source-list .wrong span {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.source-result:empty {
+  display: none;
+}
+
+.source-result {
+  margin-bottom: 12px;
+}
+
+.text-link {
+  padding: 6px 0;
+  margin: -6px 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .source-list .on span {
@@ -4132,7 +4177,7 @@ button.habit-name:hover i {
   </nav>
 
   <script>
-    globalThis.TRACKER_VERSION = '1.15.0';
+    globalThis.TRACKER_VERSION = '1.16.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
@@ -4742,9 +4787,28 @@ globalThis.TRACKER_SYNC = true;
     'it arrives': 'arriva',
     'nothing yet': 'ancora niente',
     'it does not arrive any more': 'non arriva più',
+    'not read': 'non letto',
+    'not counted': 'non contati',
+    'today': 'oggi',
+    'yesterday': 'ieri',
+    'until {time}': 'fino alle {time}',
+    '{n} bpm': '{n} bpm',
+    'watch': 'orologio',
+    'band': 'bracciale',
+    'ring': 'anello',
+    'the phone': 'il telefono',
+    'Checking…': 'Controllo…',
+    'Checked at {time}.': 'Controllato alle {time}.',
+    'Nothing is turned on yet.': 'Non è ancora attivo niente.',
+    'Everything that is turned on arrives.': 'Tutto quello che è attivo arriva.',
+    'Missing: {list}.': 'Manca: {list}.',
+    'For now the steps are counted by the phone, not by a watch.': 'Per ora i passi li conta il telefono, non un orologio.',
+    'Health Connect did not answer. Try again in a minute; if it goes on, restart the phone.': 'Connessione Salute non ha risposto. Riprova tra un minuto; se continua, riavvia il telefono.',
+    'The steps are in Health Connect but it does not count them: open Health Connect → Manage data → Data sources and priority → Activity and add the app of your watch or band.': 'I passi sono in Connessione Salute, che però non li conta: apri Connessione Salute → Gestisci dati → Origini dati e priorità → Attività e aggiungi l’app dell’orologio o del bracciale.',
+    'Nothing after {date}': 'Niente dopo il {date}',
     'hidden in your items': 'nascosto tra le tue voci',
     'Sleep needs a watch or a band: it starts by itself after the first night. Until then you can write it in Today.': 'Per il sonno serve un orologio o un bracciale: parte da solo dopo la prima notte. Fino ad allora puoi scriverlo in Oggi.',
-    'Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.': 'Controlla che l’app dell’orologio o del bracciale condivida con Connessione Salute. Con un Fitbit: app Google Health → Connessioni → App partner → Connessione Salute.',
+    'If you are wearing the watch, open its app and let it sync. Then check that it shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.': 'Se porti l’orologio, apri la sua app e lascia che si sincronizzi. Poi controlla che condivida con Connessione Salute. Con un Fitbit: app Google Health → Connessioni → App partner → Connessione Salute.',
     'Not here yet: it fills in by itself': 'Non ancora arrivato: si compila da solo',
     'Nothing arrived for this day': 'Per questo giorno non è arrivato niente',
     'Write it': 'Scrivi',
@@ -8277,11 +8341,33 @@ globalThis.TRACKER_SYNC = true;
     });
   }
 
-  /** True if a value of `field` has arrived at least once, however long ago. */
-  function hasArrived(coreMap, field) {
-    return Object.keys(coreMap).some(function (d) {
-      return Boolean(coreMap[d] && coreMap[d].auto) && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
-    });
+  /** The last automatic value of a field: {date, value}, or null if none has ever arrived. */
+  function lastArrival(coreMap, today, field) {
+    var date = Object.keys(coreMap).filter(function (d) {
+      return d <= today && Boolean(coreMap[d] && coreMap[d].auto) && Auto().autoValue(Auto().parseAuto(coreMap[d].auto), field) !== undefined;
+    }).sort().pop();
+    return date ? { date: date, value: Auto().autoValue(Auto().parseAuto(coreMap[date].auto), field) } : null;
+  }
+
+  /** Nothing yesterday and nothing today. The value of today alone may still be on its way. */
+  function isLate(date, today) {
+    return date <= addDays(today, -2);
+  }
+
+  /**
+   * How a value that fills in by itself is doing. Allowed is not the same as arriving: there may be no watch yet, its
+   * app may have stopped sharing, or the phone may not have been able to read it.
+   * @param {{allowed: boolean, hidden: boolean, report: {error?: number, at?: number, isCounted?: boolean}, last: ?{date: string}, today: string}} s
+   *        report: how the last reading went, see Handoff.values() in the Android app
+   * @returns {string} off, hidden, error, ok, uncounted (it is there, but in no total), late or none
+   */
+  function sourceState(s) {
+    if (!s.allowed) return 'off';
+    if (s.hidden) return 'hidden';
+    if (s.report.error !== undefined) return 'error';
+    if (s.last && !isLate(s.last.date, s.today)) return 'ok';
+    if (s.report.at && s.report.isCounted === false) return 'uncounted';
+    return s.last ? 'late' : 'none';
   }
 
   /**
@@ -8510,7 +8596,9 @@ globalThis.TRACKER_SYNC = true;
     parseHours: parseHours,
     parsePhoneValues: parsePhoneValues,
     arrivesByItself: arrivesByItself,
-    hasArrived: hasArrived,
+    lastArrival: lastArrival,
+    isLate: isLate,
+    sourceState: sourceState,
     phoneItemsToAdd: phoneItemsToAdd,
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,
@@ -11945,6 +12033,8 @@ globalThis.TRACKER_SYNC = true;
     locking: null,
     undo: null,
     remindAt: '21:00',
+    checking: false,
+    checkedAt: 0,
     picker: null,
     welcome: false,
     tour: null,
@@ -12715,11 +12805,20 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** After two days it is no longer on its way: the watch may be off, or its app may have stopped sharing. */
+  function missingText(field) {
+    if (state.selectedDate !== state.today) return tr('Nothing arrived for this day');
+    var last = Analytics.lastArrival(state.coreMap, state.today, field);
+    if (!last || !Analytics.isLate(last.date, state.today)) return tr('Not here yet: it fills in by itself');
+    return tr('Nothing after {date}', { date: formatShortDate(last.date) }) +
+      (phone ? '. <button type="button" class="text-link" data-action="see-sources">' + tr('See why') + '</button>' : '');
+  }
+
   /** The same line while the value is on its way, or when nothing came that day. */
   function renderMissingValue(name, field, note) {
     return (
       '<div class="metric-box auto-box"><div class="auto-line"><div>' + numberName(name, field, ' <span class="pill-badge auto-pill">auto</span>') + (note || '') + '<small>' +
-      (state.selectedDate === state.today ? tr('Not here yet: it fills in by itself') : tr('Nothing arrived for this day')) + '</small></div>' +
+      missingText(field) + '</small></div>' +
       '<button type="button" class="btn btn-sm" data-action="edit-auto" data-field="' + esc(field) + '" aria-label="' + tr('Write {name}', { name: esc(name) }) + '">' + tr('Write it') + '</button>' +
       '</div></div>'
     );
@@ -13234,7 +13333,7 @@ globalThis.TRACKER_SYNC = true;
         '</div>' +
         '<div class="quick-chips">' + sleepChips + '</div>' +
         (phone && isToday && sleepVal === '' && !state.demo && (phoneInfo().health || {}).sleep && !Analytics.arrivesByItself(state.coreMap, ymd, 'sleep_hours') &&
-          Analytics.hasArrived(state.coreMap, 'sleep_hours') // without a watch there is nothing to look into
+          Analytics.lastArrival(state.coreMap, state.today, 'sleep_hours') // without a watch there is nothing to look into
           ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 
@@ -14548,6 +14647,128 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /* ================= WHAT THE WATCH AND THE PHONE FILL IN ================= */
+
+  /** How the app last read Health Connect: see Handoff.values(). Empty before the first time, and outside the app. */
+  function phoneReport() {
+    try {
+      return JSON.parse(phone.report()) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /** Each value the phone can fill in, with how it is doing. */
+  function phoneSources(info) {
+    var health = info.health || {};
+    var report = phoneReport();
+    return [
+      { key: 'sleep', name: tr('Sleep'), field: 'sleep_hours', allowed: health.sleep, format: formatDuration },
+      { key: 'steps', name: tr('Steps'), field: 'item:met_steps', item: 'met_steps', allowed: health.steps, format: function (v) { return Math.round(v * 1000).toLocaleString(I18n.language()); } },
+      { key: 'heart', name: tr('Resting heart rate'), field: 'item:met_heart', item: 'met_heart', allowed: health.heart, format: function (v) { return tr('{n} bpm', { n: formatNumber(v) }); } },
+      { key: 'usage', name: tr('Time in the apps you choose'), field: 'screen_phone', item: 'met_screen', allowed: info.usage, format: formatDuration }
+    ].map(function (s) {
+      var item = s.item && getItemById(s.item);
+      s.report = report[s.key] || {};
+      s.last = Analytics.lastArrival(state.coreMap, state.today, s.field);
+      // An item that was never in the list is added with the first value.
+      s.state = Analytics.sourceState({ allowed: s.allowed, hidden: Boolean(item) && !item.active, report: s.report, last: s.last, today: state.today });
+      return s;
+    });
+  }
+
+  function dayWord(ymd) {
+    return ymd === state.today ? tr('today') : ymd === Analytics.addDays(state.today, -1) ? tr('yesterday') : formatShortDate(ymd);
+  }
+
+  /** "Google Health (watch)", "the phone". What another app wrote is only text. */
+  function sourceNames(report) {
+    var kinds = { watch: tr('watch'), band: tr('band'), ring: tr('ring'), phone: tr('the phone') };
+    var names = (report.from || []).map(function (f) {
+      var device = kinds[f.device] || String(f.model || '');
+      return f.app && device ? f.app + ' (' + device + ')' : String(f.app || device);
+    }).filter(Boolean);
+    return names.filter(function (n, i) { return names.indexOf(n) === i; }).join(', ');
+  }
+
+  /** The last value, its day, and where it comes from: having the permission does not say that the watch works. */
+  function sourceDetail(s) {
+    if (!s.last || s.state === 'off' || s.state === 'hidden') return '';
+    var when = dayWord(s.last.date);
+    if (s.key === 'sleep' && s.last.date === state.today) when = tr('last night');
+    var at = s.report.at ? new Date(s.report.at) : null;
+    var isSameDay = Boolean(at) && Analytics.formatYMD(at) === s.last.date;
+    if (s.key === 'steps' && isSameDay && s.last.date === state.today) when += ' ' + tr('until {time}', { time: clockTime(at) });
+    var from = isSameDay ? sourceNames(s.report) : '';
+    return esc(s.format(s.last.value) + ', ' + when + (from ? ' · ' + from : ''));
+  }
+
+  function clockTime(date) {
+    return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+  }
+
+  /** What to do about it, for the worst thing found. */
+  function sourceAdvice(sources) {
+    function some(name) { return sources.some(function (s) { return s.state === name; }); }
+    function warn(text) { return '<div class="setting-warn">' + text + '</div>'; }
+    var fromWatch = sources.slice(0, 3);
+    var steps = sources[1];
+    var out = [];
+    if (some('error')) out.push(warn(tr('Health Connect did not answer. Try again in a minute; if it goes on, restart the phone.')));
+    if (some('uncounted')) out.push(warn(tr('The steps are in Health Connect but it does not count them: open Health Connect → Manage data → Data sources and priority → Activity and add the app of your watch or band.')));
+    if (fromWatch.some(function (s) { return s.state === 'late'; })) {
+      out.push(warn(tr('If you are wearing the watch, open its app and let it sync. Then check that it shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.')));
+    } else if (sources[0].state === 'none') {
+      out.push('<div class="card-subtitle source-note">' + tr('Sleep needs a watch or a band: it starts by itself after the first night. Until then you can write it in Today.') +
+        (steps.state === 'ok' && steps.report.from && steps.report.from.every(function (f) { return f.device === 'phone'; })
+          ? ' ' + tr('For now the steps are counted by the phone, not by a watch.') : '') + '</div>');
+    }
+    return out.join('');
+  }
+
+  /** The answer to “Check now”. */
+  function checkResult(sources) {
+    if (state.checking) return tr('Checking…');
+    if (!state.checkedAt) return '';
+    var allowed = sources.filter(function (s) { return s.state !== 'off' && s.state !== 'hidden'; });
+    var missing = allowed.filter(function (s) { return s.state !== 'ok'; });
+    return tr('Checked at {time}.', { time: clockTime(new Date(state.checkedAt)) }) + ' ' +
+      (allowed.length === 0 ? tr('Nothing is turned on yet.')
+        : missing.length === 0 ? tr('Everything that is turned on arrives.')
+        : tr('Missing: {list}.', { list: missing.map(function (s) { return s.name.toLowerCase(); }).join(', ') }));
+  }
+
+  /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
+  function renderPhoneSources(info) {
+    var sources = phoneSources(info);
+    var words = {
+      ok: '✓ ' + tr('it arrives'), late: '⚠ ' + tr('it does not arrive any more'), none: tr('nothing yet'), error: '⚠ ' + tr('not read'),
+      uncounted: '⚠ ' + tr('not counted'), hidden: tr('hidden in your items'), off: tr('off')
+    };
+    return (
+      '<div class="card-subtitle">' + tr('Your watch or band and the phone can fill in these by themselves. A value you type is never replaced.') + '</div>' +
+      '<ul class="source-list">' + sources.map(function (s) {
+        var isOn = state.demo ? s.allowed : s.state === 'ok';
+        var isWrong = !state.demo && ['late', 'error', 'uncounted'].indexOf(s.state) !== -1;
+        var detail = state.demo ? '' : sourceDetail(s);
+        return '<li class="' + (isOn ? 'on' : isWrong ? 'wrong' : '') + '" data-source="' + s.key + '"><div>' + s.name + (detail ? '<small>' + detail + '</small>' : '') + '</div>' +
+          '<span>' + (state.demo && s.allowed ? '✓ ' + tr('on') : words[state.demo ? 'off' : s.state]) + '</span></li>';
+      }).join('') + '</ul>' +
+      (state.demo ? '' : sourceAdvice(sources)) +
+      (state.demo ? '' : '<div class="card-subtitle source-result" id="source-result" role="status">' + checkResult(sources) + '</div>') +
+      '<div class="toolbar-group"><button type="button" class="btn' + (sources.some(function (s) { return s.allowed; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button>' +
+      (phone.refresh && !state.demo && sources.some(function (s) { return s.allowed; })
+        ? '<button type="button" class="btn" data-action="check-sources"' + (state.checking ? ' disabled' : '') + '>' + tr('Check now') + '</button>' : '') + '</div>'
+    );
+  }
+
+  /** The app has finished reading: what it found has already arrived, with resume(). */
+  function onChecked() {
+    if (state.checking) state.checkedAt = Date.now();
+    state.checking = false;
+    if (state.activeTab === 'settings') keepDraft(render);
+  }
+
   /* ================= SETTINGS ================= */
   function options(list, chosen) {
     return list.map(function (o) {
@@ -14630,39 +14851,6 @@ globalThis.TRACKER_SYNC = true;
       '<input type="checkbox" class="switch" role="switch" id="pref-lock"' + (lock.on ? ' checked' : '') + (lock.can || lock.on ? '' : ' disabled') + ' /></label>'
     );
   }
-
-  /** Sleep, steps, heart rate and time in apps, with the button for the permissions. */
-  function renderPhoneSources(info) {
-    var h = info.health || {};
-    var rows = [
-      [tr('Sleep'), h.sleep, 'sleep_hours'], [tr('Steps'), h.steps, 'item:met_steps'], [tr('Resting heart rate'), h.heart, 'item:met_heart'],
-      [tr('Time in the apps you choose'), info.usage, 'screen_hours']
-    ];
-    // Allowed is not the same as arriving: there may be no watch yet, or its app may have stopped sharing.
-    function stateOf(r) {
-      if (!r[1]) return tr('off');
-      if (state.demo) return '✓ ' + tr('on');
-      var item = { 'item:met_steps': 'met_steps', 'item:met_heart': 'met_heart', screen_hours: 'met_screen' }[r[2]];
-      // An item that was never in the list is added with the first value.
-      if (item && getItemById(item) && !getItemById(item).active) return tr('hidden in your items');
-      if (Analytics.arrivesByItself(state.coreMap, state.today, r[2])) return '✓ ' + tr('it arrives');
-      return Analytics.hasArrived(state.coreMap, r[2]) ? '⚠ ' + tr('it does not arrive any more') : tr('nothing yet');
-    }
-    var fromWatch = rows.slice(0, 3).map(stateOf);
-    return (
-      '<div class="card-subtitle">' + tr('Your watch or band and the phone can fill in these by themselves. A value you type is never replaced.') + '</div>' +
-      '<ul class="source-list">' + rows.map(function (r) {
-        var text = stateOf(r);
-        return '<li class="' + (text.charAt(0) === '✓' ? 'on' : '') + '">' + r[0] + '<span>' + text + '</span></li>';
-      }).join('') + '</ul>' +
-      (fromWatch.some(function (text) { return text.charAt(0) === '⚠'; })
-        ? '<div class="setting-warn">' + tr('Check that the app of your watch or band shares with Health Connect. With a Fitbit: Google Health app → Connections → Partner apps → Health Connect.') + '</div>'
-        : fromWatch[0] === tr('nothing yet')
-        ? '<div class="card-subtitle source-note">' + tr('Sleep needs a watch or a band: it starts by itself after the first night. Until then you can write it in Today.') + '</div>' : '') +
-      '<div class="toolbar-group"><button type="button" class="btn' + (rows.some(function (r) { return r[1]; }) ? '' : ' btn-primary') + '" data-action="phone-settings">' + tr('Choose what to fill in') + '</button></div>'
-    );
-  }
-
 
   function renderSettingsView() {
     var isAndroid = /Android/i.test(navigator.userAgent);
@@ -16167,6 +16355,10 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'see-sources') {
       showTab('settings');
       document.getElementById('phone-sources').scrollIntoView();
+    } else if (action === 'check-sources') {
+      state.checking = true;
+      render();
+      phone.refresh();
     } else if (action === 'phone-settings') {
       phone.openSettings();
     } else if (action === 'remind-at') {
@@ -17147,6 +17339,7 @@ globalThis.TRACKER_SYNC = true;
         lookForUpdate();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
+      checked: onChecked,
       cloud: function (id, code, text) {
         if (cloud) cloud.answer(id, code, text);
       },

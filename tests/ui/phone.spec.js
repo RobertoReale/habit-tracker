@@ -1,0 +1,99 @@
+'use strict';
+
+/** The page inside the Android app, with a phone made of paper: what it says about the values that arrive by themselves. */
+const { test, expect, go } = require('./page.js');
+
+/** What the app would give: `days` as in Handoff.java, `report` as in HealthReader.java. Each reading takes the next. */
+async function withPhone(page, readings, health) {
+  await page.addInitScript(({ readings, health }) => {
+    const files = {};
+    let now = -1;
+    const next = () => {
+      now = Math.min(now + 1, readings.length - 1);
+      window.TrackerPage.resume();
+      window.TrackerPage.checked();
+    };
+    const paper = {
+      read: (key) => files[key] || '', write: (key, value) => { files[key] = value; return true; },
+      info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }),
+      values: () => (now < 0 || !readings[now].days ? '' : '#auto=' + btoa(JSON.stringify({ v: 1, days: readings[now].days })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')),
+      report: () => (now < 0 ? '' : JSON.stringify(readings[now].report || {})),
+      answers: () => '[]', refresh: () => setTimeout(next, 50)
+    };
+    window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
+    window.firstReading = next;
+  }, { readings, health: health || { sleep: true, steps: true, heart: true } });
+  await page.goto('/');
+  for (const step of ['skip-welcome', 'save-picker', 'finish-setup']) await page.locator('[data-action=' + step + ']').click();
+  await expect(page.locator('[data-mood="4"]').first()).toBeVisible();
+  await page.evaluate(() => window.firstReading());
+}
+
+const row = (page, key) => page.locator('[data-source=' + key + ']');
+const at = (n) => Date.now() - n * 86400000;
+const ymd = (n) => new Date(at(n)).toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); // the one of the page
+const FITBIT = [{ app: 'Google Health', device: 'watch', model: 'X' }];
+
+test('Says what arrived last, when, and that it comes from the watch', async ({ page }) => {
+  await withPhone(page, [{
+    days: { [ymd(0)]: { sleep: 7.25, steps: 6430 }, [ymd(1)]: { heart: 58 } },
+    report: { sleep: { at: at(0), from: FITBIT }, steps: { at: at(0), from: FITBIT.concat({ app: '', device: 'phone', model: '' }), isCounted: true }, heart: { at: at(1), from: FITBIT } }
+  }]);
+  await go(page, 'settings');
+  await expect(row(page, 'sleep')).toContainText('it arrives');
+  await expect(row(page, 'sleep')).toContainText('7h15, last night · Google Health (watch)');
+  await expect(row(page, 'steps')).toContainText(/6,430, today until \d\d:\d\d · Google Health \(watch\), the phone/);
+  await expect(row(page, 'heart')).toContainText('58 bpm, yesterday · Google Health (watch)');
+  await expect(row(page, 'usage')).toContainText('off');
+  await expect(page.locator('#phone-sources .setting-warn')).toHaveCount(0);
+  await page.locator('[data-action=check-sources]').click();
+  await expect(page.locator('#source-result')).toContainText('Everything that is turned on arrives.');
+});
+
+test('Without a watch: steps of the phone only, and the check says what is missing', async ({ page }) => {
+  await withPhone(page, [{
+    days: { [ymd(0)]: { steps: 1200 } },
+    report: { sleep: {}, steps: { at: at(0), from: [{ app: '', device: 'phone', model: '' }], isCounted: true }, heart: {} }
+  }]);
+  await go(page, 'settings');
+  await expect(row(page, 'sleep')).toContainText('nothing yet');
+  await expect(page.locator('#phone-sources')).toContainText('For now the steps are counted by the phone, not by a watch.');
+  await page.locator('[data-action=check-sources]').click();
+  await expect(page.locator('#source-result')).toContainText('Missing: sleep, resting heart rate.');
+});
+
+test('After two days with nothing it says so, in Today too, and the way to the reason', async ({ page }) => {
+  await withPhone(page, [{ days: { [ymd(2)]: { sleep: 7 } }, report: { sleep: { at: at(2), from: FITBIT } } }], { sleep: true });
+  await expect(page.locator('.mood-card')).toContainText('Nothing after');
+  await page.locator('.mood-card [data-action=see-sources]').click();
+  await expect(row(page, 'sleep')).toContainText('it does not arrive any more');
+  await expect(page.locator('#phone-sources .setting-warn')).toContainText('let it sync');
+});
+
+test('One day with nothing is still on its way', async ({ page }) => {
+  await withPhone(page, [{ days: { [ymd(1)]: { sleep: 7 } }, report: {} }], { sleep: true });
+  await expect(page.locator('.mood-card')).toContainText('Not here yet: it fills in by itself');
+});
+
+test('A reading that failed is not “nothing yet”, and trying again puts it right', async ({ page }) => {
+  await withPhone(page, [
+    { report: { sleep: { error: 7 }, steps: { error: 0 }, heart: {} } },
+    { days: { [ymd(0)]: { sleep: 8 } }, report: { sleep: { at: at(0), from: FITBIT }, steps: { at: at(0), from: FITBIT, isCounted: false }, heart: {} } }
+  ]);
+  await go(page, 'settings');
+  await expect(row(page, 'sleep')).toContainText('not read');
+  await expect(page.locator('#phone-sources .setting-warn')).toContainText('Health Connect did not answer');
+  const check = page.locator('[data-action=check-sources]');
+  await check.click();
+  await expect(row(page, 'sleep')).toContainText('it arrives');
+  await expect(row(page, 'steps')).toContainText('not counted');
+  await expect(page.locator('#phone-sources .setting-warn')).toContainText('Data sources and priority');
+  await expect(check).toBeEnabled();
+});
+
+test('A name written by another app is only text', async ({ page }) => {
+  await withPhone(page, [{ days: { [ymd(0)]: { sleep: 7 } }, report: { sleep: { at: at(0), from: [{ app: '<img src=x onerror=alert(1)>', device: '', model: '<b>m</b>' }] } } }], { sleep: true });
+  await go(page, 'settings');
+  await expect(row(page, 'sleep')).toContainText('<img src=x onerror=alert(1)> (<b>m</b>)');
+  expect(page.asked).toEqual([]);
+});
