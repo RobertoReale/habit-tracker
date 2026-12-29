@@ -190,4 +190,4 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE): you can use, copy and change it for free for any purpose that is not commercial, and share it if you keep the license and the copyright notice. Selling it, or using it in something sold, needs permission: ask in an issue. The versions up to 1.8.0 were released under the MIT license, and stay so.
+[PolyForm Noncommercial 1.0.0](LICENSE): you can use, copy and change it for free for any purpose that is not commercial, and share it if you keep the license and the copyright notice. Selling it, or using it in something sold, needs permission: ask in an issue.
