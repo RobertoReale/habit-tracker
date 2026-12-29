@@ -345,3 +345,23 @@ test('An item added by another device is not lost; one deleted here is', functio
   assert.equal(ids.indexOf('hab_a') !== -1 && ids.indexOf('hab_b') !== -1, true);
   assert.equal(ids.indexOf(list[0].item_id), -1);
 });
+
+test('Per-item detail fields and dailyLog detail column save, update and clear in the Sheet', function () {
+  var b = startBackend();
+  var list = b.call('apiGetBootstrap').configItems;
+  list[0].detail_mode = 'note';
+  list[0].detail_prompt = 'What?';
+  b.call('apiSaveConfigItems', list, list.map(function (v) { return v.item_id; }));
+  var boot = b.call('apiGetBootstrap');
+  assert.equal(boot.configItems[0].detail_mode, 'note');
+  assert.equal(boot.configItems[0].detail_prompt, 'What?');
+
+  b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: {}, logPatches: { hab_exercise: 1 }, detailPatches: { hab_exercise: '5k run' } }]);
+  assert.equal(b.call('apiGetBootstrap').dailyLog[0].detail, '5k run');
+
+  b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: {}, logPatches: {}, detailPatches: { hab_exercise: '10k run' } }]);
+  assert.equal(b.call('apiGetBootstrap').dailyLog[0].detail, '10k run');
+
+  b.call('apiSaveDays', [{ date: '2026-05-01', corePatch: {}, logPatches: { hab_exercise: -1 } }]);
+  assert.equal(b.call('apiGetBootstrap').dailyLog[0].detail, undefined);
+});

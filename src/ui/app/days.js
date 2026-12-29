@@ -14,7 +14,7 @@
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget
@@ -59,10 +59,12 @@
 
       if (val !== 0) {
         state.logMap[ymd][itemId] = val;
+        if (val <= 0 && state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
         var found = false;
         for (var j = 0; j < state.dailyLog.length; j++) {
           if (state.dailyLog[j].date === ymd && state.dailyLog[j].item_id === itemId) {
             state.dailyLog[j].value = val;
+            if (val <= 0) delete state.dailyLog[j].detail;
             state.dailyLog[j].updated_at = nowIso;
             found = true;
             break;
@@ -73,6 +75,7 @@
         }
       } else {
         delete state.logMap[ymd][itemId];
+        if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
         state.dailyLog = state.dailyLog.filter(function (row) {
           return !(row.date === ymd && row.item_id === itemId);
         });
@@ -95,6 +98,60 @@
     if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
+  }
+
+  /** Saves or clears the short text detail for one logged item on a day. */
+  function setLogDetail(ymd, itemId, text, skipRender) {
+    var clean = String(text || '');
+    var hasText = clean.trim() !== '';
+    var nowIso = new Date().toISOString();
+    var row = null;
+    for (var i = 0; i < state.dailyLog.length; i++) {
+      if (state.dailyLog[i].date === ymd && state.dailyLog[i].item_id === itemId) {
+        row = state.dailyLog[i];
+        break;
+      }
+    }
+    if (!row || !(Number(row.value) > 0)) return;
+    if (hasText) {
+      row.detail = clean;
+      if (!state.detailMap[ymd]) state.detailMap[ymd] = {};
+      state.detailMap[ymd][itemId] = clean;
+    } else {
+      delete row.detail;
+      if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
+    }
+    row.updated_at = nowIso;
+    var detPatch = {};
+    detPatch[itemId] = hasText ? clean : '';
+    adapter.queueDayPatch(ymd, null, null, detPatch);
+    if (!skipRender) render();
+  }
+
+  /** Active (or all) child details of a parent item, in their order. */
+  function childItemsOf(parentId, includeHidden) {
+    return Analytics.getFilteredItems(state.configItems, { includeHidden: Boolean(includeHidden), includeChildren: true })
+      .filter(function (v) { return v.parent_id === parentId; });
+  }
+
+  /** Log patch clearing any children logged on `ymd` when their parent is turned off. */
+  function clearChildrenPatch(ymd, parentId) {
+    var dayLog = state.logMap[ymd] || {};
+    var patch = {};
+    state.configItems.forEach(function (kid) {
+      if (kid.parent_id === parentId && Number(dayLog[kid.item_id] || 0) !== 0) {
+        patch[kid.item_id] = 0;
+      }
+    });
+    return patch;
+  }
+
+  /** Whether a main item has details configured (named options, detail mode, or logged text details). */
+  function itemHasAnyDetails(item, includeHidden) {
+    if (!item || item.parent_id) return false;
+    if (item.detail_mode) return true;
+    if (state.configItems.some(function (v) { return v.parent_id === item.item_id && (includeHidden || v.active); })) return true;
+    return state.dailyLog.some(function (l) { return l.item_id === item.item_id && Number(l.value) > 0 && Boolean(l.detail); });
   }
 
   function formatDisplayDate(ymd) {

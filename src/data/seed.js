@@ -61,7 +61,9 @@
       created_at: '',
       archived_at: '',
       daily_goal: '',
-      paused: ''
+      paused: '',
+      detail_mode: '',
+      detail_prompt: ''
     };
   }
 

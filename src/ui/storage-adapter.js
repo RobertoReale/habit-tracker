@@ -27,7 +27,7 @@
   var BROUGHT_KEY = 'tracker_brought_v1'; // the days of the old address, when there were already some here: site/move.html
   var DAMAGED_NOTE_KEY = 'tracker_damaged_note_v1'; // { from: 'copy', 'sync' or '', day, isSeen }
 
-  var PARTS = ['core', 'log', 'auto'];
+  var PARTS = ['core', 'log', 'auto', 'detail'];
 
   var DEBOUNCE_MS = 400;
   var RETRY_MS = 20000;
@@ -244,7 +244,7 @@
   }
 
   /** Applies a daily change to a { configItems, dailyCore, dailyLog } database. */
-  function applyPatch(db, ymd, corePatch, logPatches) {
+  function applyPatch(db, ymd, corePatch, logPatches, detailPatches) {
     var updatedAt = new Date().toISOString();
 
     if (corePatch && Object.keys(corePatch).length > 0) {
@@ -261,11 +261,31 @@
 
     Object.keys(logPatches || {}).forEach(function (itemId) {
       var val = Number(logPatches[itemId]) || 0;
+      var prevDetail = '';
       db.dailyLog = db.dailyLog.filter(function (row) {
-        return !(row.date === ymd && row.item_id === itemId);
+        if (row.date === ymd && row.item_id === itemId) {
+          if (val > 0 && row.detail) prevDetail = row.detail;
+          return false;
+        }
+        return true;
       });
       if (val !== 0) {
-        db.dailyLog.push({ date: ymd, item_id: itemId, value: val, updated_at: updatedAt });
+        var nextRow = { date: ymd, item_id: itemId, value: val, updated_at: updatedAt };
+        if (prevDetail) nextRow.detail = prevDetail;
+        db.dailyLog.push(nextRow);
+      }
+    });
+
+    Object.keys(detailPatches || {}).forEach(function (itemId) {
+      var text = String(detailPatches[itemId] || '');
+      for (var j = 0; j < db.dailyLog.length; j++) {
+        var row = db.dailyLog[j];
+        if (row.date === ymd && row.item_id === itemId) {
+          if (Number(row.value) > 0 && text.trim() !== '') row.detail = text;
+          else delete row.detail;
+          row.updated_at = updatedAt;
+          break;
+        }
       }
     });
     return db;
@@ -294,8 +314,19 @@
       if (!db.configItems.some(function (v) { return v.item_id === a.what; })) return; // deleted in the meantime
       var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
       if (db.dailyLog.some(isLater)) return;
-      db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
-      if (a.value) db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso }); // 0: cleared in the widget
+      var prevDetail = '';
+      db.dailyLog = db.dailyLog.filter(function (l) {
+        if (l.date === a.day && l.item_id === a.what) {
+          if (a.value > 0 && l.detail) prevDetail = l.detail;
+          return false;
+        }
+        return true;
+      });
+      if (a.value) {
+        var row = { date: a.day, item_id: a.what, value: a.value, updated_at: iso };
+        if (prevDetail) row.detail = prevDetail;
+        db.dailyLog.push(row); // 0: cleared in the widget
+      }
     });
     return db;
   }
@@ -467,7 +498,7 @@
       var box = readOutbox();
       if (box.config) db.configItems = clone(box.config);
       Object.keys(box.days).forEach(function (ymd) {
-        applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log);
+        applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log, box.days[ymd].detail);
         applyAutoValues(db, ymd, box.days[ymd].auto, box.days[ymd]);
       });
       return db;
@@ -533,7 +564,9 @@
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
-            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
+            var entry = { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
+            if (Object.keys(sent.days[d].detail || {}).length > 0) entry.detailPatches = sent.days[d].detail;
+            return entry;
           }));
         })
         .then(function () {
@@ -549,13 +582,17 @@
       return inFlight;
     }
 
-    function queueDayPatch(ymd, corePatch, logPatches) {
-      writeDb(applyPatch(readDb(), ymd, corePatch, logPatches));
+    function queueDayPatch(ymd, corePatch, logPatches, detailPatches) {
+      writeDb(applyPatch(readDb(), ymd, corePatch, logPatches, detailPatches));
       if (!gasMode) return;
       var box = readOutbox();
       var day = outboxDay(box, ymd);
       Object.assign(day.core, corePatch || {});
       Object.assign(day.log, logPatches || {});
+      Object.assign(day.detail, detailPatches || {});
+      Object.keys(logPatches || {}).forEach(function (itemId) {
+        if ((Number(logPatches[itemId]) || 0) <= 0) delete day.detail[itemId];
+      });
       writeJson(OUTBOX_KEY, box);
       notify('saving');
       scheduleFlush();

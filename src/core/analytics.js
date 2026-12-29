@@ -310,6 +310,7 @@
   function buildMaps(dailyCore, dailyLog) {
     var coreMap = {};
     var logMap = {};
+    var detailMap = {};
     var i;
 
     if (Array.isArray(dailyCore)) {
@@ -327,13 +328,18 @@
         if (!l || !l.date || !l.item_id) continue;
         if (!logMap[l.date]) logMap[l.date] = {};
         var num = Number(l.value);
-        logMap[l.date][l.item_id] = Number.isNaN(num) ? 0 : num;
+        var clean = Number.isNaN(num) ? 0 : num;
+        logMap[l.date][l.item_id] = clean;
+        if (clean > 0 && l.detail && String(l.detail).trim() !== '') {
+          if (!detailMap[l.date]) detailMap[l.date] = {};
+          detailMap[l.date][l.item_id] = String(l.detail);
+        }
       }
     } else if (dailyLog && typeof dailyLog === 'object') {
       logMap = dailyLog;
     }
 
-    return { coreMap: coreMap, logMap: logMap };
+    return { coreMap: coreMap, logMap: logMap, detailMap: detailMap };
   }
 
   /** There is at least one value for that day, even just sleep. */
@@ -583,6 +589,353 @@
     }).map(function (c) {
       return { date: c.date, mood: c.mood, note: String(c.note).trim() };
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+
+  /** Item text details whose text or item name contains every word of the query, newest first. */
+  function findItemDetails(dailyLog, configItems, coreMap, query) {
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    return (dailyLog || []).filter(function (l) {
+      if (!l || !l.date || !(Number(l.value) > 0) || !l.detail || String(l.detail).trim() === '') return false;
+      var item = byId[l.item_id];
+      var hay = (item ? item.name + ' ' : '') + String(l.detail);
+      return !query || hasWords(hay, query);
+    }).map(function (l) {
+      var core = (coreMap && coreMap[l.date]) || {};
+      var item = byId[l.item_id];
+      return {
+        date: l.date,
+        item_id: l.item_id,
+        name: item ? item.name : l.item_id,
+        mood: hasValue(core.mood) ? Number(core.mood) : '',
+        value: Number(l.value),
+        detail: String(l.detail).trim()
+      };
+    }).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  /** Exact average calendar days between consecutive sorted dates, or null with fewer than 2 dates. */
+  function averageGapDays(sortedDates) {
+    if (!sortedDates || sortedDates.length < 2) return null;
+    return (dayNumber(sortedDates[sortedDates.length - 1]) - dayNumber(sortedDates[0])) / (sortedDates.length - 1);
+  }
+
+  /** All sorted dates <= ref present in coreMap or logMap. */
+  function historyDatesUpTo(ref, coreMap, logMap) {
+    var set = {};
+    var keys = Object.keys(coreMap || {}).concat(Object.keys(logMap || {}));
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] <= ref && parseYMD(keys[i])) set[keys[i]] = true;
+    }
+    return Object.keys(set).sort();
+  }
+
+  /** Shared date lists for one or many computeItemSummary calls on the same dataset. */
+  function summaryContext(dates, refDateYMD, coreMap, logMap) {
+    var ref = parseYMD(refDateYMD) ? refDateYMD : todayYMD();
+    var periodDates = (dates || []).filter(function (d) { return d <= ref; });
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+    var compiledSet = {};
+    var compiledAll = [];
+    for (var i = 0; i < allHistDates.length; i++) {
+      var d = allHistDates[i];
+      if (isCheckinDay(d, coreMap, logMap)) {
+        compiledSet[d] = true;
+        compiledAll.push(d);
+      }
+    }
+    var compiledPeriod = periodDates.filter(function (pd) { return Boolean(compiledSet[pd]); });
+    return {
+      ref: ref,
+      periodDates: periodDates,
+      weekDates: weekDates,
+      allHistDates: allHistDates,
+      compiledPeriod: compiledPeriod,
+      compiledAll: compiledAll
+    };
+  }
+
+  /** Exact Period, This-week, Total, Last-time and Interval statistics for any single item (habit, symptom or metric). */
+  function computeItemSummary(item, dates, refDateYMD, coreMap, logMap, wasTracked, sharedCtx) {
+    var ctx = sharedCtx || summaryContext(dates, refDateYMD, coreMap, logMap);
+    var ref = ctx.ref;
+    var periodDates = ctx.periodDates;
+    var weekDates = ctx.weekDates;
+    var allHistDates = ctx.allHistDates;
+    var compiledPeriod = ctx.compiledPeriod;
+    var compiledAll = ctx.compiledAll;
+    var trackedFn = wasTracked || function () { return true; };
+
+    var avoid = isAvoid(item);
+    var isScreen = item.item_id === 'met_screen';
+    var isNumber = item.block === 'metrics' && item.input_type === 'number';
+
+    function readMetricNum(d) {
+      var val;
+      var autoField = '';
+      if (isScreen) {
+        var core = coreMap && coreMap[d];
+        val = core && hasValue(core.screen_hours) && !Number.isNaN(Number(core.screen_hours)) ? Number(core.screen_hours) : null;
+        autoField = 'screen_hours';
+      } else {
+        val = loggedNumber(logMap && logMap[d] ? logMap[d][item.item_id] : undefined);
+        if (item.item_id === 'met_steps') autoField = 'item:met_steps';
+      }
+      if (autoField && d === ref && val !== null && Auto().isAutomatic(coreMap && coreMap[d] || {}, logMap && logMap[d] || {}, autoField)) {
+        var goal = dailyGoal(item);
+        return goal && goal.atLeast && val >= goal.value ? val : null;
+      }
+      return val;
+    }
+
+    function readRaw(d) {
+      if (isScreen) {
+        var core = coreMap && coreMap[d];
+        return core && hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
+      }
+      return Number((logMap && logMap[d] && logMap[d][item.item_id]) || 0);
+    }
+
+    function collect(dayList) {
+      var count = 0;
+      var slips = 0;
+      var sum = 0;
+      var eventDates = [];
+      for (var i = 0; i < dayList.length; i++) {
+        var d = dayList[i];
+        if (isNumber) {
+          var n = readMetricNum(d);
+          if (n !== null) {
+            count++;
+            sum += n;
+            eventDates.push(d);
+          }
+        } else {
+          var v = readRaw(d);
+          if (avoid) {
+            if (v < 0) count++;
+            else if (v > 0) {
+              slips++;
+              sum += v;
+              eventDates.push(d);
+            }
+          } else if (v > 0) {
+            count++;
+            sum += v;
+            eventDates.push(d);
+          }
+        }
+      }
+      return {
+        count: count,
+        slips: slips,
+        answered: avoid ? count + slips : count,
+        sum: sum,
+        avg: (avoid ? slips : count) > 0 ? sum / (avoid ? slips : count) : null,
+        eventDates: eventDates
+      };
+    }
+
+    var per = collect(periodDates);
+    var wk = collect(weekDates);
+    var tot = collect(allHistDates);
+
+    var periodTracked = avoid ? per.answered
+      : isNumber ? per.count
+      : compiledPeriod.filter(function (d) { return trackedFn(item.item_id, d); }).length;
+    var totalTracked = avoid ? tot.answered
+      : isNumber ? tot.count
+      : compiledAll.filter(function (d) { return trackedFn(item.item_id, d); }).length;
+
+    var periodPct = isNumber ? (periodDates.length > 0 ? Math.round((per.count / periodDates.length) * 100) : 0)
+      : item.block === 'habits' ? reachedPct(item, per.count, periodTracked)
+      : periodTracked > 0 ? Math.round((per.count / periodTracked) * 100) : 0;
+    var totalPct = isNumber ? (allHistDates.length > 0 ? Math.round((tot.count / allHistDates.length) * 100) : 0)
+      : item.block === 'habits' ? reachedPct(item, tot.count, totalTracked)
+      : totalTracked > 0 ? Math.round((tot.count / totalTracked) * 100) : 0;
+
+    var lastDate = tot.eventDates.length > 0 ? tot.eventDates[tot.eventDates.length - 1] : '';
+    var firstDate = tot.eventDates.length > 0 ? tot.eventDates[0] : '';
+
+    var currentStreak = 0;
+    var maxStreak = 0;
+    if (item.block === 'habits') {
+      if (avoid) {
+        currentStreak = daysWithout(item.item_id, ref, logMap);
+        var run = 0;
+        allHistDates.forEach(function (d) {
+          var v = readRaw(d);
+          if (v === 0) return;
+          run = v < 0 ? run + 1 : 0;
+          if (run > maxStreak) maxStreak = run;
+        });
+      } else {
+        currentStreak = daysInARow(item, ref, logMap);
+        maxStreak = longestRow(item, allHistDates, logMap);
+      }
+    }
+
+    return {
+      item: item,
+      item_id: item.item_id,
+      name: item.name,
+      block: item.block,
+      input_type: item.input_type,
+      isAvoid: avoid,
+      periodCount: per.count,
+      periodSlips: per.slips,
+      periodAnswered: per.answered,
+      periodTracked: periodTracked,
+      periodPct: periodPct,
+      periodAvg: per.avg,
+      periodSum: per.sum,
+      weekCount: wk.count,
+      weekSlips: wk.slips,
+      weekAnswered: wk.answered,
+      weekAvg: wk.avg,
+      weekSum: wk.sum,
+      totalCount: tot.count,
+      totalSlips: tot.slips,
+      totalAnswered: tot.answered,
+      totalTracked: totalTracked,
+      totalPct: totalPct,
+      totalAvg: tot.avg,
+      totalSum: tot.sum,
+      lastDate: lastDate,
+      firstDate: firstDate,
+      daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+      avgGapDays: averageGapDays(tot.eventDates),
+      currentStreak: currentStreak,
+      maxStreak: maxStreak
+    };
+  }
+
+  /** Period, week and all-time counts for every main item (habits, symptoms, metrics), with or without goals. */
+  function computeItemCounts(dates, refDateYMD, configItems, coreMap, logMap, includeHidden) {
+    var wasTracked = buildTrackedTest(configItems, logMap);
+    var ctx = summaryContext(dates, refDateYMD, coreMap, logMap);
+    var items = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: false });
+    return items.map(function (item) {
+      return computeItemSummary(item, dates, refDateYMD, coreMap, logMap, wasTracked, ctx);
+    });
+  }
+
+  /**
+   * Analytics for an item's details: named child options (count in period / week / total, % of parent,
+   * days since last time, usual interval, mood) and chronological log of entries with tags or text notes.
+   */
+  function computeItemDetailsReport(itemId, dates, refDateYMD, configItems, coreMap, logMap, detailMap, includeHidden) {
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    var parent = byId[itemId];
+    if (!parent) return null;
+
+    var ctx = summaryContext(dates, refDateYMD, coreMap, logMap);
+    var ref = ctx.ref;
+    var wasTracked = buildTrackedTest(configItems, logMap);
+    var summary = computeItemSummary(parent, dates, ref, coreMap, logMap, wasTracked, ctx);
+    var periodDates = ctx.periodDates;
+    var periodSet = {};
+    periodDates.forEach(function (d) { periodSet[d] = true; });
+    var weekSet = {};
+    ctx.weekDates.forEach(function (d) { weekSet[d] = true; });
+    var allHistDates = ctx.allHistDates;
+
+    var parentDone = function (d) { return Number((logMap && logMap[d] && logMap[d][itemId]) || 0) > 0; };
+    var parentPeriodCount = periodDates.filter(parentDone).length;
+    var parentTotalCount = allHistDates.filter(parentDone).length;
+
+    var kids = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: true })
+      .filter(function (v) { return v.parent_id === itemId; });
+
+    var children = kids.map(function (kid) {
+      var kidDates = [];
+      var periodCount = 0;
+      var periodWithParent = 0;
+      var weekCount = 0;
+      var totalWithParent = 0;
+      var moodSum = 0;
+      var moodCount = 0;
+
+      for (var i = 0; i < allHistDates.length; i++) {
+        var d = allHistDates[i];
+        if (!(Number((logMap && logMap[d] && logMap[d][kid.item_id]) || 0) > 0)) continue;
+        kidDates.push(d);
+        var hasP = parentDone(d);
+        if (hasP) totalWithParent++;
+        if (periodSet[d]) {
+          periodCount++;
+          if (hasP) periodWithParent++;
+        }
+        if (weekSet[d]) weekCount++;
+        var core = coreMap && coreMap[d];
+        if (core && hasValue(core.mood)) {
+          var mv = Number(core.mood);
+          if (mv >= 1 && mv <= 5) {
+            moodSum += mv;
+            moodCount++;
+          }
+        }
+      }
+
+      var lastDate = kidDates.length > 0 ? kidDates[kidDates.length - 1] : '';
+      var firstDate = kidDates.length > 0 ? kidDates[0] : '';
+      return {
+        item: kid,
+        item_id: kid.item_id,
+        name: kid.name,
+        active: kid.active,
+        periodCount: periodCount,
+        weekCount: weekCount,
+        totalCount: kidDates.length,
+        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodWithParent / parentPeriodCount) * 100) : 0,
+        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((totalWithParent / parentTotalCount) * 100) : 0,
+        lastDate: lastDate,
+        firstDate: firstDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+        avgGapDays: averageGapDays(kidDates),
+        avgMood: moodCount > 0 ? moodSum / moodCount : null,
+        moodCount: moodCount
+      };
+    });
+
+    var allEntries = [];
+    for (var hi = allHistDates.length - 1; hi >= 0; hi--) {
+      var hd = allHistDates[hi];
+      var pVal = Number((logMap && logMap[hd] && logMap[hd][itemId]) || 0);
+      var dayTags = kids.filter(function (k) {
+        return Number((logMap && logMap[hd] && logMap[hd][k.item_id]) || 0) > 0;
+      }).map(function (k) { return { item_id: k.item_id, name: k.name }; });
+      var det = pVal > 0 && detailMap && detailMap[hd] && detailMap[hd][itemId]
+        ? String(detailMap[hd][itemId]).trim()
+        : '';
+      if (dayTags.length === 0 && !det) continue;
+      var hCore = (coreMap && coreMap[hd]) || {};
+      allEntries.push({
+        date: hd,
+        value: pVal,
+        mood: hasValue(hCore.mood) ? Number(hCore.mood) : null,
+        tags: dayTags,
+        detail: det,
+        inPeriod: Boolean(periodSet[hd])
+      });
+    }
+
+    return {
+      item: parent,
+      summary: summary,
+      parentPeriodCount: parentPeriodCount,
+      parentTotalCount: parentTotalCount,
+      children: children,
+      entries: allEntries.filter(function (e) { return e.inPeriod; }),
+      allEntries: allEntries
+    };
   }
 
   /** The days with something in them, automatic values too. One filled in and emptied again leaves a trace, not a day. */
@@ -1075,36 +1428,39 @@
     var habits = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
 
-    var allDateKeysSet = {};
-    var k;
-    var coreKeys = Object.keys(coreMap || {});
-    for (k = 0; k < coreKeys.length; k++) {
-      if (coreKeys[k] <= ref) allDateKeysSet[coreKeys[k]] = true;
-    }
-    var logKeys = Object.keys(logMap || {});
-    for (k = 0; k < logKeys.length; k++) {
-      if (logKeys[k] <= ref) allDateKeysSet[logKeys[k]] = true;
-    }
-    var allHistDates = Object.keys(allDateKeysSet).sort();
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
 
     var weekMon = getWeekMonday(ref);
-    var weekDates = listDatesBetween(weekMon, addDays(weekMon, 6));
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
 
     /** For a habit to avoid `count` and `pct` are the days without it, among those with an answer. */
     function avoided(item) {
       var valueOn = function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); };
       var kept = dates.filter(function (d) { return valueOn(d) < 0; }).length;
       var slips = dates.filter(function (d) { return valueOn(d) > 0; });
+      var weekKept = weekDates.filter(function (d) { return valueOn(d) < 0; }).length;
+      var weekSlips = weekDates.filter(function (d) { return valueOn(d) > 0; }).length;
+      var totalKept = 0;
+      var slipDates = [];
       var best = 0;
       var run = 0;
       allHistDates.forEach(function (d) {
-        if (valueOn(d) === 0) return;
-        run = valueOn(d) < 0 ? run + 1 : 0;
+        var v = valueOn(d);
+        if (v === 0) return;
+        if (v < 0) {
+          totalKept++;
+          run++;
+        } else {
+          slipDates.push(d);
+          run = 0;
+        }
         if (run > best) best = run;
       });
+      var lastSlip = slipDates.length > 0 ? slipDates[slipDates.length - 1] : '';
       return {
         item: item,
         item_id: item.item_id,
@@ -1112,6 +1468,15 @@
         isAvoid: true,
         count: kept,
         slips: slips.length,
+        weekCount: weekKept,
+        weekSlips: weekSlips,
+        weekAnswered: weekKept + weekSlips,
+        totalCount: totalKept,
+        totalSlips: slipDates.length,
+        totalAnswered: totalKept + slipDates.length,
+        lastDate: lastSlip,
+        daysSince: lastSlip ? dayNumber(ref) - dayNumber(lastSlip) : null,
+        avgGapDays: averageGapDays(slipDates),
         pct: reachedPct(item, kept, kept + slips.length),
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
@@ -1132,6 +1497,17 @@
         }
       }
 
+      var weekCount = 0;
+      for (var wi = 0; wi < weekDates.length; wi++) {
+        if (Number((logMap[weekDates[wi]] && logMap[weekDates[wi]][item.item_id]) || 0) > 0) weekCount++;
+      }
+
+      var doneDates = [];
+      for (var hi = 0; hi < allHistDates.length; hi++) {
+        if (Number((logMap[allHistDates[hi]] && logMap[allHistDates[hi]][item.item_id]) || 0) > 0) doneDates.push(allHistDates[hi]);
+      }
+      var lastDate = doneDates.length > 0 ? doneDates[doneDates.length - 1] : '';
+
       var trackedCount = compiledDates.filter(function (d) {
         return wasTracked(item.item_id, d);
       }).length;
@@ -1141,6 +1517,11 @@
         item_id: item.item_id,
         name: item.name,
         count: count,
+        weekCount: weekCount,
+        totalCount: doneDates.length,
+        lastDate: lastDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+        avgGapDays: averageGapDays(doneDates),
         pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
         currentStreak: daysInARow(item, ref, logMap),
@@ -1244,6 +1625,9 @@
       return v.block === 'habits' || v.block === 'symptoms';
     });
 
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+
     var items = [];
     for (var i = 0; i < candidateItems.length; i++) {
       var item = candidateItems[i];
@@ -1258,6 +1642,7 @@
           item: item,
           item_id: item.item_id,
           name: item.name,
+          parentName: item.parent_id && byId[item.parent_id] ? byId[item.parent_id].name : '',
           block: item.block,
           count: count,
           pct: moodDates.length > 0 ? Math.round((count / moodDates.length) * 100) : 0
@@ -1363,7 +1748,9 @@
     getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: true }).forEach(function (item) {
       predictors.push({
         id: item.item_id,
-        label: item.name,
+        label: item.parent_id && byId[item.parent_id]
+          ? item.name + ' (' + byId[item.parent_id].name + ')'
+          : item.name,
         category: 'habits',
         evalDay: itemPredicate(item.item_id)
       });
@@ -1508,7 +1895,7 @@
     return { avg: count > 0 ? sum / count : null, count: count };
   }
 
-  function computeWeeklyReport(weekMondayYMD, configItems, coreMap, logMap, includeHidden) {
+  function computeWeeklyReport(weekMondayYMD, configItems, coreMap, logMap, includeHidden, today) {
     var monday = getWeekMonday(weekMondayYMD || todayYMD());
     var sunday = addDays(monday, 6);
     var weekDates = listDatesBetween(monday, sunday);
@@ -1522,10 +1909,15 @@
     var habits = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
     var symptoms = getFilteredItems(configItems, {
       block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: false
+    });
+    var metrics = getFilteredItems(configItems, {
+      block: 'metrics',
       includeHidden: includeHidden,
       includeChildren: false
     });
@@ -1578,6 +1970,81 @@
     }).filter(function (x) { return x.count > 0; })
       .sort(function (a, b) { return b.count - a.count || b.avgIntensity / b.scaleMax - a.avgIntensity / a.scaleMax; });
 
+    var allHabits = habits.map(function (h) {
+      var avoid = isAvoid(h);
+      var done = 0;
+      var kept = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var v = Number((logMap[weekDates[i]] && logMap[weekDates[i]][h.item_id]) || 0);
+        if (v > 0) done++;
+        else if (v < 0) kept++;
+      }
+      return {
+        item_id: h.item_id,
+        name: h.name,
+        isAvoid: avoid,
+        count: avoid ? kept : done,
+        slips: avoid ? done : 0,
+        answered: avoid ? kept + done : done,
+        goal: Number(h.weekly_goal) || 0
+      };
+    });
+
+    var allSymptoms = symptoms.map(function (s) {
+      var c = 0;
+      var sum = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var v = Number((logMap[weekDates[i]] && logMap[weekDates[i]][s.item_id]) || 0);
+        if (v > 0) {
+          c++;
+          sum += v;
+        }
+      }
+      return { item_id: s.item_id, name: s.name, count: c, avgIntensity: c > 0 ? sum / c : 0, scaleMax: scaleMax(s) };
+    });
+
+    var allMetrics = metrics.map(function (m) {
+      var isScreen = m.item_id === 'met_screen';
+      var isNum = m.input_type === 'number';
+      var c = 0;
+      var sum = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var wd = weekDates[i];
+        if (isScreen) {
+          var core = coreMap[wd];
+          var sv = core && hasValue(core.screen_hours) && !Number.isNaN(Number(core.screen_hours)) ? Number(core.screen_hours) : null;
+          if (isNum && today && wd === today && sv !== null && Auto().isAutomatic(core || {}, logMap[wd] || {}, 'screen_hours')) {
+            var sGoal = dailyGoal(m);
+            if (!(sGoal && sGoal.atLeast && sv >= sGoal.value)) sv = null;
+          }
+          if (isNum ? sv !== null : (sv !== null && sv > 0)) {
+            c++;
+            sum += sv;
+          }
+        } else if (isNum) {
+          var nv = loggedNumber((logMap[wd] || {})[m.item_id]);
+          if (m.item_id === 'met_steps' && today && wd === today && nv !== null && Auto().isAutomatic(coreMap[wd] || {}, logMap[wd] || {}, 'item:met_steps')) {
+            var stGoal = dailyGoal(m);
+            if (!(stGoal && stGoal.atLeast && nv >= stGoal.value)) nv = null;
+          }
+          if (nv !== null) {
+            c++;
+            sum += nv;
+          }
+        } else if (Number((logMap[wd] || {})[m.item_id] || 0) > 0) {
+          c++;
+        }
+      }
+      return {
+        item_id: m.item_id,
+        name: m.name,
+        input_type: m.input_type,
+        unit: isScreen && isNum ? 'h' : '',
+        count: c,
+        avg: isNum && c > 0 ? sum / c : null
+      };
+    });
+
     return {
       weekStart: monday,
       weekEnd: sunday,
@@ -1594,6 +2061,9 @@
       symptomFreeDays: symptomFreeDays,
       daysWithSymptoms: daysWithSymptoms,
       topSymptoms: symCounts.slice(0, 3),
+      allHabits: allHabits,
+      allSymptoms: allSymptoms,
+      allMetrics: allMetrics,
       hasEnoughData: compiledDays >= 2,
       missingDays: Math.max(0, 2 - compiledDays)
     };
@@ -1633,6 +2103,12 @@
       if (!any) symptomFreeDays++;
     }
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+
     var breakdown = allSymptoms.map(function (sym) {
       var count = 0;
       var sum = 0;
@@ -1651,6 +2127,15 @@
           value: isCheckinDay(d, coreMap, logMap) && wasTracked(sym.item_id, d) ? v : null
         });
       }
+      var weekCount = 0;
+      for (var wi = 0; wi < weekDates.length; wi++) {
+        if (Number((logMap[weekDates[wi]] && logMap[weekDates[wi]][sym.item_id]) || 0) > 0) weekCount++;
+      }
+      var totalDates = [];
+      for (var hi = 0; hi < allHistDates.length; hi++) {
+        if (Number((logMap[allHistDates[hi]] && logMap[allHistDates[hi]][sym.item_id]) || 0) > 0) totalDates.push(allHistDates[hi]);
+      }
+      var lastDate = totalDates.length > 0 ? totalDates[totalDates.length - 1] : '';
       var trackedCount = series.filter(function (s) { return s.value !== null; }).length;
       return {
         item: sym,
@@ -1658,6 +2143,10 @@
         name: sym.name,
         parent_id: sym.parent_id || '',
         daysCount: count,
+        weekCount: weekCount,
+        totalCount: totalDates.length,
+        lastDate: lastDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
         pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
         avgIntensity: count > 0 ? sum / count : 0,
         maxIntensity: maxVal,
@@ -1846,9 +2335,17 @@
         : { id: item.item_id, name: item.name, unit: '', read: item.item_id === 'met_steps' ? untilNow('item:met_steps', item, fromLog(item.item_id)) : fromLog(item.item_id), item: item });
     });
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+
     var known = {};
     var rows = sources.map(function (s) {
       var values = valuesOn(dates, s.read);
+      var weekVals = valuesOn(weekDates, s.read);
+      var allVals = valuesOn(allHistDates, s.read);
       var byMonth = averageByMonth(values);
       Object.keys(byMonth).forEach(function (ym) { known[ym] = true; });
       var numbers = values.map(function (v) { return v.value; });
@@ -1857,6 +2354,10 @@
         name: s.name,
         unit: s.unit,
         count: values.length,
+        weekCount: weekVals.length,
+        weekAvg: mean(weekVals),
+        totalCount: allVals.length,
+        totalAvg: mean(allVals),
         avg: mean(values),
         prevAvg: mean(valuesOn(prevDates || [], s.read)),
         min: numbers.length > 0 ? Math.min.apply(null, numbers) : null,
@@ -1981,7 +2482,7 @@
       });
     }
 
-    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
+    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: false }).forEach(function (habit) {
       if (isAvoid(habit)) {
         candidateRisks.push({
           id: habit.item_id,
@@ -2091,7 +2592,7 @@
     var habitsList = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
     var subThemes = getFilteredItems(configItems, {
       block: 'symptoms',
@@ -2126,11 +2627,18 @@
       };
     });
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var focusSummary = byId[symptomId] ? computeItemSummary(byId[symptomId], dates, ref, coreMap, logMap, wasTracked) : null;
+
     return {
       compiledCount: compiledDates.length,
       episodeCount: episodeDates.length,
       calmDaysCount: calmDates.length,
       episodePct: compiledDates.length > 0 ? Math.round((episodeDates.length / compiledDates.length) * 100) : 0,
+      weekCount: focusSummary ? focusSummary.weekCount : 0,
+      totalCount: focusSummary ? focusSummary.totalCount : episodeDates.length,
+      lastDate: focusSummary ? focusSummary.lastDate : '',
+      daysSince: focusSummary ? focusSummary.daysSince : null,
       avgIntensity: intensityCount > 0 ? intensitySum / intensityCount : 0,
       recordedTimeCount: recordedTimeCount,
       timeOfDay: timeOfDay,
@@ -2538,7 +3046,9 @@
         created_at: String(v.created_at || ''),
         archived_at: String(v.archived_at || ''),
         daily_goal: numberInRange(v.daily_goal, 0, 100000),
-        paused: pausesText(parsePauses(v.paused))
+        paused: pausesText(parsePauses(v.paused)),
+        detail_mode: oneOf(v.detail_mode, ['', 'note', 'tags', 'both'], ''),
+        detail_prompt: String(v.detail_prompt || '').trim().slice(0, 80)
       });
     });
 
@@ -2573,12 +3083,16 @@
       if (!Number.isFinite(val) || val === 0 || (val < 0 && !takesNo[l.item_id])) return;
       if (val < 0) val = -1;
       days[l.date] = true;
-      logByKey[l.date + '|' + l.item_id] = {
+      var logEntry = {
         date: l.date,
         item_id: String(l.item_id),
         value: val,
         updated_at: String(l.updated_at || '')
       };
+      if (val > 0 && l.detail && String(l.detail).trim() !== '') {
+        logEntry.detail = String(l.detail);
+      }
+      logByKey[l.date + '|' + l.item_id] = logEntry;
     });
 
     // A list can be empty, with mood and sleep only: a file with no days either has nothing to restore.
@@ -2635,13 +3149,22 @@
         sourcesOf(field).every(function (key) { return auto[key] === undefined; });
     }
 
-    var log = mine.dailyLog.slice();
+    var log = mine.dailyLog.map(function (l) { return Object.assign({}, l); });
+    var logByKey = {};
+    log.forEach(function (l) { logByKey[l.date + '|' + l.item_id] = l; });
     other.dailyLog.forEach(function (l) {
+      var existing = logByKey[l.date + '|' + l.item_id];
+      if (existing) {
+        if (existing.value > 0 && !existing.detail && l.value > 0 && l.detail) existing.detail = l.detail;
+        return;
+      }
       if (!isFree(l.date, 'item:' + l.item_id, (maps.logMap[l.date] || {})[l.item_id])) return;
       var from = typeThere[l.item_id];
       var to = known[l.item_id] ? known[l.item_id].input_type : from;
       var isScale = from !== 'number' && to !== 'number' && l.value > 0;
-      log.push(Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value }));
+      var copy = Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value });
+      log.push(copy);
+      logByKey[l.date + '|' + l.item_id] = copy;
       take(l.date, 'item:' + l.item_id);
     });
 
@@ -2737,6 +3260,11 @@
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
     findNotes: findNotes,
+    findItemDetails: findItemDetails,
+    averageGapDays: averageGapDays,
+    computeItemSummary: computeItemSummary,
+    computeItemCounts: computeItemCounts,
+    computeItemDetailsReport: computeItemDetailsReport,
     hasWords: hasWords,
     countCheckinsAfter: countCheckinsAfter,
     datesWithData: datesWithData,

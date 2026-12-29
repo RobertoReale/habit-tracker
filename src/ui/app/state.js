@@ -36,6 +36,11 @@
     expanded: {},
     statsMoreOpen: false,
     focusSymptomId: '',
+    detailsItemId: '',
+    detailsSort: 'recency',
+    detailsScope: 'all',
+    detailsQuery: '',
+    quickDetailFor: '',
     listOpenId: '',
     detailFor: '',
     autoEdit: {},
@@ -59,6 +64,7 @@
     dailyLog: [],
     coreMap: {},
     logMap: {},
+    detailMap: {},
     modalItem: null,
     scalePick: null,
     numberPick: null,
@@ -98,6 +104,7 @@
     var built = Analytics.buildMaps(state.dailyCore, state.dailyLog);
     state.coreMap = built.coreMap;
     state.logMap = built.logMap;
+    state.detailMap = built.detailMap;
   }
 
   /** `theme`: dark, light, or auto to follow the device. */

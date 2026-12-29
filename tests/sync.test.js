@@ -19,7 +19,8 @@ function plain(x) {
 function item(id, name) {
   return {
     item_id: id, name: name || id, block: 'habits', group: '', input_type: 'boolean', active: true, order: 1,
-    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: ''
+    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: '',
+    detail_mode: '', detail_prompt: ''
   };
 }
 
@@ -852,4 +853,26 @@ test('Many random changes on three devices, often offline or at the same moment,
   var writes = drive.writes;
   for (var k = 0; k < 3; k++) await all[k].cloud.sync();
   assert.equal(drive.writes, writes, 'once they agree nobody writes any more');
+});
+
+test('Item details and per-day text details sync across devices and clear cleanly', async function () {
+  var drive = createDrive();
+  var a = createDevice(drive, emptyDb([Object.assign(item('h', 'Happy'), { detail_mode: 'note', detail_prompt: 'What?' })]));
+  a.edit(function (d) {
+    d.dailyLog.push({ date: '2026-12-20', item_id: 'h', value: 1, detail: 'Passed the exam', updated_at: '2026-12-20T18:00:00.000Z' });
+  });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+  assert.equal(b.db.configItems[0].detail_mode, 'note');
+  assert.equal(b.db.configItems[0].detail_prompt, 'What?');
+  assert.equal(b.db.dailyLog[0].detail, 'Passed the exam');
+
+  b.edit(function (d) {
+    delete d.dailyLog[0].detail;
+    d.dailyLog[0].updated_at = '2026-12-20T19:00:00.000Z';
+  });
+  await b.cloud.sync();
+  await a.cloud.sync();
+  assert.equal(a.db.dailyLog[0].detail, undefined);
 });

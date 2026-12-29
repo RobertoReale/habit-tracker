@@ -33,11 +33,51 @@
     );
   }
 
+  /** Compact week, total and recency summary shown in the item menu, even without a goal. */
+  function renderQuickStats(item) {
+    var summary = Analytics.computeItemSummary(
+      item,
+      [],
+      state.today,
+      state.coreMap,
+      state.logMap,
+      Analytics.buildTrackedTest(state.configItems, state.logMap)
+    );
+    var isNum = item.block === 'metrics' && item.input_type === 'number';
+    var weekVal = summary.isAvoid
+      ? (summary.weekSlips + '×')
+      : isNum ? trn(summary.weekCount, '{n} day', '{n} days')
+      : item.weekly_goal ? summary.weekCount + '/' + item.weekly_goal
+      : summary.weekCount + '×';
+    var weekSub = summary.isAvoid && summary.weekCount > 0 ? trn(summary.weekCount, '{n} without', '{n} without')
+      : isNum && summary.weekAvg !== null ? tr('avg') + ' ' + withUnit(summary.weekAvg, item.item_id === 'met_screen' ? 'h' : '')
+      : '';
+    var totalVal = summary.isAvoid
+      ? (summary.totalSlips + '×')
+      : trn(summary.totalCount, '{n} day', '{n} days');
+    var totalSub = summary.isAvoid && summary.totalCount > 0 ? trn(summary.totalCount, '{n} without', '{n} without')
+      : isNum && summary.totalAvg !== null ? tr('avg') + ' ' + withUnit(summary.totalAvg, item.item_id === 'met_screen' ? 'h' : '')
+      : '';
+    var lastVal = formatDaysAgo(summary.daysSince);
+    var lastSub = summary.lastDate && summary.daysSince >= 2 ? formatShortDate(summary.lastDate) : '';
+    return (
+      '<div class="item-quick-stats">' +
+      '<div><small>' + tr('This week') + '</small><strong>' + esc(weekVal) + '</strong>' + (weekSub ? '<span>' + esc(weekSub) + '</span>' : '') + '</div>' +
+      '<div><small>' + tr('Total') + '</small><strong>' + esc(totalVal) + '</strong>' + (totalSub ? '<span>' + esc(totalSub) + '</span>' : '') + '</div>' +
+      '<div><small>' + tr('Last time') + '</small><strong>' + esc(lastVal) + '</strong>' + (lastSub ? '<span>' + esc(lastSub) + '</span>' : '') + '</div>' +
+      '</div>'
+    );
+  }
+
   /** From the name of an item in Today: what can be done with it, and what happens to its days. */
   function renderItemMenu(rootEl) {
     var item = getItemById(state.itemMenu);
     var days = daysLogged(item);
     var onlyHidden = whyOnlyHidden(item);
+    var hasDetails = itemHasAnyDetails(item, false);
+    var loggedDays = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+      return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+    }).length;
     function choice(action, cls, label, note) {
       return '<div class="restore-choice"><button type="button" class="btn' + cls + '" data-action="' + action + '" data-id="' + esc(item.item_id) + '">' + label + '</button><small>' + note + '</small></div>';
     }
@@ -46,8 +86,10 @@
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      renderQuickStats(item) +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, times a week, details, how you log it.')) +
+      (hasDetails && loggedDays >= DAYS_FOR_STATS ? choice('open-item-details', '', tr('Details & history'), tr('Counts, last time and notes for its details.')) : '') +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
         ? choice('resume-item', '', tr('Resume'), tr('From today it counts again.')) + choice('pause-item', '', tr('Change the pause'), tr('Its days, or those of another one.'))

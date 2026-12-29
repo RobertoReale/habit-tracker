@@ -63,15 +63,15 @@
     return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
   }
 
-  /** Small line under the name: weekly goal or current streak. */
+  /** Small line under the name: weekly goal, current streak, or times this week. */
   function habitHint(item, ymd) {
     if (Analytics.isPaused(item, ymd)) return tr('on pause');
     var target = Number(item.weekly_goal);
+    var monday = Analytics.getWeekMonday(ymd);
+    var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
+      return habitValue(item.item_id, d) > 0;
+    }).length;
     if (target > 0) {
-      var monday = Analytics.getWeekMonday(ymd);
-      var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
-        return habitValue(item.item_id, d) > 0;
-      }).length;
       return Analytics.isAvoid(item) ? tr('{done} this week, at most {target}', { done: done, target: target }) : tr('{done}/{target} this week', { done: done, target: target });
     }
     if (Analytics.isAvoid(item)) {
@@ -79,7 +79,54 @@
       return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
     }
     var run = Analytics.daysInARow(item, ymd, state.logMap);
-    return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
+    if (run >= 3) return tr('{n} days in a row', { n: run });
+    return done > 0 ? tr('{n}× this week', { n: done }) : '';
+  }
+
+  /** Inline detail bar under a ticked habit or symptom: named options/people (+ quick add) and/or short text. */
+  function renderItemDetailBar(item, ymd, isHabit) {
+    var dayLog = state.logMap[ymd] || {};
+    var kids = childItemsOf(item.item_id, false);
+    var detVal = (state.detailMap[ymd] && state.detailMap[ymd][item.item_id]) || '';
+    var showTags = kids.length > 0 || item.detail_mode === 'tags' || item.detail_mode === 'both';
+    var showNote = item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(detVal);
+    if (!showTags && !showNote) return '';
+    var promptText = item.detail_prompt || (showTags && !showNote ? (isHabit ? tr('Which ones?') : tr('About what?')) : tr('Detail'));
+    var adding = showTags && (state.quickDetailFor === item.item_id || kids.length === 0);
+
+    var chipsHtml = '';
+    if (showTags) {
+      chipsHtml =
+        '<div class="detail-tags-wrap">' +
+        kids.map(function (kid) {
+          var kOn = Number(dayLog[kid.item_id] || 0) > 0;
+          return (
+            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" aria-pressed="' + kOn + '">' +
+            (kOn ? '✓ ' : '') + esc(kid.name) +
+            '</button>'
+          );
+        }).join('') +
+        (adding
+          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '">' +
+            '<input type="text" class="text-input quick-detail-input" id="quick-detail-input-' + esc(item.item_id) + '" maxlength="60" autocomplete="off" placeholder="' + tr('Add name or option') + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '" />' +
+            '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
+            (kids.length > 0 ? '<button type="button" class="btn btn-sm" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '">' + tr('Done') + '</button>' : '') +
+            '</form>'
+          : '<button type="button" class="detail-add" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '">+ ' + tr('Add') + '</button>') +
+        '</div>';
+    }
+
+    var noteHtml = showNote
+      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
+      : '';
+
+    return (
+      '<div class="' + (isHabit ? 'habit-detail-bar' : 'subthemes-box') + '">' +
+      '<span class="subthemes-label">' + esc(promptText) + '</span>' +
+      chipsHtml +
+      noteHtml +
+      '</div>'
+    );
   }
 
   /** Moves the day below, where someone who wants to correct yesterday is looking. */
@@ -119,7 +166,7 @@
   }
 
   function renderHabitCard(ymd, isToday) {
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false });
     var cols = homeColumns();
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
@@ -149,19 +196,23 @@
 
     var rows = habits.map(function (h) {
       var hint = habitHint(h, ymd);
-      return (
+      var kids = childItemsOf(h.item_id, false);
+      var rowHtml =
         '<div class="habit-row"><button type="button" class="habit-name" data-action="item-menu" data-id="' + esc(h.item_id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(h.name) }) + '">' +
         '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
           var isOff = value === 0 && Analytics.isPaused(h, d);
+          var hasDet = value > 0 && (Boolean(state.detailMap[d] && state.detailMap[d][h.item_id]) ||
+            kids.some(function (k) { return habitValue(k.item_id, d) > 0; }));
           return (
-            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
             esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
-        '</div>'
-      );
+        '</div>';
+      var detailBar = habitValue(h.item_id, ymd) > 0 ? renderItemDetailBar(h, ymd, true) : '';
+      return rowHtml + detailBar;
     }).join('');
 
     return (
@@ -335,22 +386,10 @@
           intensityBar +
           '</div>';
 
-        // Sub-theme chips right under any parent with active children.
+        // Sub-theme chips & optional detail note right under any parent with details.
         // They only appear when relevant, so ordinary days stay short.
-        var kids = allActiveSymptoms.filter(function (k) { return k.parent_id === sym.item_id; });
-        if (kids.length > 0 && isOn) {
-          chipHtml +=
-            '<div class="subthemes-box">' +
-            '<span class="subthemes-label">' + tr('About what?') + '</span>' +
-            kids.map(function (kid) {
-              var kOn = Number(dayLog[kid.item_id] || 0) > 0;
-              return (
-                '<button type="button" class="subtheme-chip' + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(sym.item_id) + '" aria-pressed="' + kOn + '">' +
-                (kOn ? '✓ ' : '') + esc(kid.name) +
-                '</button>'
-              );
-            }).join('') +
-            '</div>';
+        if (isOn) {
+          chipHtml += renderItemDetailBar(sym, ymd, false);
         }
         return chipHtml;
       };

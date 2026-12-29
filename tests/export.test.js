@@ -170,3 +170,16 @@ test('The reminder for the calendar is an event every day, at that hour anywhere
   assert.deepEqual([url.host, url.searchParams.get('text'), url.searchParams.get('dates'), url.searchParams.get('recur')],
     ['calendar.google.com', event.title, '20261228T210500/20261228T210500', 'RRULE:FREQ=DAILY']);
 });
+
+test('Per-item text details export only when notes are included', function () {
+  var items = [item('hab_happy', 'habits', 'boolean', { name: 'Happy', detail_mode: 'note', detail_prompt: 'What?' })];
+  var core = [{ date: '2026-01-01', mood: 5, sleep_hours: 8 }];
+  var log = [{ date: '2026-01-01', item_id: 'hab_happy', value: 1, detail: 'Great news' }];
+  var maps = analytics.buildMaps(core, log);
+  var base = {
+    dates: ['2026-01-01'], configItems: items, coreMap: maps.coreMap, logMap: maps.logMap, detailMap: maps.detailMap,
+    includeHidden: false, symptoms: true, notes: true
+  };
+  assert.ok(exporter.toCsv(base).indexOf('Great news') !== -1);
+  assert.ok(exporter.toCsv(Object.assign({}, base, { notes: false })).indexOf('Great news') === -1);
+});

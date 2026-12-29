@@ -83,12 +83,8 @@
       }
       var patch = {};
       patch[itemId] = nextVal;
-      if (nextVal === 0 && cfg && cfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === itemId && Number(dayLog[kid.item_id] || 0) > 0) {
-            patch[kid.item_id] = 0;
-          }
-        });
+      if (nextVal <= 0 && cfg && !cfg.parent_id) {
+        Object.assign(patch, clearChildrenPatch(ymd, itemId));
       }
       var extraCore = cfg && cfg.block === 'symptoms' && nextVal > 0 ? { no_symptoms_confirmed: false } : null;
       if (extraCore) state.symptomsExpandedOverride[ymd] = true;
@@ -101,7 +97,12 @@
         return;
       }
       var cyclePatch = {};
-      cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
+      var cycleNext = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
+      cyclePatch[cycleItem.item_id] = cycleNext;
+      if (cycleNext <= 0) {
+        Object.assign(cyclePatch, clearChildrenPatch(cycleDate, cycleItem.item_id));
+        if (cycleDate === ymd && state.quickDetailFor === cycleItem.item_id) state.quickDetailFor = '';
+      }
       // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
       if (!prefs.tipDone && !state.demo && cyclePatch[cycleItem.item_id] === 0) { // seen them all, back to empty
         prefs.tipDone = true;
@@ -111,7 +112,7 @@
       setLogValues(cycleDate, cyclePatch, null);
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
-      Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
+      Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).forEach(function (h) {
         if (habitValue(h.item_id, ymd) === 0 && !Analytics.isPaused(h, ymd) && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
@@ -136,17 +137,14 @@
       var sCfg = getItemById(sId);
       var sPatch = {};
       sPatch[sId] = sVal;
-      if (sVal === 0 && sCfg && sCfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === sId && Number(dayLog[kid.item_id] || 0) > 0) {
-            sPatch[kid.item_id] = 0;
-          }
-        });
+      if (sVal <= 0 && sCfg && !sCfg.parent_id) {
+        Object.assign(sPatch, clearChildrenPatch(ymd, sId));
       }
       setLogValues(ymd, sPatch, sCfg && sCfg.block === 'symptoms' && sVal > 0 ? { no_symptoms_confirmed: false } : null);
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
+      var pCfg = getItemById(pId);
       if (usesPad(getItemById(kId))) {
         openScalePad(kId, ymd);
         return;
@@ -154,10 +152,18 @@
       var kCur = Number(dayLog[kId] || 0);
       var subPatch = {};
       subPatch[kId] = kCur > 0 ? 0 : 1;
-      if (kCur === 0 && Number(dayLog[pId] || 0) === 0) {
+      if (kCur === 0 && Number(dayLog[pId] || 0) <= 0) {
         subPatch[pId] = 1;
       }
-      setLogValues(ymd, subPatch, kCur === 0 ? { no_symptoms_confirmed: false } : null);
+      setLogValues(ymd, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'quick-detail-open') {
+      var qId = el.getAttribute('data-id');
+      state.quickDetailFor = state.quickDetailFor === qId ? '' : qId;
+      render();
+      if (state.quickDetailFor) {
+        var qInput = document.getElementById('quick-detail-input-' + state.quickDetailFor);
+        if (qInput) qInput.focus();
+      }
     } else if (action === 'all-calm-today' && core.no_symptoms_confirmed && symptomsOf(ymd).length === 0) {
       setCoreFields(ymd, { no_symptoms_confirmed: false }); // tapped by mistake: tapped again it is taken back
     } else if (action === 'all-calm-today') {
@@ -248,7 +254,11 @@
         return;
       }
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
-      var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
+      var gIsChildHabit = Boolean(gCfg && gCfg.block === 'habits' && gCfg.parent_id);
+      var gNext = gIsChildHabit ? (gCur > 0 ? 0 : 1)
+        : gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur)
+        : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4
+        : (gCur > 0 ? 0 : 1);
       if (pad) {
         // For a habit 0 means "not done"; an empty value clears the answer.
         var picked = el.getAttribute('data-val');
@@ -258,15 +268,11 @@
       }
       var gPatch = {};
       gPatch[gid] = gNext;
-      if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) === 0) {
+      if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) <= 0) {
         gPatch[gCfg.parent_id] = 1;
       }
-      if (gNext === 0 && gCfg && gCfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === gid && Number((state.logMap[gd] && state.logMap[gd][kid.item_id]) || 0) > 0) {
-            gPatch[kid.item_id] = 0;
-          }
-        });
+      if (gNext <= 0 && gCfg && !gCfg.parent_id) {
+        Object.assign(gPatch, clearChildrenPatch(gd, gid));
       }
       setLogValues(gd, gPatch, gCfg && gCfg.block === 'symptoms' && gNext > 0 ? { no_symptoms_confirmed: false } : null);
     } else if (action === 'stats-subtab') {
@@ -332,6 +338,22 @@
       state.reportWeekMonday = el.getAttribute('data-monday');
       state.weekPicked = true;
       render();
+    } else if (action === 'open-item-details') {
+      var detId = el.getAttribute('data-id');
+      closeModal();
+      state.detailsItemId = detId;
+      state.detailsQuery = '';
+      state.activeTab = 'stats';
+      state.statsSubtab = 'overview';
+      render();
+      var detCard = document.getElementById('item-details-card');
+      if (detCard) detCard.scrollIntoView({ block: 'start' });
+    } else if (action === 'details-sort') {
+      state.detailsSort = el.getAttribute('data-sort') === 'frequency' ? 'frequency' : 'recency';
+      render();
+    } else if (action === 'details-scope') {
+      state.detailsScope = el.getAttribute('data-scope') === 'period' ? 'period' : 'all';
+      render();
     } else if (action === 'open-add-item') {
       var newSymptom = el.getAttribute('data-block') === 'symptoms';
       state.modalItem = {
@@ -343,7 +365,9 @@
         input_type: newSymptom ? 'scale_0_3' : 'boolean',
         polarity: newSymptom ? 'negative' : 'positive',
         weekly_goal: '',
-        parent_id: ''
+        parent_id: '',
+        detail_mode: '',
+        detail_prompt: ''
       };
       renderModal();
     } else if (action === 'open-edit-item') {
@@ -360,8 +384,11 @@
       var listCard = document.getElementById('list-' + el.getAttribute('data-block'));
       if (listCard) listCard.scrollIntoView();
     } else if (action === 'answer') {
+      var ansId = el.getAttribute('data-id');
+      var ansVal = Number(el.getAttribute('data-val'));
       var answer = {};
-      answer[el.getAttribute('data-id')] = Number(el.getAttribute('data-val'));
+      answer[ansId] = ansVal;
+      if (ansVal <= 0) Object.assign(answer, clearChildrenPatch(ymd, ansId));
       closeModal();
       setLogValues(ymd, answer, null);
     } else if (action === 'item-menu') {
@@ -377,7 +404,7 @@
       closeModal();
       resumeItems([getItemById(el.getAttribute('data-id'))]);
     } else if (action === 'resume-all') {
-      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
+      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && !v.parent_id && v.active; }));
     } else if (action === 'calendar-file' || action === 'calendar-google') {
       addToCalendar(action === 'calendar-google');
     } else if (action === 'delete-item') {

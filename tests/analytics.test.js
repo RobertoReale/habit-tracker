@@ -1189,3 +1189,214 @@ test('renderNumberTrendSvg: breaks lines across gaps and expands padL for large 
   var tickMatch = /<text x="([\d.]+)"[^>]*text-anchor="end"/.exec(svg);
   assert.ok(tickMatch && Number(tickMatch[1]) > 34, 'padL expands for 5-digit axis labels');
 });
+
+test('Item counts: week, period, total, recency and average interval work without goals across DST and leap years', function () {
+  var items = [
+    { item_id: 'hab_read', name: 'Read', block: 'habits', input_type: 'boolean', active: true, order: 1, weekly_goal: '', polarity: 'positive', parent_id: '' },
+    { item_id: 'hab_junk', name: 'Junk', block: 'habits', input_type: 'boolean', active: true, order: 2, weekly_goal: '', polarity: 'negative', parent_id: '' },
+    { item_id: 'sym_head', name: 'Headache', block: 'symptoms', input_type: 'scale_0_3', active: true, order: 1, polarity: 'negative', parent_id: '' },
+    { item_id: 'met_coffee', name: 'Coffees', block: 'metrics', input_type: 'number', active: true, order: 1, polarity: 'negative', parent_id: '' },
+    { item_id: 'met_flag', name: 'Flag', block: 'metrics', input_type: 'boolean', active: true, order: 2, polarity: 'positive', parent_id: '' }
+  ];
+  // Reference day: Wed 2028-03-01 (2028 is a leap year; Monday of week is 2028-02-28).
+  var ref = '2028-03-01';
+  var period = analytics.listDatesBetween('2028-02-20', ref);
+  var core = [
+    { date: '2028-02-01', mood: 4 },
+    { date: '2028-02-15', mood: 3 },
+    { date: '2028-02-27', mood: 4 },
+    { date: '2028-02-28', mood: 5 },
+    { date: '2028-03-01', mood: 4 },
+    { date: '2028-03-02', mood: 5 } // future relative to ref: must not be counted
+  ];
+  var log = [
+    { date: '2028-02-01', item_id: 'hab_read', value: 1 },
+    { date: '2028-02-15', item_id: 'hab_read', value: 1 },
+    { date: '2028-02-28', item_id: 'hab_read', value: 1 },
+    { date: '2028-03-01', item_id: 'hab_read', value: -1 },
+    { date: '2028-03-02', item_id: 'hab_read', value: 1 }, // future: ignored
+    { date: '2028-02-27', item_id: 'hab_junk', value: 1 },
+    { date: '2028-02-28', item_id: 'hab_junk', value: -1 },
+    { date: '2028-03-01', item_id: 'hab_junk', value: -1 },
+    { date: '2028-02-28', item_id: 'sym_head', value: 2 },
+    { date: '2028-02-28', item_id: 'met_coffee', value: -1 }, // explicit 0
+    { date: '2028-03-01', item_id: 'met_coffee', value: 2 },
+    { date: '2028-03-01', item_id: 'met_flag', value: 1 }
+  ];
+  var maps = analytics.buildMaps(core, log);
+  var counts = analytics.computeItemCounts(period, ref, items, maps.coreMap, maps.logMap, false);
+  var byId = {};
+  counts.forEach(function (c) { byId[c.item_id] = c; });
+
+  // hab_read: done on Feb 1, Feb 15, Feb 28 (3 total; 1 in period Feb 20..Mar 1; 1 this week Feb 28..Mar 1).
+  // Leap year Feb 28 -> Mar 1 is 2 calendar days! Average gap: (day(Feb 28) - day(Feb 1)) / 2 = 27 / 2 = 13.5.
+  assert.equal(byId.hab_read.weekCount, 1);
+  assert.equal(byId.hab_read.periodCount, 1);
+  assert.equal(byId.hab_read.totalCount, 3);
+  assert.equal(byId.hab_read.lastDate, '2028-02-28');
+  assert.equal(byId.hab_read.daysSince, 2);
+  assert.equal(byId.hab_read.avgGapDays, 13.5);
+
+  // hab_junk (avoid): happened Feb 27 (3 calendar days before Mar 1), avoided Feb 28 & Mar 1 (2 this week, 2 total).
+  assert.equal(byId.hab_junk.weekCount, 2);
+  assert.equal(byId.hab_junk.weekSlips, 0);
+  assert.equal(byId.hab_junk.totalCount, 2);
+  assert.equal(byId.hab_junk.totalSlips, 1);
+  assert.equal(byId.hab_junk.lastDate, '2028-02-27');
+  assert.equal(byId.hab_junk.daysSince, 3);
+
+  // met_coffee: explicit 0 (-1) on Feb 28 + 2 on Mar 1 => 2 days logged, average 1.
+  assert.equal(byId.met_coffee.weekCount, 2);
+  assert.equal(byId.met_coffee.totalCount, 2);
+  assert.equal(byId.met_coffee.weekAvg, 1);
+  assert.equal(byId.met_coffee.daysSince, 0);
+
+  // met_flag (boolean): 1 day this week, 1 total, today (0 days ago).
+  assert.equal(byId.met_flag.weekCount, 1);
+  assert.equal(byId.met_flag.totalCount, 1);
+  assert.equal(byId.met_flag.daysSince, 0);
+
+  // DST spring forward check: 2026-03-29 -> 2026-03-30 is exactly 1 day.
+  assert.equal(analytics.averageGapDays(['2026-03-28', '2026-03-30']), 2);
+  assert.equal(analytics.averageGapDays(['2026-03-28']), null);
+
+  // Weekly report exposes all items across the full Mon-Sun week (including 0x items without goals).
+  var weekly = analytics.computeWeeklyReport('2028-02-28', items, maps.coreMap, maps.logMap, false);
+  assert.equal(weekly.allHabits.length, 2);
+  assert.equal(weekly.allSymptoms.length, 1);
+  assert.equal(weekly.allMetrics.length, 2);
+  assert.equal(weekly.allHabits[0].count, 2); // Mon 2028-02-28 + Thu 2028-03-02 in full Mon-Sun week
+  assert.equal(weekly.allSymptoms[0].count, 1);
+});
+
+test('Item details: named children under habits, recency, conditional share, text details and backup merge', function () {
+  var items = [
+    { item_id: 'hab_friends', name: 'Talk to friends', block: 'habits', input_type: 'boolean', active: true, order: 1, weekly_goal: '', polarity: 'positive', parent_id: '', detail_mode: 'both', detail_prompt: 'Who?' },
+    { item_id: 'hab_f1', name: 'Alex', block: 'habits', input_type: 'boolean', active: true, order: 2, polarity: 'positive', parent_id: 'hab_friends' },
+    { item_id: 'hab_f2', name: 'Sam', block: 'habits', input_type: 'boolean', active: true, order: 3, polarity: 'positive', parent_id: 'hab_friends' },
+    { item_id: 'hab_f3', name: 'Noa', block: 'habits', input_type: 'boolean', active: true, order: 4, polarity: 'positive', parent_id: 'hab_friends' }
+  ];
+  var ref = '2026-12-29'; // Tuesday (week starts Mon 2026-12-28)
+  var period = analytics.listDatesBetween('2026-12-15', ref);
+  var core = [
+    { date: '2026-12-01', mood: 5 },
+    { date: '2026-12-10', mood: 4 },
+    { date: '2026-12-17', mood: 5 },
+    { date: '2026-12-28', mood: 4 }
+  ];
+  var log = [
+    { date: '2026-12-01', item_id: 'hab_friends', value: 1, detail: 'Long call' },
+    { date: '2026-12-01', item_id: 'hab_f1', value: 1 },
+    { date: '2026-12-10', item_id: 'hab_friends', value: 1 },
+    { date: '2026-12-10', item_id: 'hab_f1', value: 1 },
+    { date: '2026-12-17', item_id: 'hab_friends', value: 1, detail: 'Coffee catch-up' },
+    { date: '2026-12-17', item_id: 'hab_f1', value: 1 },
+    { date: '2026-12-17', item_id: 'hab_f2', value: 1 },
+    { date: '2026-12-28', item_id: 'hab_friends', value: 1, detail: 'Quick chat' },
+    { date: '2026-12-28', item_id: 'hab_f2', value: 1 }
+  ];
+  var maps = analytics.buildMaps(core, log);
+
+  // Habit children must not appear as top-level habits in activities or weekly topHabits.
+  var act = analytics.computeActivitiesGoalsAndStreaks(period, ref, items, maps.coreMap, maps.logMap, false);
+  assert.deepEqual(act.activities.map(function (a) { return a.item_id; }), ['hab_friends']);
+  assert.equal(act.activities[0].weekCount, 1);
+  assert.equal(act.activities[0].totalCount, 4);
+
+  var rep = analytics.computeItemDetailsReport('hab_friends', period, ref, items, maps.coreMap, maps.logMap, maps.detailMap, false);
+  assert.equal(rep.parentPeriodCount, 2);
+  assert.equal(rep.parentTotalCount, 4);
+  var alex = rep.children.find(function (c) { return c.item_id === 'hab_f1'; });
+  var sam = rep.children.find(function (c) { return c.item_id === 'hab_f2'; });
+  var noa = rep.children.find(function (c) { return c.item_id === 'hab_f3'; });
+
+  // Alex: Dec 1, Dec 10, Dec 17 => 3 total, 1 in period (50% of 2), 0 this week, 12 days ago, avg gap = (17-1)/2 = 8 days.
+  assert.deepEqual([alex.totalCount, alex.periodCount, alex.weekCount, alex.shareOfParentPct, alex.daysSince, alex.avgGapDays], [3, 1, 0, 50, 12, 8]);
+  // Sam: Dec 17, Dec 28 => 2 total, 2 in period (100% of 2), 1 this week, 1 day ago, avg gap = 11 days.
+  assert.deepEqual([sam.totalCount, sam.periodCount, sam.weekCount, sam.shareOfParentPct, sam.daysSince, sam.avgGapDays], [2, 2, 1, 100, 1, 11]);
+  // Noa: never logged.
+  assert.deepEqual([noa.totalCount, noa.daysSince, noa.avgGapDays], [0, null, null]);
+
+  // Entries: 2 in period, 4 all history (newest first).
+  assert.deepEqual(rep.entries.map(function (e) { return e.date; }), ['2026-12-28', '2026-12-17']);
+  assert.equal(rep.allEntries.length, 4);
+  assert.equal(rep.entries[0].detail, 'Quick chat');
+  assert.deepEqual(rep.entries[1].tags.map(function (t) { return t.name; }), ['Alex', 'Sam']);
+
+  // Search item details (case/accent insensitive, by item name or detail text).
+  assert.deepEqual(analytics.findItemDetails(log, items, maps.coreMap, 'coffee').map(function (d) { return d.date; }), ['2026-12-17']);
+  assert.deepEqual(analytics.findItemDetails(log, items, maps.coreMap, 'friends').map(function (d) { return d.date; }), ['2026-12-28', '2026-12-17', '2026-12-01']);
+
+  // Backup normalization and merge keep detail_mode, detail_prompt and dailyLog.detail, dropping detail on value <= 0.
+  var norm = analytics.normalizeBackup({
+    configItems: items,
+    dailyCore: core,
+    dailyLog: log.concat({ date: '2026-12-29', item_id: 'hab_friends', value: -1, detail: 'should drop' })
+  });
+  assert.equal(norm.ok, true);
+  assert.equal(norm.data.configItems[0].detail_mode, 'both');
+  assert.equal(norm.data.configItems[0].detail_prompt, 'Who?');
+  assert.equal(norm.data.dailyLog.find(function (l) { return l.date === '2026-12-29'; }).detail, undefined);
+  assert.equal(norm.data.dailyLog.find(function (l) { return l.date === '2026-12-28' && l.item_id === 'hab_friends'; }).detail, 'Quick chat');
+
+  var merged = analytics.mergeBackups(
+    analytics.normalizeBackup({ configItems: items, dailyCore: core, dailyLog: [{ date: '2026-12-28', item_id: 'hab_friends', value: 1 }] }).data,
+    norm.data
+  );
+  assert.equal(merged.dailyLog.find(function (l) { return l.date === '2026-12-28' && l.item_id === 'hab_friends'; }).detail, 'Quick chat');
+
+  // Conditional share stays bounded in [0, 100] even if an imported backup has a child tick without its parent.
+  var orphanMaps = analytics.buildMaps(core, [
+    { date: '2026-12-28', item_id: 'hab_friends', value: 1 },
+    { date: '2026-12-28', item_id: 'hab_f1', value: 1 },
+    { date: '2026-12-29', item_id: 'hab_f1', value: 1 }
+  ]);
+  var orphanRep = analytics.computeItemDetailsReport('hab_friends', period, ref, items, orphanMaps.coreMap, orphanMaps.logMap, orphanMaps.detailMap, false);
+  var orphanAlex = orphanRep.children.find(function (c) { return c.item_id === 'hab_f1'; });
+  assert.equal(orphanAlex.shareOfParentPct, 100);
+  assert.equal(orphanAlex.shareOfParentTotalPct, 100);
+});
+
+test('Item summary and weekly allMetrics match Numbers on today automatic steps and screen time', function () {
+  var ref = '2026-12-29'; // Tuesday
+  var period = analytics.listDatesBetween('2026-12-23', ref);
+  var items = [
+    { item_id: 'met_screen', name: 'Screen time', block: 'metrics', input_type: 'number', active: true, order: 1, polarity: 'negative', daily_goal: 2 },
+    { item_id: 'met_steps', name: 'Steps', block: 'metrics', input_type: 'number', active: true, order: 2, polarity: 'positive', daily_goal: 8 }
+  ];
+  var core = [
+    { date: '2026-12-28', screen_hours: 3, auto: JSON.stringify({ screen_phone: 3, 'item:met_steps': 6 }) },
+    { date: '2026-12-29', screen_hours: 0.5, auto: JSON.stringify({ screen_phone: 0.5, 'item:met_steps': 2 }) }
+  ];
+  var log = [
+    { date: '2026-12-28', item_id: 'met_steps', value: 6 },
+    { date: '2026-12-29', item_id: 'met_steps', value: 2 } // still growing, below goal 8 -> excluded
+  ];
+  var maps = analytics.buildMaps(core, log);
+  var nums = analytics.computeNumbersReport(period, [], items, maps.coreMap, maps.logMap, false, ref);
+  var counts = analytics.computeItemCounts(period, ref, items, maps.coreMap, maps.logMap, false);
+  var weekly = analytics.computeWeeklyReport('2026-12-28', items, maps.coreMap, maps.logMap, false, ref);
+
+  var scrNum = nums.rows.find(function (r) { return r.id === 'met_screen'; });
+  var scrSum = counts.find(function (c) { return c.item_id === 'met_screen'; });
+  var scrWk = weekly.allMetrics.find(function (m) { return m.item_id === 'met_screen'; });
+  assert.deepEqual([scrSum.weekCount, scrSum.weekAvg, scrWk.count, scrWk.avg], [scrNum.weekCount, scrNum.weekAvg, scrNum.weekCount, scrNum.weekAvg]);
+  assert.equal(scrSum.weekCount, 1);
+
+  var stpNum = nums.rows.find(function (r) { return r.id === 'met_steps'; });
+  var stpSum = counts.find(function (c) { return c.item_id === 'met_steps'; });
+  var stpWk = weekly.allMetrics.find(function (m) { return m.item_id === 'met_steps'; });
+  assert.deepEqual([stpSum.weekCount, stpSum.weekAvg, stpWk.count, stpWk.avg], [stpNum.weekCount, stpNum.weekAvg, stpNum.weekCount, stpNum.weekAvg]);
+  assert.equal(stpSum.weekCount, 1);
+
+  // Once today's automatic steps reach the atLeast daily_goal (8), today IS counted in all three.
+  core[1].auto = JSON.stringify({ screen_phone: 0.5, 'item:met_steps': 9 });
+  log[1].value = 9;
+  var maps2 = analytics.buildMaps(core, log);
+  var nums2 = analytics.computeNumbersReport(period, [], items, maps2.coreMap, maps2.logMap, false, ref);
+  var counts2 = analytics.computeItemCounts(period, ref, items, maps2.coreMap, maps2.logMap, false);
+  var weekly2 = analytics.computeWeeklyReport('2026-12-28', items, maps2.coreMap, maps2.logMap, false, ref);
+  assert.equal(nums2.rows.find(function (r) { return r.id === 'met_steps'; }).weekCount, 2);
+  assert.equal(counts2.find(function (c) { return c.item_id === 'met_steps'; }).weekCount, 2);
+  assert.equal(weekly2.allMetrics.find(function (m) { return m.item_id === 'met_steps'; }).count, 2);
+});

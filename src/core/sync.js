@@ -17,7 +17,7 @@
   var FORMAT = 'habit-tracker-sync';
   var VERSION = 1;
 
-  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused'];
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused', 'detail_mode', 'detail_prompt'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -84,6 +84,9 @@
     Object.keys(db.settings || {}).forEach(function (name) { out['pref|' + name] = { value: db.settings[name], time: FIRST }; });
     db.dailyLog.forEach(function (l) {
       if (Number(l.value)) out['log|' + l.date + '|' + l.item_id] = { value: Number(l.value), time: timeIn(l.date, 'item:' + l.item_id, l) };
+      if (Number(l.value) > 0 && !isEmpty(l.detail) && String(l.detail).trim() !== '') {
+        out['detail|' + l.date + '|' + l.item_id] = { value: String(l.detail), time: timeOf(l.updated_at) };
+      }
     });
     return out;
   }
@@ -111,7 +114,7 @@
   function isKnown(key) {
     var parts = key.split('|');
     if (parts[0] === 'day') return parts[2] === 'sleep' || parts[2] === 'calm' || CORE_FIELDS.indexOf(parts[2]) !== -1;
-    return ['item', 'pref', 'log', 'auto', 'typed'].indexOf(parts[0]) !== -1;
+    return ['item', 'pref', 'log', 'detail', 'auto', 'typed'].indexOf(parts[0]) !== -1;
   }
 
   /** An item with also the fields that only a newer version knows. */
@@ -197,6 +200,7 @@
     var log = [];
     var settings = {};
     var autos = {};
+    var details = {};
     var filled = []; // the values that can come from a source: known only when those of all the devices are there
 
     function dayOf(date) {
@@ -220,6 +224,8 @@
       } else if (parts[0] === 'log') {
         log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
         filled.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2], isAuto: isAuto });
+      } else if (parts[0] === 'detail') {
+        if (String(value).trim() !== '') details[parts[1] + '|' + parts[2]] = { text: String(value), iso: iso };
       } else if (parts[0] === 'auto' || parts[0] === 'typed') {
         dayOf(parts[1]);
         var auto = autos[parts[1]] || (autos[parts[1]] = {});
@@ -252,6 +258,11 @@
     var isSymptom = {};
     items.forEach(function (v) { isSymptom[v.item_id] = v.block === 'symptoms'; });
     log.forEach(function (l) {
+      var det = details[l.date + '|' + l.item_id];
+      if (det && l.value > 0) {
+        l.detail = det.text;
+        if (det.iso > l.updated_at) l.updated_at = det.iso;
+      }
       if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
@@ -271,10 +282,11 @@
     if (/^pref\|\w+$/.test(key)) return value !== undefined;
     if (!isKnown(key)) return /^[\w-]+(\|[^|]+)*$/.test(key);
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
-    var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
+    var m = /^(day|log|detail|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
     if (value === null) return true;
     if (m[1] === 'log' || m[1] === 'auto') return typeof value === 'number' && isFinite(value);
+    if (m[1] === 'detail') return typeof value === 'string';
     if (m[1] === 'typed') return value === true;
     if (m[2] === 'sleep') return Array.isArray(value) && value.length === 2;
     if (m[2] === 'calm') return value === true;

@@ -1,9 +1,9 @@
   /* ================= VIEW 4: ITEMS ================= */
-  /** The details of a symptom, for example what it was about: one tap adds or removes them. */
-  function renderDetails(symptom) {
-    var kids = Analytics.getFilteredItems(state.configItems, { block: 'symptoms', includeHidden: false })
-      .filter(function (v) { return v.parent_id === symptom.item_id; });
-    var adding = state.detailFor === symptom.item_id;
+  /** The details of an item (names, topics, options): one tap adds or removes them. */
+  function renderDetails(parentItem) {
+    var kids = Analytics.getFilteredItems(state.configItems, { block: parentItem.block, includeHidden: false })
+      .filter(function (v) { return v.parent_id === parentItem.item_id; });
+    var adding = state.detailFor === parentItem.item_id;
     if (kids.length === 0 && !adding) return '';
     return (
       '<div class="detail-row">' +
@@ -12,11 +12,11 @@
           '<button type="button" class="detail-remove" data-action="remove-detail" data-id="' + esc(v.item_id) + '" aria-label="' + tr('Remove {name}', { name: esc(v.name) }) + '">✕</button></span>';
       }).join('') +
       (adding
-        ? '<form class="detail-form" data-detail-form="' + esc(symptom.item_id) + '">' +
-          '<input type="text" class="text-input" id="detail-name" maxlength="60" autocomplete="off" aria-label="' + tr('New detail of {name}', { name: esc(symptom.name) }) + '" placeholder="' + tr('E.g. Work') + '" />' +
+        ? '<form class="detail-form" data-detail-form="' + esc(parentItem.item_id) + '">' +
+          '<input type="text" class="text-input" id="detail-name" maxlength="60" autocomplete="off" aria-label="' + tr('New detail of {name}', { name: esc(parentItem.name) }) + '" placeholder="' + (parentItem.block === 'habits' ? tr('Add name or option') : tr('E.g. Work')) + '" />' +
           '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
-          '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(symptom.item_id) + '">' + tr('Done') + '</button></form>'
-        : '<button type="button" class="detail-add" data-action="add-detail" data-id="' + esc(symptom.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(symptom.name) }) + '">+ ' + tr('Detail') + '</button>') +
+          '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(parentItem.item_id) + '">' + tr('Done') + '</button></form>'
+        : '<button type="button" class="detail-add" data-action="add-detail" data-id="' + esc(parentItem.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(parentItem.name) }) + '">+ ' + tr('Detail') + '</button>') +
       '</div>'
     );
   }
@@ -28,11 +28,15 @@
     var canMove = siblings.length > 1 && !state.itemQuery.trim();
     var isOpen = state.listOpenId === v.item_id;
     // Only what tells an item from the ordinary ones: a plain tick needs no label.
+    var detailBadge = v.detail_mode
+      ? '<span class="pill-badge accent">' + esc(v.detail_prompt || (v.detail_mode === 'note' ? tr('Text detail') : v.detail_mode === 'tags' ? tr('Names / options') : tr('Details'))) + '</span>'
+      : '';
     var badges = (isScale(v) ? '<span class="pill-badge">0–' + Analytics.scaleMax(v) + '</span>' : '') +
       (v.block === 'habits' && Analytics.isPaused(v, state.today) ? '<span class="pill-badge warn">' + tr('on pause') + '</span>' : '') +
       (Analytics.isAvoid(v) && !v.weekly_goal ? '<span class="pill-badge">' + tr('To avoid') + '</span>' : '') +
       (v.weekly_goal ? '<span class="pill-badge positive">' + (Analytics.isAvoid(v) ? tr('at most {n}× a week', { n: esc(v.weekly_goal) }) : tr('{n}× a week', { n: esc(v.weekly_goal) })) + '</span>' : '') +
-      (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '');
+      (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '') +
+      detailBadge;
     return (
       '<div class="list-item-row can-open' + (isOpen ? ' open' : '') + (canMove ? ' can-drag' : '') + '" data-item="' + esc(v.item_id) + '">' +
       (canMove ? '<span class="drag-handle" aria-hidden="true">' + ICON_DRAG + '</span>' : '') +
@@ -44,10 +48,10 @@
       '<div class="list-item-actions">' +
       (canMove ? '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="-1" aria-label="' + tr('Move up {name}', { name: esc(v.name) }) + '"' + (pos > 0 ? '' : ' disabled') + '>↑</button>' +
       '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="1" aria-label="' + tr('Move down {name}', { name: esc(v.name) }) + '"' + (pos < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' : '') +
-      (v.block === 'symptoms' && !v.parent_id
+      ((v.block === 'habits' || v.block === 'symptoms') && !v.parent_id
         ? '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(v.item_id) + '" aria-expanded="' + (state.detailFor === v.item_id) + '">+ ' + tr('Detail') + '</button>'
         : '') +
-      (v.block === 'habits'
+      (v.block === 'habits' && !v.parent_id
         ? (Analytics.isPaused(v, state.today)
           ? '<button type="button" class="btn btn-sm" data-action="resume-item" data-id="' + esc(v.item_id) + '">' + tr('Resume') + '</button>'
           : '<button type="button" class="btn btn-sm" data-action="pause-item" data-id="' + esc(v.item_id) + '">' + tr('Pause') + '</button>')
@@ -56,7 +60,7 @@
       '<button type="button" class="btn btn-sm" data-action="toggle-archive" data-id="' + esc(v.item_id) + '">' + tr('Hide') + '</button>' +
       '<button type="button" class="btn btn-sm btn-danger" data-action="delete-item" data-id="' + esc(v.item_id) + '" aria-label="' + tr('Delete {name}', { name: esc(v.name) }) + '">' + tr('Delete') + '</button>' +
       '</div>' +
-      (v.block === 'symptoms' ? renderDetails(v) : '') +
+      (v.block === 'habits' || v.block === 'symptoms' ? renderDetails(v) : '') +
       '</div>'
     );
   }
@@ -96,7 +100,9 @@
     }
 
     var html =
-      blockCard(tr('Habits'), 'habits') +
+      blockCard(tr('Habits'), 'habits', isPhone()
+        ? tr('Tap ⋯ to add details (names, options) with “+ Detail”, or a question like “What?” in Edit.')
+        : tr('You can add details (names, options) with “+ Detail”, or ask a question like “What?” in Edit. In Today they appear when you tick the habit.')) +
       blockCard(tr('Symptoms'), 'symptoms', isPhone()
         ? tr('A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.')
         : tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +

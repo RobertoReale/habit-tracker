@@ -90,6 +90,28 @@
     var filled = {};
     Analytics.datesWithData(what.coreMap, what.logMap).forEach(function (d) { filled[d] = true; });
     var dates = what.dates.filter(function (d) { return filled[d]; });
+
+    if (what.notes && what.detailMap) {
+      items.forEach(function (v) {
+        var hasAny = dates.some(function (d) {
+          return Number((what.logMap[d] && what.logMap[d][v.item_id]) || 0) > 0 &&
+            Boolean(what.detailMap[d] && what.detailMap[d][v.item_id]);
+        });
+        if (!hasAny) return;
+        columns.push({
+          key: 'detail_' + v.item_id,
+          csvLabel: v.name + ' (' + tr('Details') + ')',
+          label: v.name + ' (' + (v.detail_prompt || tr('Details')) + ')',
+          kind: 'text',
+          read: function (d, core, log) {
+            return Number(log[v.item_id] || 0) > 0 && what.detailMap[d] && what.detailMap[d][v.item_id]
+              ? String(what.detailMap[d][v.item_id])
+              : '';
+          }
+        });
+      });
+    }
+
     function rowsWith(way) {
       return dates.map(function (d) {
         var core = what.coreMap[d] || {};
@@ -154,7 +176,7 @@
       if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
-    var lines = [table.columns.map(function (c) { return c.item ? c.item.name : c.key; })].concat(table.rows);
+    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.item.name : c.key); })].concat(table.rows);
     return '\uFEFF' + lines.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
   }
 

@@ -12,7 +12,7 @@
       closeModal();
       return;
     }
-    var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).length > 1;
+    var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
@@ -57,7 +57,7 @@
     }
     var all = document.getElementById('pause-all');
     var chosen = all && all.checked
-      ? Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false })
+      ? Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false })
       : [getItemById(state.pausing)];
     chosen.forEach(function (v) { v.paused = Analytics.addPause(v, from, to.value); });
     closeModal();

@@ -45,7 +45,7 @@
       dates: dates,
       period: dates.length > 0 ? Analytics.customDateRange(dates[0], dates[dates.length - 1]).label : range.label,
       today: state.today,
-      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap,
+      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap, detailMap: state.detailMap,
       includeHidden: x.hidden,
       symptoms: isOne || x.symptoms,
       notes: x.notes,

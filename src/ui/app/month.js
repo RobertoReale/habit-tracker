@@ -57,7 +57,8 @@
       items.forEach(function (item) {
         var activeDaysCount = 0;
         var total = 0;
-        var isAvoid = Analytics.isAvoid(item); // its good days are those without it
+        var isChildHabit = item.block === 'habits' && Boolean(item.parent_id);
+        var isAvoid = !isChildHabit && Analytics.isAvoid(item); // its good days are those without it
         var answered = 0;
         var cells = dates.map(function (d) {
           var dowIdx = Analytics.getWeekdayIndexMondayFirst(d);
@@ -80,7 +81,8 @@
           }
           var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d);
           var isFuture = d > state.today;
-          var isOff = val === 0 && item.block === 'habits' && !isFuture && Analytics.isPaused(item, d);
+          var isOff = val === 0 && item.block === 'habits' && !isChildHabit && !isFuture && Analytics.isPaused(item, d);
+          var detText = val > 0 && state.detailMap[d] && state.detailMap[d][item.item_id] ? String(state.detailMap[d][item.item_id]) : '';
 
           var mark = '';
           var btnCls = 'grid-cell-btn';
@@ -89,6 +91,9 @@
               var met = Analytics.meetsGoal(item, val);
               mark = item.input_type === 'number' ? formatNumber(val) : '✓';
               btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
+            } else if (isChildHabit) {
+              mark = ICON_YES;
+              btnCls += ' grid-mark-ok';
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
               btnCls += HABIT_MARKS[habitClass(item, val, d)];
@@ -96,7 +101,7 @@
               mark = isScale(item) ? String(val) : '✓';
               btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
-          } else if (val < 0) {
+          } else if (val < 0 && !isChildHabit) {
             mark = ICON_NO;
             btnCls += HABIT_MARKS[habitClass(item, val, d)];
           } else if (isOff) {
@@ -106,14 +111,16 @@
             mark = '·';
             btnCls += ' grid-mark-dot';
           }
+          if (detText) btnCls += ' has-detail';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
           var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
+          var cellTitle = formatDisplayDate(d) + ' — ' + item.name + (detText ? ': ' + detText : '');
           return (
             '<td class="' + tdCls + '">' +
             '<button type="button" class="' + btnCls + '" data-action="' + cellAction + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
-            (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
-            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
+            (isFuture ? ' disabled' : '') + ' title="' + esc(cellTitle) + '" aria-label="' +
+            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' && !isChildHabit ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +
             '</button>' +
             '</td>'
@@ -124,6 +131,8 @@
         var pct = Analytics.reachedPct(item, activeDaysCount, trackedDays);
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
+          : isChildHabit
+          ? activeDaysCount + '×'
           : activeDaysCount + ' <span style="color:var(--text-muted);font-weight:500;">(' + pct + '%)</span>';
         var labelPrefix = item.parent_id ? '↳ ' : '';
         var hiddenTag = item.active ? '' : ' (' + tr('hidden') + ')';

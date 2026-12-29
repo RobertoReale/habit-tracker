@@ -193,7 +193,7 @@ test('Google: a value typed elsewhere wins over an automatic value queued offlin
   assert.equal(local.dailyCore[0].sleep_hours, 8);
   await phone.adapter.flush();
   assert.equal(phone.statuses.at(-1), 'error');
-  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days['2026-12-23'], { core: {}, log: {}, auto: { sleep_hours: 8, screen_phone: 1 } });
+  assert.deepEqual(JSON.parse(store.tracker_gas_outbox_v2).days['2026-12-23'], { core: {}, log: {}, auto: { sleep_hours: 8, screen_phone: 1 }, detail: {} });
 
   srv.days['2026-12-23'] = { sleep_hours: 6, sleep_source: 'manual' }; // typed on the PC meanwhile
   srv.online = true;
@@ -588,4 +588,18 @@ test('A backup with a password opens only with it', async function () {
   await assert.rejects(Lock.unlock(Object.assign({}, parsed, { rounds: 1e12 }), 'perché no'), /damaged/);
   await assert.rejects(Lock.unlock(Object.assign({}, parsed, { version: 2 }), 'perché no'), /newer version/);
   assert.notEqual(JSON.parse(await Lock.lock(text, 'perché no')).data, parsed.data);
+});
+
+test('Local and Google: per-item text details save, pack and clear when turned off', function () {
+  var store = {};
+  var tab = openTab(store).adapter;
+  tab.queueDayPatch('2026-12-20', null, { hab_read: 1 }, { hab_read: 'Chapter 5' });
+  var reopened = openTab(store).adapter.getCachedBootstrap();
+  assert.equal(reopened.dailyLog[0].detail, 'Chapter 5');
+
+  // Updating value > 0 preserves existing detail; turning off (-1 or 0) drops it.
+  tab.queueDayPatch('2026-12-20', null, { hab_read: 2 });
+  assert.equal(openTab(store).adapter.getCachedBootstrap().dailyLog[0].detail, 'Chapter 5');
+  tab.queueDayPatch('2026-12-20', null, { hab_read: -1 });
+  assert.equal(openTab(store).adapter.getCachedBootstrap().dailyLog[0].detail, undefined);
 });

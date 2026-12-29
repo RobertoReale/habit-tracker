@@ -172,7 +172,7 @@
     window.scrollTo(0, 0);
   }
 
-  /** Adds a detail to a symptom, or brings back the one with the same name. */
+  /** Adds a detail to a habit or symptom, or brings back the one with the same name. */
   function addDetail(form) {
     var input = form.querySelector('input');
     var name = input.value.trim();
@@ -182,12 +182,53 @@
       return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
     })[0];
     if (same) setItemActive(same, true);
-    else state.configItems.push(Object.assign(newItem('symptoms', name), { parent_id: parent.item_id, group: parent.group, input_type: 'boolean' }));
+    else state.configItems.push(Object.assign(newItem(parent.block, name), {
+      parent_id: parent.item_id,
+      group: parent.group,
+      polarity: parent.polarity,
+      input_type: 'boolean'
+    }));
     adapter.saveConfigItems(state.configItems);
     render();
     var again = document.getElementById('detail-name');
-    again.value = '';
-    again.focus();
+    if (again) {
+      again.value = '';
+      again.focus();
+    }
+  }
+
+  /** Adds a named detail right from Today and marks it ticked on the selected day. */
+  function addQuickDetail(form) {
+    var input = form.querySelector('input');
+    var name = input.value.trim();
+    var parent = getItemById(form.getAttribute('data-quick-detail-form'));
+    if (!name || !parent) return;
+    var same = state.configItems.filter(function (v) {
+      return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
+    })[0];
+    if (same) {
+      setItemActive(same, true);
+    } else {
+      same = Object.assign(newItem(parent.block, name), {
+        parent_id: parent.item_id,
+        group: parent.group,
+        polarity: parent.polarity,
+        input_type: 'boolean'
+      });
+      state.configItems.push(same);
+    }
+    adapter.saveConfigItems(state.configItems);
+    state.quickDetailFor = parent.item_id;
+    var ymd = state.selectedDate;
+    var patch = {};
+    patch[same.item_id] = 1;
+    if (Number((state.logMap[ymd] && state.logMap[ymd][parent.item_id]) || 0) <= 0) patch[parent.item_id] = 1;
+    setLogValues(ymd, patch, parent.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    var again = document.getElementById('quick-detail-input-' + parent.item_id);
+    if (again) {
+      again.value = '';
+      again.focus();
+    }
   }
 
   /** One never logged is deleted; the others are hidden, so their days stay in the statistics. */
@@ -226,6 +267,8 @@
       created_at: new Date().toISOString(),
       archived_at: '',
       daily_goal: '',
-      paused: ''
+      paused: '',
+      detail_mode: '',
+      detail_prompt: ''
     };
   }

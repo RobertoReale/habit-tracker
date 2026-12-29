@@ -4140,6 +4140,263 @@ button.habit-name:hover i {
   font-weight: 600;
 }
 
+/* Habit & item details in Today */
+.habit-detail-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 11px;
+  margin-bottom: 4px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+}
+
+.detail-tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.subthemes-box .detail-tags-wrap,
+.subthemes-box .habit-detail-input {
+  width: 100%;
+}
+
+.habit-tag-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.quick-detail-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.quick-detail-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 10px;
+}
+
+.habit-detail-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13.5px;
+}
+
+.metric-detail-row {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+
+.day-cell.has-detail > span,
+.grid-cell-btn.has-detail {
+  position: relative;
+}
+
+.day-cell.has-detail > span::after,
+.grid-cell-btn.has-detail::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Quick stats strip inside Item Menu */
+.item-quick-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.item-quick-stats > div {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 8px 9px;
+  min-width: 0;
+}
+
+.item-quick-stats small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.item-quick-stats strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.item-quick-stats span {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Stats: counts, weekly all-items & details breakdown */
+.activity-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.activity-counts {
+  margin-top: 1px;
+}
+
+.inline-detail-btn {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  margin: -2px 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 6px;
+}
+
+.inline-detail-btn:hover {
+  background: var(--accent-soft);
+}
+
+.week-all-wrap {
+  margin-top: 10px;
+}
+
+.week-all-list {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.week-item-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.week-item-line span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-item-line strong {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.details-subhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+
+.details-subhead .sub-heading {
+  margin: 0;
+}
+
+.detail-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-stat-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-stat-main strong,
+.detail-stat-main small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.detail-stat-main strong {
+  font-size: 14px;
+}
+
+.detail-stat-main small {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.detail-stat-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.detail-stat-right small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.detail-entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 3px 0 4px;
+}
+
+.sym-meta-sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .detail-stat-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .detail-stat-right {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .inline-detail-btn {
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -5123,7 +5380,49 @@ globalThis.TRACKER_SYNC = true;
     'Scale 0–10': 'Scala 0–10',
     '0 = none, 10 = the strongest': '0 = niente, 10 = il più forte',
     'In “Items”, the days that say something about that item. The percentage is worked out on these.': 'In “Voci”, i giorni che dicono qualcosa di quella voce. La percentuale è calcolata su questi.',
-    'This file is for reading and calculations. To keep or move your days, use the backup in the settings of the app.': 'Questo file serve per leggere e fare conti. Per conservare o spostare i tuoi giorni usa il backup, nelle impostazioni dell’app.'
+    'This file is for reading and calculations. To keep or move your days, use the backup in the settings of the app.': 'Questo file serve per leggere e fare conti. Per conservare o spostare i tuoi giorni usa il backup, nelle impostazioni dell’app.',
+
+    /* Item counts & details */
+    '{n} day ago': '{n} giorno fa',
+    '{n} days ago': '{n} giorni fa',
+    'Write a detail…': 'Scrivi un dettaglio…',
+    '{n}× this week': '{n}× questa settimana',
+    'Which ones?': 'Quali?',
+    'Add name or option': 'Aggiungi nome o opzione',
+    '{n}×': '{n}×',
+    '{n} without': '{n} senza',
+    'Last time': 'Ultima volta',
+    'Name, goal, details, how you log it.': 'Nome, obiettivo, dettagli, come si segna.',
+    'Name, times a week, details, how you log it.': 'Nome, volte a settimana, dettagli, come si segna.',
+    'Details & history': 'Dettagli e storico',
+    'Counts, last time and notes for its details.': 'Conteggi, ultima volta e note per i suoi dettagli.',
+    'Text detail': 'Nota breve',
+    'Names / options': 'Nomi / opzioni',
+    'Tap ⋯ to add details (names, options) with “+ Detail”, or a question like “What?” in Edit.': 'Tocca ⋯ per aggiungere dettagli (nomi, opzioni) con “+ Dettaglio”, o una domanda come “Cosa?” in Modifica.',
+    'You can add details (names, options) with “+ Detail”, or ask a question like “What?” in Edit. In Today they appear when you tick the habit.': 'Puoi aggiungere dettagli (nomi, opzioni) con “+ Dettaglio”, o una domanda come “Cosa?” in Modifica. In Oggi compaiono quando spunti l’abitudine.',
+    'None: a habit of its own': 'Nessuno: è un’abitudine a sé',
+    'Details when logged (optional)': 'Dettagli quando si segna (facoltativo)',
+    'Short text (e.g. What? Why?)': 'Testo breve (es. Cosa? Perché?)',
+    'List of names / options': 'Elenco di nomi / opzioni',
+    'Names / options + text': 'Nomi / opzioni + testo',
+    'Question (optional)': 'Domanda (facoltativa)',
+    'E.g. What? Which friends?': 'Es. Cosa? Quali amici?',
+    '{n} total': '{n} in tot.',
+    'last: {when}': 'ultima: {when}',
+    'All items this week ({n})': 'Tutte le voci della settimana ({n})',
+    'No detail with these words.': 'Nessun dettaglio con queste parole.',
+    'No details logged yet.': 'Nessun dettaglio segnato finora.',
+    'every ~{n} days': 'ogni ~{n} giorni',
+    '{pct}% of {name}': '{pct}% di {name}',
+    'mood {n}': 'umore {n}',
+    '{n}× in period': '{n}× nel periodo',
+    'Longest since last time': 'Da più tempo',
+    'Most frequent': 'Più frequenti',
+    'Logged details': 'Dettagli segnati',
+    'All ({n})': 'Tutti ({n})',
+    'Period ({n})': 'Periodo ({n})',
+    'Search details': 'Cerca nei dettagli',
+    'Details: {name}': 'Dettagli: {name}'
   };
 
   root.TrackerItalian = TEXTS;
@@ -5272,7 +5571,9 @@ globalThis.TRACKER_SYNC = true;
       created_at: '',
       archived_at: '',
       daily_goal: '',
-      paused: ''
+      paused: '',
+      detail_mode: '',
+      detail_prompt: ''
     };
   }
 
@@ -6342,6 +6643,7 @@ globalThis.TRACKER_SYNC = true;
   function buildMaps(dailyCore, dailyLog) {
     var coreMap = {};
     var logMap = {};
+    var detailMap = {};
     var i;
 
     if (Array.isArray(dailyCore)) {
@@ -6359,13 +6661,18 @@ globalThis.TRACKER_SYNC = true;
         if (!l || !l.date || !l.item_id) continue;
         if (!logMap[l.date]) logMap[l.date] = {};
         var num = Number(l.value);
-        logMap[l.date][l.item_id] = Number.isNaN(num) ? 0 : num;
+        var clean = Number.isNaN(num) ? 0 : num;
+        logMap[l.date][l.item_id] = clean;
+        if (clean > 0 && l.detail && String(l.detail).trim() !== '') {
+          if (!detailMap[l.date]) detailMap[l.date] = {};
+          detailMap[l.date][l.item_id] = String(l.detail);
+        }
       }
     } else if (dailyLog && typeof dailyLog === 'object') {
       logMap = dailyLog;
     }
 
-    return { coreMap: coreMap, logMap: logMap };
+    return { coreMap: coreMap, logMap: logMap, detailMap: detailMap };
   }
 
   /** There is at least one value for that day, even just sleep. */
@@ -6615,6 +6922,353 @@ globalThis.TRACKER_SYNC = true;
     }).map(function (c) {
       return { date: c.date, mood: c.mood, note: String(c.note).trim() };
     }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  }
+
+  /** Item text details whose text or item name contains every word of the query, newest first. */
+  function findItemDetails(dailyLog, configItems, coreMap, query) {
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    return (dailyLog || []).filter(function (l) {
+      if (!l || !l.date || !(Number(l.value) > 0) || !l.detail || String(l.detail).trim() === '') return false;
+      var item = byId[l.item_id];
+      var hay = (item ? item.name + ' ' : '') + String(l.detail);
+      return !query || hasWords(hay, query);
+    }).map(function (l) {
+      var core = (coreMap && coreMap[l.date]) || {};
+      var item = byId[l.item_id];
+      return {
+        date: l.date,
+        item_id: l.item_id,
+        name: item ? item.name : l.item_id,
+        mood: hasValue(core.mood) ? Number(core.mood) : '',
+        value: Number(l.value),
+        detail: String(l.detail).trim()
+      };
+    }).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  /** Exact average calendar days between consecutive sorted dates, or null with fewer than 2 dates. */
+  function averageGapDays(sortedDates) {
+    if (!sortedDates || sortedDates.length < 2) return null;
+    return (dayNumber(sortedDates[sortedDates.length - 1]) - dayNumber(sortedDates[0])) / (sortedDates.length - 1);
+  }
+
+  /** All sorted dates <= ref present in coreMap or logMap. */
+  function historyDatesUpTo(ref, coreMap, logMap) {
+    var set = {};
+    var keys = Object.keys(coreMap || {}).concat(Object.keys(logMap || {}));
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] <= ref && parseYMD(keys[i])) set[keys[i]] = true;
+    }
+    return Object.keys(set).sort();
+  }
+
+  /** Shared date lists for one or many computeItemSummary calls on the same dataset. */
+  function summaryContext(dates, refDateYMD, coreMap, logMap) {
+    var ref = parseYMD(refDateYMD) ? refDateYMD : todayYMD();
+    var periodDates = (dates || []).filter(function (d) { return d <= ref; });
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+    var compiledSet = {};
+    var compiledAll = [];
+    for (var i = 0; i < allHistDates.length; i++) {
+      var d = allHistDates[i];
+      if (isCheckinDay(d, coreMap, logMap)) {
+        compiledSet[d] = true;
+        compiledAll.push(d);
+      }
+    }
+    var compiledPeriod = periodDates.filter(function (pd) { return Boolean(compiledSet[pd]); });
+    return {
+      ref: ref,
+      periodDates: periodDates,
+      weekDates: weekDates,
+      allHistDates: allHistDates,
+      compiledPeriod: compiledPeriod,
+      compiledAll: compiledAll
+    };
+  }
+
+  /** Exact Period, This-week, Total, Last-time and Interval statistics for any single item (habit, symptom or metric). */
+  function computeItemSummary(item, dates, refDateYMD, coreMap, logMap, wasTracked, sharedCtx) {
+    var ctx = sharedCtx || summaryContext(dates, refDateYMD, coreMap, logMap);
+    var ref = ctx.ref;
+    var periodDates = ctx.periodDates;
+    var weekDates = ctx.weekDates;
+    var allHistDates = ctx.allHistDates;
+    var compiledPeriod = ctx.compiledPeriod;
+    var compiledAll = ctx.compiledAll;
+    var trackedFn = wasTracked || function () { return true; };
+
+    var avoid = isAvoid(item);
+    var isScreen = item.item_id === 'met_screen';
+    var isNumber = item.block === 'metrics' && item.input_type === 'number';
+
+    function readMetricNum(d) {
+      var val;
+      var autoField = '';
+      if (isScreen) {
+        var core = coreMap && coreMap[d];
+        val = core && hasValue(core.screen_hours) && !Number.isNaN(Number(core.screen_hours)) ? Number(core.screen_hours) : null;
+        autoField = 'screen_hours';
+      } else {
+        val = loggedNumber(logMap && logMap[d] ? logMap[d][item.item_id] : undefined);
+        if (item.item_id === 'met_steps') autoField = 'item:met_steps';
+      }
+      if (autoField && d === ref && val !== null && Auto().isAutomatic(coreMap && coreMap[d] || {}, logMap && logMap[d] || {}, autoField)) {
+        var goal = dailyGoal(item);
+        return goal && goal.atLeast && val >= goal.value ? val : null;
+      }
+      return val;
+    }
+
+    function readRaw(d) {
+      if (isScreen) {
+        var core = coreMap && coreMap[d];
+        return core && hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
+      }
+      return Number((logMap && logMap[d] && logMap[d][item.item_id]) || 0);
+    }
+
+    function collect(dayList) {
+      var count = 0;
+      var slips = 0;
+      var sum = 0;
+      var eventDates = [];
+      for (var i = 0; i < dayList.length; i++) {
+        var d = dayList[i];
+        if (isNumber) {
+          var n = readMetricNum(d);
+          if (n !== null) {
+            count++;
+            sum += n;
+            eventDates.push(d);
+          }
+        } else {
+          var v = readRaw(d);
+          if (avoid) {
+            if (v < 0) count++;
+            else if (v > 0) {
+              slips++;
+              sum += v;
+              eventDates.push(d);
+            }
+          } else if (v > 0) {
+            count++;
+            sum += v;
+            eventDates.push(d);
+          }
+        }
+      }
+      return {
+        count: count,
+        slips: slips,
+        answered: avoid ? count + slips : count,
+        sum: sum,
+        avg: (avoid ? slips : count) > 0 ? sum / (avoid ? slips : count) : null,
+        eventDates: eventDates
+      };
+    }
+
+    var per = collect(periodDates);
+    var wk = collect(weekDates);
+    var tot = collect(allHistDates);
+
+    var periodTracked = avoid ? per.answered
+      : isNumber ? per.count
+      : compiledPeriod.filter(function (d) { return trackedFn(item.item_id, d); }).length;
+    var totalTracked = avoid ? tot.answered
+      : isNumber ? tot.count
+      : compiledAll.filter(function (d) { return trackedFn(item.item_id, d); }).length;
+
+    var periodPct = isNumber ? (periodDates.length > 0 ? Math.round((per.count / periodDates.length) * 100) : 0)
+      : item.block === 'habits' ? reachedPct(item, per.count, periodTracked)
+      : periodTracked > 0 ? Math.round((per.count / periodTracked) * 100) : 0;
+    var totalPct = isNumber ? (allHistDates.length > 0 ? Math.round((tot.count / allHistDates.length) * 100) : 0)
+      : item.block === 'habits' ? reachedPct(item, tot.count, totalTracked)
+      : totalTracked > 0 ? Math.round((tot.count / totalTracked) * 100) : 0;
+
+    var lastDate = tot.eventDates.length > 0 ? tot.eventDates[tot.eventDates.length - 1] : '';
+    var firstDate = tot.eventDates.length > 0 ? tot.eventDates[0] : '';
+
+    var currentStreak = 0;
+    var maxStreak = 0;
+    if (item.block === 'habits') {
+      if (avoid) {
+        currentStreak = daysWithout(item.item_id, ref, logMap);
+        var run = 0;
+        allHistDates.forEach(function (d) {
+          var v = readRaw(d);
+          if (v === 0) return;
+          run = v < 0 ? run + 1 : 0;
+          if (run > maxStreak) maxStreak = run;
+        });
+      } else {
+        currentStreak = daysInARow(item, ref, logMap);
+        maxStreak = longestRow(item, allHistDates, logMap);
+      }
+    }
+
+    return {
+      item: item,
+      item_id: item.item_id,
+      name: item.name,
+      block: item.block,
+      input_type: item.input_type,
+      isAvoid: avoid,
+      periodCount: per.count,
+      periodSlips: per.slips,
+      periodAnswered: per.answered,
+      periodTracked: periodTracked,
+      periodPct: periodPct,
+      periodAvg: per.avg,
+      periodSum: per.sum,
+      weekCount: wk.count,
+      weekSlips: wk.slips,
+      weekAnswered: wk.answered,
+      weekAvg: wk.avg,
+      weekSum: wk.sum,
+      totalCount: tot.count,
+      totalSlips: tot.slips,
+      totalAnswered: tot.answered,
+      totalTracked: totalTracked,
+      totalPct: totalPct,
+      totalAvg: tot.avg,
+      totalSum: tot.sum,
+      lastDate: lastDate,
+      firstDate: firstDate,
+      daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+      avgGapDays: averageGapDays(tot.eventDates),
+      currentStreak: currentStreak,
+      maxStreak: maxStreak
+    };
+  }
+
+  /** Period, week and all-time counts for every main item (habits, symptoms, metrics), with or without goals. */
+  function computeItemCounts(dates, refDateYMD, configItems, coreMap, logMap, includeHidden) {
+    var wasTracked = buildTrackedTest(configItems, logMap);
+    var ctx = summaryContext(dates, refDateYMD, coreMap, logMap);
+    var items = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: false });
+    return items.map(function (item) {
+      return computeItemSummary(item, dates, refDateYMD, coreMap, logMap, wasTracked, ctx);
+    });
+  }
+
+  /**
+   * Analytics for an item's details: named child options (count in period / week / total, % of parent,
+   * days since last time, usual interval, mood) and chronological log of entries with tags or text notes.
+   */
+  function computeItemDetailsReport(itemId, dates, refDateYMD, configItems, coreMap, logMap, detailMap, includeHidden) {
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    var parent = byId[itemId];
+    if (!parent) return null;
+
+    var ctx = summaryContext(dates, refDateYMD, coreMap, logMap);
+    var ref = ctx.ref;
+    var wasTracked = buildTrackedTest(configItems, logMap);
+    var summary = computeItemSummary(parent, dates, ref, coreMap, logMap, wasTracked, ctx);
+    var periodDates = ctx.periodDates;
+    var periodSet = {};
+    periodDates.forEach(function (d) { periodSet[d] = true; });
+    var weekSet = {};
+    ctx.weekDates.forEach(function (d) { weekSet[d] = true; });
+    var allHistDates = ctx.allHistDates;
+
+    var parentDone = function (d) { return Number((logMap && logMap[d] && logMap[d][itemId]) || 0) > 0; };
+    var parentPeriodCount = periodDates.filter(parentDone).length;
+    var parentTotalCount = allHistDates.filter(parentDone).length;
+
+    var kids = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: true })
+      .filter(function (v) { return v.parent_id === itemId; });
+
+    var children = kids.map(function (kid) {
+      var kidDates = [];
+      var periodCount = 0;
+      var periodWithParent = 0;
+      var weekCount = 0;
+      var totalWithParent = 0;
+      var moodSum = 0;
+      var moodCount = 0;
+
+      for (var i = 0; i < allHistDates.length; i++) {
+        var d = allHistDates[i];
+        if (!(Number((logMap && logMap[d] && logMap[d][kid.item_id]) || 0) > 0)) continue;
+        kidDates.push(d);
+        var hasP = parentDone(d);
+        if (hasP) totalWithParent++;
+        if (periodSet[d]) {
+          periodCount++;
+          if (hasP) periodWithParent++;
+        }
+        if (weekSet[d]) weekCount++;
+        var core = coreMap && coreMap[d];
+        if (core && hasValue(core.mood)) {
+          var mv = Number(core.mood);
+          if (mv >= 1 && mv <= 5) {
+            moodSum += mv;
+            moodCount++;
+          }
+        }
+      }
+
+      var lastDate = kidDates.length > 0 ? kidDates[kidDates.length - 1] : '';
+      var firstDate = kidDates.length > 0 ? kidDates[0] : '';
+      return {
+        item: kid,
+        item_id: kid.item_id,
+        name: kid.name,
+        active: kid.active,
+        periodCount: periodCount,
+        weekCount: weekCount,
+        totalCount: kidDates.length,
+        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodWithParent / parentPeriodCount) * 100) : 0,
+        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((totalWithParent / parentTotalCount) * 100) : 0,
+        lastDate: lastDate,
+        firstDate: firstDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+        avgGapDays: averageGapDays(kidDates),
+        avgMood: moodCount > 0 ? moodSum / moodCount : null,
+        moodCount: moodCount
+      };
+    });
+
+    var allEntries = [];
+    for (var hi = allHistDates.length - 1; hi >= 0; hi--) {
+      var hd = allHistDates[hi];
+      var pVal = Number((logMap && logMap[hd] && logMap[hd][itemId]) || 0);
+      var dayTags = kids.filter(function (k) {
+        return Number((logMap && logMap[hd] && logMap[hd][k.item_id]) || 0) > 0;
+      }).map(function (k) { return { item_id: k.item_id, name: k.name }; });
+      var det = pVal > 0 && detailMap && detailMap[hd] && detailMap[hd][itemId]
+        ? String(detailMap[hd][itemId]).trim()
+        : '';
+      if (dayTags.length === 0 && !det) continue;
+      var hCore = (coreMap && coreMap[hd]) || {};
+      allEntries.push({
+        date: hd,
+        value: pVal,
+        mood: hasValue(hCore.mood) ? Number(hCore.mood) : null,
+        tags: dayTags,
+        detail: det,
+        inPeriod: Boolean(periodSet[hd])
+      });
+    }
+
+    return {
+      item: parent,
+      summary: summary,
+      parentPeriodCount: parentPeriodCount,
+      parentTotalCount: parentTotalCount,
+      children: children,
+      entries: allEntries.filter(function (e) { return e.inPeriod; }),
+      allEntries: allEntries
+    };
   }
 
   /** The days with something in them, automatic values too. One filled in and emptied again leaves a trace, not a day. */
@@ -7107,36 +7761,39 @@ globalThis.TRACKER_SYNC = true;
     var habits = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
 
-    var allDateKeysSet = {};
-    var k;
-    var coreKeys = Object.keys(coreMap || {});
-    for (k = 0; k < coreKeys.length; k++) {
-      if (coreKeys[k] <= ref) allDateKeysSet[coreKeys[k]] = true;
-    }
-    var logKeys = Object.keys(logMap || {});
-    for (k = 0; k < logKeys.length; k++) {
-      if (logKeys[k] <= ref) allDateKeysSet[logKeys[k]] = true;
-    }
-    var allHistDates = Object.keys(allDateKeysSet).sort();
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
 
     var weekMon = getWeekMonday(ref);
-    var weekDates = listDatesBetween(weekMon, addDays(weekMon, 6));
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
 
     /** For a habit to avoid `count` and `pct` are the days without it, among those with an answer. */
     function avoided(item) {
       var valueOn = function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0); };
       var kept = dates.filter(function (d) { return valueOn(d) < 0; }).length;
       var slips = dates.filter(function (d) { return valueOn(d) > 0; });
+      var weekKept = weekDates.filter(function (d) { return valueOn(d) < 0; }).length;
+      var weekSlips = weekDates.filter(function (d) { return valueOn(d) > 0; }).length;
+      var totalKept = 0;
+      var slipDates = [];
       var best = 0;
       var run = 0;
       allHistDates.forEach(function (d) {
-        if (valueOn(d) === 0) return;
-        run = valueOn(d) < 0 ? run + 1 : 0;
+        var v = valueOn(d);
+        if (v === 0) return;
+        if (v < 0) {
+          totalKept++;
+          run++;
+        } else {
+          slipDates.push(d);
+          run = 0;
+        }
         if (run > best) best = run;
       });
+      var lastSlip = slipDates.length > 0 ? slipDates[slipDates.length - 1] : '';
       return {
         item: item,
         item_id: item.item_id,
@@ -7144,6 +7801,15 @@ globalThis.TRACKER_SYNC = true;
         isAvoid: true,
         count: kept,
         slips: slips.length,
+        weekCount: weekKept,
+        weekSlips: weekSlips,
+        weekAnswered: weekKept + weekSlips,
+        totalCount: totalKept,
+        totalSlips: slipDates.length,
+        totalAnswered: totalKept + slipDates.length,
+        lastDate: lastSlip,
+        daysSince: lastSlip ? dayNumber(ref) - dayNumber(lastSlip) : null,
+        avgGapDays: averageGapDays(slipDates),
         pct: reachedPct(item, kept, kept + slips.length),
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
@@ -7164,6 +7830,17 @@ globalThis.TRACKER_SYNC = true;
         }
       }
 
+      var weekCount = 0;
+      for (var wi = 0; wi < weekDates.length; wi++) {
+        if (Number((logMap[weekDates[wi]] && logMap[weekDates[wi]][item.item_id]) || 0) > 0) weekCount++;
+      }
+
+      var doneDates = [];
+      for (var hi = 0; hi < allHistDates.length; hi++) {
+        if (Number((logMap[allHistDates[hi]] && logMap[allHistDates[hi]][item.item_id]) || 0) > 0) doneDates.push(allHistDates[hi]);
+      }
+      var lastDate = doneDates.length > 0 ? doneDates[doneDates.length - 1] : '';
+
       var trackedCount = compiledDates.filter(function (d) {
         return wasTracked(item.item_id, d);
       }).length;
@@ -7173,6 +7850,11 @@ globalThis.TRACKER_SYNC = true;
         item_id: item.item_id,
         name: item.name,
         count: count,
+        weekCount: weekCount,
+        totalCount: doneDates.length,
+        lastDate: lastDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
+        avgGapDays: averageGapDays(doneDates),
         pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
         currentStreak: daysInARow(item, ref, logMap),
@@ -7276,6 +7958,9 @@ globalThis.TRACKER_SYNC = true;
       return v.block === 'habits' || v.block === 'symptoms';
     });
 
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+
     var items = [];
     for (var i = 0; i < candidateItems.length; i++) {
       var item = candidateItems[i];
@@ -7290,6 +7975,7 @@ globalThis.TRACKER_SYNC = true;
           item: item,
           item_id: item.item_id,
           name: item.name,
+          parentName: item.parent_id && byId[item.parent_id] ? byId[item.parent_id].name : '',
           block: item.block,
           count: count,
           pct: moodDates.length > 0 ? Math.round((count / moodDates.length) * 100) : 0
@@ -7395,7 +8081,9 @@ globalThis.TRACKER_SYNC = true;
     getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: true }).forEach(function (item) {
       predictors.push({
         id: item.item_id,
-        label: item.name,
+        label: item.parent_id && byId[item.parent_id]
+          ? item.name + ' (' + byId[item.parent_id].name + ')'
+          : item.name,
         category: 'habits',
         evalDay: itemPredicate(item.item_id)
       });
@@ -7540,7 +8228,7 @@ globalThis.TRACKER_SYNC = true;
     return { avg: count > 0 ? sum / count : null, count: count };
   }
 
-  function computeWeeklyReport(weekMondayYMD, configItems, coreMap, logMap, includeHidden) {
+  function computeWeeklyReport(weekMondayYMD, configItems, coreMap, logMap, includeHidden, today) {
     var monday = getWeekMonday(weekMondayYMD || todayYMD());
     var sunday = addDays(monday, 6);
     var weekDates = listDatesBetween(monday, sunday);
@@ -7554,10 +8242,15 @@ globalThis.TRACKER_SYNC = true;
     var habits = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
     var symptoms = getFilteredItems(configItems, {
       block: 'symptoms',
+      includeHidden: includeHidden,
+      includeChildren: false
+    });
+    var metrics = getFilteredItems(configItems, {
+      block: 'metrics',
       includeHidden: includeHidden,
       includeChildren: false
     });
@@ -7610,6 +8303,81 @@ globalThis.TRACKER_SYNC = true;
     }).filter(function (x) { return x.count > 0; })
       .sort(function (a, b) { return b.count - a.count || b.avgIntensity / b.scaleMax - a.avgIntensity / a.scaleMax; });
 
+    var allHabits = habits.map(function (h) {
+      var avoid = isAvoid(h);
+      var done = 0;
+      var kept = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var v = Number((logMap[weekDates[i]] && logMap[weekDates[i]][h.item_id]) || 0);
+        if (v > 0) done++;
+        else if (v < 0) kept++;
+      }
+      return {
+        item_id: h.item_id,
+        name: h.name,
+        isAvoid: avoid,
+        count: avoid ? kept : done,
+        slips: avoid ? done : 0,
+        answered: avoid ? kept + done : done,
+        goal: Number(h.weekly_goal) || 0
+      };
+    });
+
+    var allSymptoms = symptoms.map(function (s) {
+      var c = 0;
+      var sum = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var v = Number((logMap[weekDates[i]] && logMap[weekDates[i]][s.item_id]) || 0);
+        if (v > 0) {
+          c++;
+          sum += v;
+        }
+      }
+      return { item_id: s.item_id, name: s.name, count: c, avgIntensity: c > 0 ? sum / c : 0, scaleMax: scaleMax(s) };
+    });
+
+    var allMetrics = metrics.map(function (m) {
+      var isScreen = m.item_id === 'met_screen';
+      var isNum = m.input_type === 'number';
+      var c = 0;
+      var sum = 0;
+      for (var i = 0; i < weekDates.length; i++) {
+        var wd = weekDates[i];
+        if (isScreen) {
+          var core = coreMap[wd];
+          var sv = core && hasValue(core.screen_hours) && !Number.isNaN(Number(core.screen_hours)) ? Number(core.screen_hours) : null;
+          if (isNum && today && wd === today && sv !== null && Auto().isAutomatic(core || {}, logMap[wd] || {}, 'screen_hours')) {
+            var sGoal = dailyGoal(m);
+            if (!(sGoal && sGoal.atLeast && sv >= sGoal.value)) sv = null;
+          }
+          if (isNum ? sv !== null : (sv !== null && sv > 0)) {
+            c++;
+            sum += sv;
+          }
+        } else if (isNum) {
+          var nv = loggedNumber((logMap[wd] || {})[m.item_id]);
+          if (m.item_id === 'met_steps' && today && wd === today && nv !== null && Auto().isAutomatic(coreMap[wd] || {}, logMap[wd] || {}, 'item:met_steps')) {
+            var stGoal = dailyGoal(m);
+            if (!(stGoal && stGoal.atLeast && nv >= stGoal.value)) nv = null;
+          }
+          if (nv !== null) {
+            c++;
+            sum += nv;
+          }
+        } else if (Number((logMap[wd] || {})[m.item_id] || 0) > 0) {
+          c++;
+        }
+      }
+      return {
+        item_id: m.item_id,
+        name: m.name,
+        input_type: m.input_type,
+        unit: isScreen && isNum ? 'h' : '',
+        count: c,
+        avg: isNum && c > 0 ? sum / c : null
+      };
+    });
+
     return {
       weekStart: monday,
       weekEnd: sunday,
@@ -7626,6 +8394,9 @@ globalThis.TRACKER_SYNC = true;
       symptomFreeDays: symptomFreeDays,
       daysWithSymptoms: daysWithSymptoms,
       topSymptoms: symCounts.slice(0, 3),
+      allHabits: allHabits,
+      allSymptoms: allSymptoms,
+      allMetrics: allMetrics,
       hasEnoughData: compiledDays >= 2,
       missingDays: Math.max(0, 2 - compiledDays)
     };
@@ -7665,6 +8436,12 @@ globalThis.TRACKER_SYNC = true;
       if (!any) symptomFreeDays++;
     }
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+
     var breakdown = allSymptoms.map(function (sym) {
       var count = 0;
       var sum = 0;
@@ -7683,6 +8460,15 @@ globalThis.TRACKER_SYNC = true;
           value: isCheckinDay(d, coreMap, logMap) && wasTracked(sym.item_id, d) ? v : null
         });
       }
+      var weekCount = 0;
+      for (var wi = 0; wi < weekDates.length; wi++) {
+        if (Number((logMap[weekDates[wi]] && logMap[weekDates[wi]][sym.item_id]) || 0) > 0) weekCount++;
+      }
+      var totalDates = [];
+      for (var hi = 0; hi < allHistDates.length; hi++) {
+        if (Number((logMap[allHistDates[hi]] && logMap[allHistDates[hi]][sym.item_id]) || 0) > 0) totalDates.push(allHistDates[hi]);
+      }
+      var lastDate = totalDates.length > 0 ? totalDates[totalDates.length - 1] : '';
       var trackedCount = series.filter(function (s) { return s.value !== null; }).length;
       return {
         item: sym,
@@ -7690,6 +8476,10 @@ globalThis.TRACKER_SYNC = true;
         name: sym.name,
         parent_id: sym.parent_id || '',
         daysCount: count,
+        weekCount: weekCount,
+        totalCount: totalDates.length,
+        lastDate: lastDate,
+        daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
         pct: trackedCount > 0 ? Math.round((count / trackedCount) * 100) : 0,
         avgIntensity: count > 0 ? sum / count : 0,
         maxIntensity: maxVal,
@@ -7878,9 +8668,17 @@ globalThis.TRACKER_SYNC = true;
         : { id: item.item_id, name: item.name, unit: '', read: item.item_id === 'met_steps' ? untilNow('item:met_steps', item, fromLog(item.item_id)) : fromLog(item.item_id), item: item });
     });
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var weekMon = getWeekMonday(ref);
+    var weekSun = addDays(weekMon, 6);
+    var weekDates = listDatesBetween(weekMon, weekSun <= ref ? weekSun : ref);
+    var allHistDates = historyDatesUpTo(ref, coreMap, logMap);
+
     var known = {};
     var rows = sources.map(function (s) {
       var values = valuesOn(dates, s.read);
+      var weekVals = valuesOn(weekDates, s.read);
+      var allVals = valuesOn(allHistDates, s.read);
       var byMonth = averageByMonth(values);
       Object.keys(byMonth).forEach(function (ym) { known[ym] = true; });
       var numbers = values.map(function (v) { return v.value; });
@@ -7889,6 +8687,10 @@ globalThis.TRACKER_SYNC = true;
         name: s.name,
         unit: s.unit,
         count: values.length,
+        weekCount: weekVals.length,
+        weekAvg: mean(weekVals),
+        totalCount: allVals.length,
+        totalAvg: mean(allVals),
         avg: mean(values),
         prevAvg: mean(valuesOn(prevDates || [], s.read)),
         min: numbers.length > 0 ? Math.min.apply(null, numbers) : null,
@@ -8013,7 +8815,7 @@ globalThis.TRACKER_SYNC = true;
       });
     }
 
-    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden }).forEach(function (habit) {
+    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: false }).forEach(function (habit) {
       if (isAvoid(habit)) {
         candidateRisks.push({
           id: habit.item_id,
@@ -8123,7 +8925,7 @@ globalThis.TRACKER_SYNC = true;
     var habitsList = getFilteredItems(configItems, {
       block: 'habits',
       includeHidden: includeHidden,
-      includeChildren: true
+      includeChildren: false
     });
     var subThemes = getFilteredItems(configItems, {
       block: 'symptoms',
@@ -8158,11 +8960,18 @@ globalThis.TRACKER_SYNC = true;
       };
     });
 
+    var ref = parseYMD(today) ? today : (dates.length > 0 && parseYMD(dates[dates.length - 1]) ? dates[dates.length - 1] : todayYMD());
+    var focusSummary = byId[symptomId] ? computeItemSummary(byId[symptomId], dates, ref, coreMap, logMap, wasTracked) : null;
+
     return {
       compiledCount: compiledDates.length,
       episodeCount: episodeDates.length,
       calmDaysCount: calmDates.length,
       episodePct: compiledDates.length > 0 ? Math.round((episodeDates.length / compiledDates.length) * 100) : 0,
+      weekCount: focusSummary ? focusSummary.weekCount : 0,
+      totalCount: focusSummary ? focusSummary.totalCount : episodeDates.length,
+      lastDate: focusSummary ? focusSummary.lastDate : '',
+      daysSince: focusSummary ? focusSummary.daysSince : null,
       avgIntensity: intensityCount > 0 ? intensitySum / intensityCount : 0,
       recordedTimeCount: recordedTimeCount,
       timeOfDay: timeOfDay,
@@ -8570,7 +9379,9 @@ globalThis.TRACKER_SYNC = true;
         created_at: String(v.created_at || ''),
         archived_at: String(v.archived_at || ''),
         daily_goal: numberInRange(v.daily_goal, 0, 100000),
-        paused: pausesText(parsePauses(v.paused))
+        paused: pausesText(parsePauses(v.paused)),
+        detail_mode: oneOf(v.detail_mode, ['', 'note', 'tags', 'both'], ''),
+        detail_prompt: String(v.detail_prompt || '').trim().slice(0, 80)
       });
     });
 
@@ -8605,12 +9416,16 @@ globalThis.TRACKER_SYNC = true;
       if (!Number.isFinite(val) || val === 0 || (val < 0 && !takesNo[l.item_id])) return;
       if (val < 0) val = -1;
       days[l.date] = true;
-      logByKey[l.date + '|' + l.item_id] = {
+      var logEntry = {
         date: l.date,
         item_id: String(l.item_id),
         value: val,
         updated_at: String(l.updated_at || '')
       };
+      if (val > 0 && l.detail && String(l.detail).trim() !== '') {
+        logEntry.detail = String(l.detail);
+      }
+      logByKey[l.date + '|' + l.item_id] = logEntry;
     });
 
     // A list can be empty, with mood and sleep only: a file with no days either has nothing to restore.
@@ -8667,13 +9482,22 @@ globalThis.TRACKER_SYNC = true;
         sourcesOf(field).every(function (key) { return auto[key] === undefined; });
     }
 
-    var log = mine.dailyLog.slice();
+    var log = mine.dailyLog.map(function (l) { return Object.assign({}, l); });
+    var logByKey = {};
+    log.forEach(function (l) { logByKey[l.date + '|' + l.item_id] = l; });
     other.dailyLog.forEach(function (l) {
+      var existing = logByKey[l.date + '|' + l.item_id];
+      if (existing) {
+        if (existing.value > 0 && !existing.detail && l.value > 0 && l.detail) existing.detail = l.detail;
+        return;
+      }
       if (!isFree(l.date, 'item:' + l.item_id, (maps.logMap[l.date] || {})[l.item_id])) return;
       var from = typeThere[l.item_id];
       var to = known[l.item_id] ? known[l.item_id].input_type : from;
       var isScale = from !== 'number' && to !== 'number' && l.value > 0;
-      log.push(Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value }));
+      var copy = Object.assign({}, l, { value: isScale ? convertScaleValue(l.value, from, to) : l.value });
+      log.push(copy);
+      logByKey[l.date + '|' + l.item_id] = copy;
       take(l.date, 'item:' + l.item_id);
     });
 
@@ -8769,6 +9593,11 @@ globalThis.TRACKER_SYNC = true;
     isCheckinDay: isCheckinDay,
     buildTrackedTest: buildTrackedTest,
     findNotes: findNotes,
+    findItemDetails: findItemDetails,
+    averageGapDays: averageGapDays,
+    computeItemSummary: computeItemSummary,
+    computeItemCounts: computeItemCounts,
+    computeItemDetailsReport: computeItemDetailsReport,
     hasWords: hasWords,
     countCheckinsAfter: countCheckinsAfter,
     datesWithData: datesWithData,
@@ -9658,6 +10487,28 @@ globalThis.TRACKER_SYNC = true;
     var filled = {};
     Analytics.datesWithData(what.coreMap, what.logMap).forEach(function (d) { filled[d] = true; });
     var dates = what.dates.filter(function (d) { return filled[d]; });
+
+    if (what.notes && what.detailMap) {
+      items.forEach(function (v) {
+        var hasAny = dates.some(function (d) {
+          return Number((what.logMap[d] && what.logMap[d][v.item_id]) || 0) > 0 &&
+            Boolean(what.detailMap[d] && what.detailMap[d][v.item_id]);
+        });
+        if (!hasAny) return;
+        columns.push({
+          key: 'detail_' + v.item_id,
+          csvLabel: v.name + ' (' + tr('Details') + ')',
+          label: v.name + ' (' + (v.detail_prompt || tr('Details')) + ')',
+          kind: 'text',
+          read: function (d, core, log) {
+            return Number(log[v.item_id] || 0) > 0 && what.detailMap[d] && what.detailMap[d][v.item_id]
+              ? String(what.detailMap[d][v.item_id])
+              : '';
+          }
+        });
+      });
+    }
+
     function rowsWith(way) {
       return dates.map(function (d) {
         var core = what.coreMap[d] || {};
@@ -9722,7 +10573,7 @@ globalThis.TRACKER_SYNC = true;
       if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
-    var lines = [table.columns.map(function (c) { return c.item ? c.item.name : c.key; })].concat(table.rows);
+    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.item.name : c.key); })].concat(table.rows);
     return '\uFEFF' + lines.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -10451,7 +11302,7 @@ globalThis.TRACKER_SYNC = true;
   var BROUGHT_KEY = 'tracker_brought_v1'; // the days of the old address, when there were already some here: site/move.html
   var DAMAGED_NOTE_KEY = 'tracker_damaged_note_v1'; // { from: 'copy', 'sync' or '', day, isSeen }
 
-  var PARTS = ['core', 'log', 'auto'];
+  var PARTS = ['core', 'log', 'auto', 'detail'];
 
   var DEBOUNCE_MS = 400;
   var RETRY_MS = 20000;
@@ -10668,7 +11519,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /** Applies a daily change to a { configItems, dailyCore, dailyLog } database. */
-  function applyPatch(db, ymd, corePatch, logPatches) {
+  function applyPatch(db, ymd, corePatch, logPatches, detailPatches) {
     var updatedAt = new Date().toISOString();
 
     if (corePatch && Object.keys(corePatch).length > 0) {
@@ -10685,11 +11536,31 @@ globalThis.TRACKER_SYNC = true;
 
     Object.keys(logPatches || {}).forEach(function (itemId) {
       var val = Number(logPatches[itemId]) || 0;
+      var prevDetail = '';
       db.dailyLog = db.dailyLog.filter(function (row) {
-        return !(row.date === ymd && row.item_id === itemId);
+        if (row.date === ymd && row.item_id === itemId) {
+          if (val > 0 && row.detail) prevDetail = row.detail;
+          return false;
+        }
+        return true;
       });
       if (val !== 0) {
-        db.dailyLog.push({ date: ymd, item_id: itemId, value: val, updated_at: updatedAt });
+        var nextRow = { date: ymd, item_id: itemId, value: val, updated_at: updatedAt };
+        if (prevDetail) nextRow.detail = prevDetail;
+        db.dailyLog.push(nextRow);
+      }
+    });
+
+    Object.keys(detailPatches || {}).forEach(function (itemId) {
+      var text = String(detailPatches[itemId] || '');
+      for (var j = 0; j < db.dailyLog.length; j++) {
+        var row = db.dailyLog[j];
+        if (row.date === ymd && row.item_id === itemId) {
+          if (Number(row.value) > 0 && text.trim() !== '') row.detail = text;
+          else delete row.detail;
+          row.updated_at = updatedAt;
+          break;
+        }
       }
     });
     return db;
@@ -10718,8 +11589,19 @@ globalThis.TRACKER_SYNC = true;
       if (!db.configItems.some(function (v) { return v.item_id === a.what; })) return; // deleted in the meantime
       var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
       if (db.dailyLog.some(isLater)) return;
-      db.dailyLog = db.dailyLog.filter(function (l) { return !(l.date === a.day && l.item_id === a.what); });
-      if (a.value) db.dailyLog.push({ date: a.day, item_id: a.what, value: a.value, updated_at: iso }); // 0: cleared in the widget
+      var prevDetail = '';
+      db.dailyLog = db.dailyLog.filter(function (l) {
+        if (l.date === a.day && l.item_id === a.what) {
+          if (a.value > 0 && l.detail) prevDetail = l.detail;
+          return false;
+        }
+        return true;
+      });
+      if (a.value) {
+        var row = { date: a.day, item_id: a.what, value: a.value, updated_at: iso };
+        if (prevDetail) row.detail = prevDetail;
+        db.dailyLog.push(row); // 0: cleared in the widget
+      }
     });
     return db;
   }
@@ -10891,7 +11773,7 @@ globalThis.TRACKER_SYNC = true;
       var box = readOutbox();
       if (box.config) db.configItems = clone(box.config);
       Object.keys(box.days).forEach(function (ymd) {
-        applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log);
+        applyPatch(db, ymd, box.days[ymd].core, box.days[ymd].log, box.days[ymd].detail);
         applyAutoValues(db, ymd, box.days[ymd].auto, box.days[ymd]);
       });
       return db;
@@ -10957,7 +11839,9 @@ globalThis.TRACKER_SYNC = true;
         .then(function () {
           if (dates.length === 0) return null;
           return runGas('apiSaveDays', dates.map(function (d) {
-            return { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
+            var entry = { date: d, corePatch: sent.days[d].core, logPatches: sent.days[d].log, autoValues: sent.days[d].auto };
+            if (Object.keys(sent.days[d].detail || {}).length > 0) entry.detailPatches = sent.days[d].detail;
+            return entry;
           }));
         })
         .then(function () {
@@ -10973,13 +11857,17 @@ globalThis.TRACKER_SYNC = true;
       return inFlight;
     }
 
-    function queueDayPatch(ymd, corePatch, logPatches) {
-      writeDb(applyPatch(readDb(), ymd, corePatch, logPatches));
+    function queueDayPatch(ymd, corePatch, logPatches, detailPatches) {
+      writeDb(applyPatch(readDb(), ymd, corePatch, logPatches, detailPatches));
       if (!gasMode) return;
       var box = readOutbox();
       var day = outboxDay(box, ymd);
       Object.assign(day.core, corePatch || {});
       Object.assign(day.log, logPatches || {});
+      Object.assign(day.detail, detailPatches || {});
+      Object.keys(logPatches || {}).forEach(function (itemId) {
+        if ((Number(logPatches[itemId]) || 0) <= 0) delete day.detail[itemId];
+      });
       writeJson(OUTBOX_KEY, box);
       notify('saving');
       scheduleFlush();
@@ -11265,7 +12153,7 @@ globalThis.TRACKER_SYNC = true;
   var FORMAT = 'habit-tracker-sync';
   var VERSION = 1;
 
-  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused'];
+  var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused', 'detail_mode', 'detail_prompt'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -11332,6 +12220,9 @@ globalThis.TRACKER_SYNC = true;
     Object.keys(db.settings || {}).forEach(function (name) { out['pref|' + name] = { value: db.settings[name], time: FIRST }; });
     db.dailyLog.forEach(function (l) {
       if (Number(l.value)) out['log|' + l.date + '|' + l.item_id] = { value: Number(l.value), time: timeIn(l.date, 'item:' + l.item_id, l) };
+      if (Number(l.value) > 0 && !isEmpty(l.detail) && String(l.detail).trim() !== '') {
+        out['detail|' + l.date + '|' + l.item_id] = { value: String(l.detail), time: timeOf(l.updated_at) };
+      }
     });
     return out;
   }
@@ -11359,7 +12250,7 @@ globalThis.TRACKER_SYNC = true;
   function isKnown(key) {
     var parts = key.split('|');
     if (parts[0] === 'day') return parts[2] === 'sleep' || parts[2] === 'calm' || CORE_FIELDS.indexOf(parts[2]) !== -1;
-    return ['item', 'pref', 'log', 'auto', 'typed'].indexOf(parts[0]) !== -1;
+    return ['item', 'pref', 'log', 'detail', 'auto', 'typed'].indexOf(parts[0]) !== -1;
   }
 
   /** An item with also the fields that only a newer version knows. */
@@ -11445,6 +12336,7 @@ globalThis.TRACKER_SYNC = true;
     var log = [];
     var settings = {};
     var autos = {};
+    var details = {};
     var filled = []; // the values that can come from a source: known only when those of all the devices are there
 
     function dayOf(date) {
@@ -11468,6 +12360,8 @@ globalThis.TRACKER_SYNC = true;
       } else if (parts[0] === 'log') {
         log.push({ date: parts[1], item_id: parts[2], value: value, updated_at: iso });
         filled.push({ row: log[log.length - 1], key: 'value', field: 'item:' + parts[2], isAuto: isAuto });
+      } else if (parts[0] === 'detail') {
+        if (String(value).trim() !== '') details[parts[1] + '|' + parts[2]] = { text: String(value), iso: iso };
       } else if (parts[0] === 'auto' || parts[0] === 'typed') {
         dayOf(parts[1]);
         var auto = autos[parts[1]] || (autos[parts[1]] = {});
@@ -11500,6 +12394,11 @@ globalThis.TRACKER_SYNC = true;
     var isSymptom = {};
     items.forEach(function (v) { isSymptom[v.item_id] = v.block === 'symptoms'; });
     log.forEach(function (l) {
+      var det = details[l.date + '|' + l.item_id];
+      if (det && l.value > 0) {
+        l.detail = det.text;
+        if (det.iso > l.updated_at) l.updated_at = det.iso;
+      }
       if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
@@ -11519,10 +12418,11 @@ globalThis.TRACKER_SYNC = true;
     if (/^pref\|\w+$/.test(key)) return value !== undefined;
     if (!isKnown(key)) return /^[\w-]+(\|[^|]+)*$/.test(key);
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
-    var m = /^(day|log|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
+    var m = /^(day|log|detail|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
     if (value === null) return true;
     if (m[1] === 'log' || m[1] === 'auto') return typeof value === 'number' && isFinite(value);
+    if (m[1] === 'detail') return typeof value === 'string';
     if (m[1] === 'typed') return value === true;
     if (m[2] === 'sleep') return Array.isArray(value) && value.length === 2;
     if (m[2] === 'calm') return value === true;
@@ -12248,6 +13148,11 @@ globalThis.TRACKER_SYNC = true;
     expanded: {},
     statsMoreOpen: false,
     focusSymptomId: '',
+    detailsItemId: '',
+    detailsSort: 'recency',
+    detailsScope: 'all',
+    detailsQuery: '',
+    quickDetailFor: '',
     listOpenId: '',
     detailFor: '',
     autoEdit: {},
@@ -12271,6 +13176,7 @@ globalThis.TRACKER_SYNC = true;
     dailyLog: [],
     coreMap: {},
     logMap: {},
+    detailMap: {},
     modalItem: null,
     scalePick: null,
     numberPick: null,
@@ -12310,6 +13216,7 @@ globalThis.TRACKER_SYNC = true;
     var built = Analytics.buildMaps(state.dailyCore, state.dailyLog);
     state.coreMap = built.coreMap;
     state.logMap = built.logMap;
+    state.detailMap = built.detailMap;
   }
 
   /** `theme`: dark, light, or auto to follow the device. */
@@ -12693,7 +13600,7 @@ globalThis.TRACKER_SYNC = true;
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
     var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
     if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
     var values = {}; // for the widget
@@ -12738,10 +13645,12 @@ globalThis.TRACKER_SYNC = true;
 
       if (val !== 0) {
         state.logMap[ymd][itemId] = val;
+        if (val <= 0 && state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
         var found = false;
         for (var j = 0; j < state.dailyLog.length; j++) {
           if (state.dailyLog[j].date === ymd && state.dailyLog[j].item_id === itemId) {
             state.dailyLog[j].value = val;
+            if (val <= 0) delete state.dailyLog[j].detail;
             state.dailyLog[j].updated_at = nowIso;
             found = true;
             break;
@@ -12752,6 +13661,7 @@ globalThis.TRACKER_SYNC = true;
         }
       } else {
         delete state.logMap[ymd][itemId];
+        if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
         state.dailyLog = state.dailyLog.filter(function (row) {
           return !(row.date === ymd && row.item_id === itemId);
         });
@@ -12774,6 +13684,60 @@ globalThis.TRACKER_SYNC = true;
     if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
+  }
+
+  /** Saves or clears the short text detail for one logged item on a day. */
+  function setLogDetail(ymd, itemId, text, skipRender) {
+    var clean = String(text || '');
+    var hasText = clean.trim() !== '';
+    var nowIso = new Date().toISOString();
+    var row = null;
+    for (var i = 0; i < state.dailyLog.length; i++) {
+      if (state.dailyLog[i].date === ymd && state.dailyLog[i].item_id === itemId) {
+        row = state.dailyLog[i];
+        break;
+      }
+    }
+    if (!row || !(Number(row.value) > 0)) return;
+    if (hasText) {
+      row.detail = clean;
+      if (!state.detailMap[ymd]) state.detailMap[ymd] = {};
+      state.detailMap[ymd][itemId] = clean;
+    } else {
+      delete row.detail;
+      if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
+    }
+    row.updated_at = nowIso;
+    var detPatch = {};
+    detPatch[itemId] = hasText ? clean : '';
+    adapter.queueDayPatch(ymd, null, null, detPatch);
+    if (!skipRender) render();
+  }
+
+  /** Active (or all) child details of a parent item, in their order. */
+  function childItemsOf(parentId, includeHidden) {
+    return Analytics.getFilteredItems(state.configItems, { includeHidden: Boolean(includeHidden), includeChildren: true })
+      .filter(function (v) { return v.parent_id === parentId; });
+  }
+
+  /** Log patch clearing any children logged on `ymd` when their parent is turned off. */
+  function clearChildrenPatch(ymd, parentId) {
+    var dayLog = state.logMap[ymd] || {};
+    var patch = {};
+    state.configItems.forEach(function (kid) {
+      if (kid.parent_id === parentId && Number(dayLog[kid.item_id] || 0) !== 0) {
+        patch[kid.item_id] = 0;
+      }
+    });
+    return patch;
+  }
+
+  /** Whether a main item has details configured (named options, detail mode, or logged text details). */
+  function itemHasAnyDetails(item, includeHidden) {
+    if (!item || item.parent_id) return false;
+    if (item.detail_mode) return true;
+    if (state.configItems.some(function (v) { return v.parent_id === item.item_id && (includeHidden || v.active); })) return true;
+    return state.dailyLog.some(function (l) { return l.item_id === item.item_id && Number(l.value) > 0 && Boolean(l.detail); });
   }
 
   function formatDisplayDate(ymd) {
@@ -13046,6 +14010,14 @@ globalThis.TRACKER_SYNC = true;
     return unit === 'h' ? formatDuration(v) : formatNumber(v) + unit;
   }
 
+  /** Exact human-readable recency for calendar days since last occurrence. */
+  function formatDaysAgo(daysSince) {
+    if (daysSince === null || daysSince === undefined) return tr('Never');
+    if (daysSince === 0) return tr('Today');
+    if (daysSince === 1) return tr('Yesterday');
+    return trn(daysSince, '{n} day ago', '{n} days ago');
+  }
+
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
@@ -13133,7 +14105,12 @@ globalThis.TRACKER_SYNC = true;
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + '</div>';
+        var detVal = (state.detailMap[state.selectedDate] && state.detailMap[state.selectedDate][v.item_id]) || '';
+        var showDet = (isNumber ? val !== null && val > 0 : val > 0) && (v.detail_mode === 'note' || v.detail_mode === 'both' || Boolean(detVal));
+        var detHtml = showDet
+          ? '<div class="metric-detail-row"><input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(v.item_id) + '" data-item-detail="' + esc(v.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(v.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(v.name + ': ' + (v.detail_prompt || tr('Detail'))) + '" /></div>'
+          : '';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + detHtml + '</div>';
       }).join('');
   }
 
@@ -13271,15 +14248,15 @@ globalThis.TRACKER_SYNC = true;
     return Math.max(5, Math.min(14, Math.floor((window.innerWidth - 250) / 42)));
   }
 
-  /** Small line under the name: weekly goal or current streak. */
+  /** Small line under the name: weekly goal, current streak, or times this week. */
   function habitHint(item, ymd) {
     if (Analytics.isPaused(item, ymd)) return tr('on pause');
     var target = Number(item.weekly_goal);
+    var monday = Analytics.getWeekMonday(ymd);
+    var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
+      return habitValue(item.item_id, d) > 0;
+    }).length;
     if (target > 0) {
-      var monday = Analytics.getWeekMonday(ymd);
-      var done = Analytics.listDatesBetween(monday, Analytics.addDays(monday, 6)).filter(function (d) {
-        return habitValue(item.item_id, d) > 0;
-      }).length;
       return Analytics.isAvoid(item) ? tr('{done} this week, at most {target}', { done: done, target: target }) : tr('{done}/{target} this week', { done: done, target: target });
     }
     if (Analytics.isAvoid(item)) {
@@ -13287,7 +14264,54 @@ globalThis.TRACKER_SYNC = true;
       return without > 0 ? trn(without, '{n} day without', '{n} days without') : tr('to avoid');
     }
     var run = Analytics.daysInARow(item, ymd, state.logMap);
-    return run >= 3 ? tr('{n} days in a row', { n: run }) : '';
+    if (run >= 3) return tr('{n} days in a row', { n: run });
+    return done > 0 ? tr('{n}× this week', { n: done }) : '';
+  }
+
+  /** Inline detail bar under a ticked habit or symptom: named options/people (+ quick add) and/or short text. */
+  function renderItemDetailBar(item, ymd, isHabit) {
+    var dayLog = state.logMap[ymd] || {};
+    var kids = childItemsOf(item.item_id, false);
+    var detVal = (state.detailMap[ymd] && state.detailMap[ymd][item.item_id]) || '';
+    var showTags = kids.length > 0 || item.detail_mode === 'tags' || item.detail_mode === 'both';
+    var showNote = item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(detVal);
+    if (!showTags && !showNote) return '';
+    var promptText = item.detail_prompt || (showTags && !showNote ? (isHabit ? tr('Which ones?') : tr('About what?')) : tr('Detail'));
+    var adding = showTags && (state.quickDetailFor === item.item_id || kids.length === 0);
+
+    var chipsHtml = '';
+    if (showTags) {
+      chipsHtml =
+        '<div class="detail-tags-wrap">' +
+        kids.map(function (kid) {
+          var kOn = Number(dayLog[kid.item_id] || 0) > 0;
+          return (
+            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" aria-pressed="' + kOn + '">' +
+            (kOn ? '✓ ' : '') + esc(kid.name) +
+            '</button>'
+          );
+        }).join('') +
+        (adding
+          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '">' +
+            '<input type="text" class="text-input quick-detail-input" id="quick-detail-input-' + esc(item.item_id) + '" maxlength="60" autocomplete="off" placeholder="' + tr('Add name or option') + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '" />' +
+            '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
+            (kids.length > 0 ? '<button type="button" class="btn btn-sm" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '">' + tr('Done') + '</button>' : '') +
+            '</form>'
+          : '<button type="button" class="detail-add" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '">+ ' + tr('Add') + '</button>') +
+        '</div>';
+    }
+
+    var noteHtml = showNote
+      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
+      : '';
+
+    return (
+      '<div class="' + (isHabit ? 'habit-detail-bar' : 'subthemes-box') + '">' +
+      '<span class="subthemes-label">' + esc(promptText) + '</span>' +
+      chipsHtml +
+      noteHtml +
+      '</div>'
+    );
   }
 
   /** Moves the day below, where someone who wants to correct yesterday is looking. */
@@ -13327,7 +14351,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function renderHabitCard(ymd, isToday) {
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false });
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false });
     var cols = homeColumns();
     state.shownColumns = cols;
     var end = state.weekAnchorDate > state.today ? state.today : state.weekAnchorDate;
@@ -13357,19 +14381,23 @@ globalThis.TRACKER_SYNC = true;
 
     var rows = habits.map(function (h) {
       var hint = habitHint(h, ymd);
-      return (
+      var kids = childItemsOf(h.item_id, false);
+      var rowHtml =
         '<div class="habit-row"><button type="button" class="habit-name" data-action="item-menu" data-id="' + esc(h.item_id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(h.name) }) + '">' +
         '<span>' + esc(h.name) + '&nbsp;<i aria-hidden="true">›</i></span>' + (hint ? '<small>' + hint + '</small>' : '') + '</button>' +
         dates.map(function (d) {
           var value = habitValue(h.item_id, d);
           var isOff = value === 0 && Analytics.isPaused(h, d);
+          var hasDet = value > 0 && (Boolean(state.detailMap[d] && state.detailMap[d][h.item_id]) ||
+            kids.some(function (k) { return habitValue(k.item_id, d) > 0; }));
           return (
-            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
             esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
-        '</div>'
-      );
+        '</div>';
+      var detailBar = habitValue(h.item_id, ymd) > 0 ? renderItemDetailBar(h, ymd, true) : '';
+      return rowHtml + detailBar;
     }).join('');
 
     return (
@@ -13543,22 +14571,10 @@ globalThis.TRACKER_SYNC = true;
           intensityBar +
           '</div>';
 
-        // Sub-theme chips right under any parent with active children.
+        // Sub-theme chips & optional detail note right under any parent with details.
         // They only appear when relevant, so ordinary days stay short.
-        var kids = allActiveSymptoms.filter(function (k) { return k.parent_id === sym.item_id; });
-        if (kids.length > 0 && isOn) {
-          chipHtml +=
-            '<div class="subthemes-box">' +
-            '<span class="subthemes-label">' + tr('About what?') + '</span>' +
-            kids.map(function (kid) {
-              var kOn = Number(dayLog[kid.item_id] || 0) > 0;
-              return (
-                '<button type="button" class="subtheme-chip' + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(sym.item_id) + '" aria-pressed="' + kOn + '">' +
-                (kOn ? '✓ ' : '') + esc(kid.name) +
-                '</button>'
-              );
-            }).join('') +
-            '</div>';
+        if (isOn) {
+          chipHtml += renderItemDetailBar(sym, ymd, false);
         }
         return chipHtml;
       };
@@ -13710,7 +14726,8 @@ globalThis.TRACKER_SYNC = true;
       items.forEach(function (item) {
         var activeDaysCount = 0;
         var total = 0;
-        var isAvoid = Analytics.isAvoid(item); // its good days are those without it
+        var isChildHabit = item.block === 'habits' && Boolean(item.parent_id);
+        var isAvoid = !isChildHabit && Analytics.isAvoid(item); // its good days are those without it
         var answered = 0;
         var cells = dates.map(function (d) {
           var dowIdx = Analytics.getWeekdayIndexMondayFirst(d);
@@ -13733,7 +14750,8 @@ globalThis.TRACKER_SYNC = true;
           }
           var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d);
           var isFuture = d > state.today;
-          var isOff = val === 0 && item.block === 'habits' && !isFuture && Analytics.isPaused(item, d);
+          var isOff = val === 0 && item.block === 'habits' && !isChildHabit && !isFuture && Analytics.isPaused(item, d);
+          var detText = val > 0 && state.detailMap[d] && state.detailMap[d][item.item_id] ? String(state.detailMap[d][item.item_id]) : '';
 
           var mark = '';
           var btnCls = 'grid-cell-btn';
@@ -13742,6 +14760,9 @@ globalThis.TRACKER_SYNC = true;
               var met = Analytics.meetsGoal(item, val);
               mark = item.input_type === 'number' ? formatNumber(val) : '✓';
               btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
+            } else if (isChildHabit) {
+              mark = ICON_YES;
+              btnCls += ' grid-mark-ok';
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
               btnCls += HABIT_MARKS[habitClass(item, val, d)];
@@ -13749,7 +14770,7 @@ globalThis.TRACKER_SYNC = true;
               mark = isScale(item) ? String(val) : '✓';
               btnCls += ' grid-sym-' + Analytics.scaleLevel(item, val);
             }
-          } else if (val < 0) {
+          } else if (val < 0 && !isChildHabit) {
             mark = ICON_NO;
             btnCls += HABIT_MARKS[habitClass(item, val, d)];
           } else if (isOff) {
@@ -13759,14 +14780,16 @@ globalThis.TRACKER_SYNC = true;
             mark = '·';
             btnCls += ' grid-mark-dot';
           }
+          if (detText) btnCls += ' has-detail';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
           var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
+          var cellTitle = formatDisplayDate(d) + ' — ' + item.name + (detText ? ': ' + detText : '');
           return (
             '<td class="' + tdCls + '">' +
             '<button type="button" class="' + btnCls + '" data-action="' + cellAction + '" data-date="' + d + '" data-id="' + esc(item.item_id) + '"' +
-            (isFuture ? ' disabled' : '') + ' title="' + esc(formatDisplayDate(d) + ' — ' + item.name) + '" aria-label="' +
-            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
+            (isFuture ? ' disabled' : '') + ' title="' + esc(cellTitle) + '" aria-label="' +
+            esc(item.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : item.block === 'habits' && !isChildHabit ? habitAnswerText(item, val) : val > 0 || isZero ? (item.input_type === 'boolean' ? tr('yes') : formatHoursValue(val)) : tr('no'))) + '">' +
             mark +
             '</button>' +
             '</td>'
@@ -13777,6 +14800,8 @@ globalThis.TRACKER_SYNC = true;
         var pct = Analytics.reachedPct(item, activeDaysCount, trackedDays);
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
+          : isChildHabit
+          ? activeDaysCount + '×'
           : activeDaysCount + ' <span style="color:var(--text-muted);font-weight:500;">(' + pct + '%)</span>';
         var labelPrefix = item.parent_id ? '↳ ' : '';
         var hiddenTag = item.active ? '' : ' (' + tr('hidden') + ')';
@@ -13885,7 +14910,11 @@ globalThis.TRACKER_SYNC = true;
     var focus = getFocusSymptom();
     var tabs = [['overview', tr('Overview')], ['numbers', tr('Numbers')], ['impacts', tr('Impacts')]];
     if (focus) tabs.push(['symptoms', tr('Symptoms')]);
-    if (Analytics.findNotes(state.dailyCore, '').length > 0) tabs.push(['notes', tr('Notes')]);
+    var hasNotes = Analytics.findNotes(state.dailyCore, '').length > 0 ||
+      state.dailyLog.some(function (l) { return Number(l.value) > 0 && Boolean(l.detail) && String(l.detail).trim() !== ''; });
+    if (hasNotes) {
+      tabs.push(['notes', tr('Notes')]);
+    }
     if (!tabs.some(function (t) { return t[0] === state.statsSubtab; })) state.statsSubtab = 'overview';
 
     var hasHidden = state.configItems.some(function (v) { return !v.active; });
@@ -13935,25 +14964,49 @@ globalThis.TRACKER_SYNC = true;
 
   /** Average, trend and months of everything that is a number: sleep, resting heart rate, steps, hours... */
   function renderStatsNumbers(range, allDates) {
-    var report = Analytics.computeNumbersReport(range.dates, range.prevDates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    var report = Analytics.computeNumbersReport(range.dates, range.prevDates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     var cards = report.rows.filter(function (r) { return r.id !== 'mood'; }).map(function (r) {
       var diff = r.prevAvg !== null ? r.avg - r.prevAvg : null;
       var small = diff !== null && Math.abs(diff) < Math.max(0.05, r.avg * 0.005);
+      var countsMeta = tr('This week') + ': ' + trn(r.weekCount, '{n} day', '{n} days') +
+        (state.statsPeriod !== 'all' ? ' · ' + tr('Total') + ': ' + trn(r.totalCount, '{n} day', '{n} days') : '');
       return (
         '<section class="card"><div class="card-header keep-row"><div><h3 class="card-title">' + esc(r.name) + '</h3>' +
         '<div class="card-subtitle">' + esc(range.label) + ' · ' + trn(r.count, '{n} day', '{n} days') + '</div></div>' +
         '<div class="number-now"><strong>' + withUnit(r.avg, r.unit) + '</strong><small>' +
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: withUnit(Math.abs(diff), r.unit) })) + '</small></div></div>' +
         (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, r.unit, isPhone()), 'num:' + r.id) : '') +
-        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + '</div>' +
+        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + ' · ' + countsMeta + '</div>' +
         (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + trn(r.goalDays, '{n} day out of {total}', '{n} days out of {total}', { total: r.count }) + '</strong></div>' : '') +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
       );
     }).join('');
 
+    var boolMetricItems = Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: state.statsIncludeHidden, includeChildren: false })
+      .filter(function (v) { return v.input_type === 'boolean'; });
+    var boolMetrics = boolMetricItems.length === 0 ? [] : (function () {
+      var tracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
+      return boolMetricItems.map(function (item) {
+        return Analytics.computeItemSummary(item, range.dates, state.today, state.coreMap, state.logMap, tracked);
+      });
+    })();
+    var boolCard = boolMetrics.length === 0 ? '' :
+      '<section class="card"><h3 class="card-title">' + tr('Other numbers') + '</h3>' +
+      '<div class="card-subtitle" style="margin-bottom:8px;">' + esc(range.label) + '</div>' +
+      boolMetrics.map(function (m) {
+        return (
+          '<div class="activity-line"><div><strong>' + esc(m.name) + '</strong><small>' +
+          tr('{n}× this week', { n: m.weekCount }) +
+          (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: m.totalCount }) : '') +
+          (m.daysSince !== null ? ' · ' + tr('last: {when}', { when: formatDaysAgo(m.daysSince) }) : '') +
+          '</small></div><span><strong>' + m.periodCount + '×</strong></span></div>'
+        );
+      }).join('') +
+      '</section>';
+
     return (
-      (cards || '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>') +
+      ((cards || boolCard) ? cards + boolCard : '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>') +
       renderMonthsTable(allDates)
     );
   }
@@ -14050,7 +15103,9 @@ globalThis.TRACKER_SYNC = true;
 
     var kpis =
       '<div class="kpi-row">' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div><div class="kpi-sub">' +
+      tr('{n}× this week', { n: rep.weekCount }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: rep.totalCount }) : '') +
+      (rep.daysSince !== null ? ' · ' + tr('last: {when}', { when: formatDaysAgo(rep.daysSince) }) : '') + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Other days') + '</div><div class="kpi-val" style="color:var(--positive);">' + rep.calmDaysCount + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Most frequent time of day') + '</div><div class="kpi-val">' + (rep.peakTimeOfDay ? esc(tr(rep.peakTimeOfDay.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakTimeOfDay ? tr('{pct}% of timed episodes', { pct: rep.peakTimeOfDay.pct }) : rep.timeOfDay.some(function (t) { return t.count > 0; }) ? tr('Not clear yet') : tr('Use Morning/Afternoon/Evening')) + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Most sensitive day') + '</div><div class="kpi-val">' + (rep.peakWeekday ? esc(tr(rep.peakWeekday.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakWeekday ? trn(rep.peakWeekday.episodeCount, '{n} episode ({pct}%)', '{n} episodes ({pct}%)', { pct: rep.peakWeekday.episodePct }) : tr('Not clear yet')) + '</div></div>' +
@@ -14358,13 +15413,22 @@ globalThis.TRACKER_SYNC = true;
     var goalsHtml = goalLines.join('');
 
     var activitiesHtml = limitRows('activities', actRes.activities.map(function (a) {
+      var hasDet = itemHasAnyDetails(a.item, state.statsIncludeHidden);
+      var countSub = a.isAvoid
+        ? tr('{n}× this week', { n: a.weekSlips }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: a.totalSlips }) : '')
+        : tr('{n}× this week', { n: a.weekCount }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: a.totalCount }) : '') +
+          (a.daysSince !== null && a.daysSince >= 2 ? ' · ' + tr('last: {when}', { when: formatDaysAgo(a.daysSince) }) : '');
+      var mainSub = a.isAvoid
+        ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
+        : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+        : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak });
       return (
         '<div class="activity-line">' +
-        '<div><strong>' + esc(a.name) + '</strong><small>' + (a.isAvoid
-          ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-          : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
-          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) +
-        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small></div>' +
+        '<div><div class="activity-title-row"><strong>' + esc(a.name) + '</strong>' +
+        (hasDet ? '<button type="button" class="inline-detail-btn" data-action="open-item-details" data-id="' + esc(a.item_id) + '">' + tr('Details') + ' ›</button>' : '') +
+        '</div><small>' + mainSub +
+        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small>' +
+        '<small class="activity-counts">' + countSub + '</small></div>' +
         '<div class="strength" role="img" aria-label="' + tr('Strength {n} out of 100', { n: a.strength }) + '"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
@@ -14389,9 +15453,12 @@ globalThis.TRACKER_SYNC = true;
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
         often.items.slice(0, 8).map(function (it) {
           var cls = it.block === 'habits' && !Analytics.isAvoid(it.item) ? 'positive' : 'warn';
-          return '<span class="pill-badge ' + cls + '">' + esc(it.name) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
+          var lbl = it.parentName ? it.name + ' (' + it.parentName + ')' : it.name;
+          return '<span class="pill-badge ' + cls + '">' + esc(lbl) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
         }).join('') +
         '</div>';
+
+    var detailsCard = renderItemDetailsCard(range);
 
     var moreCharts = Boolean(prefs.moodMore);
     // Whoever rates few of the days came for the habits.
@@ -14408,7 +15475,7 @@ globalThis.TRACKER_SYNC = true;
       '</div>';
     var html =
       renderSummaryCard(range, actRes, hasMood) +
-      (habitsFirst ? habitsRow + timelineCard : timelineCard + habitsRow);
+      (habitsFirst ? habitsRow + detailsCard + timelineCard : timelineCard + habitsRow + detailsCard);
     if (!hasMood) return html;
     html +=
       (counts.hasEnoughData
@@ -14550,7 +15617,7 @@ globalThis.TRACKER_SYNC = true;
       return Math.abs(diff) < 0.05 ? tr('same as before') : tr('{diff} vs last week', { diff: (diff > 0 ? '+' : '−') + toText(Math.abs(diff)) });
     }
     function reportOf(monday) {
-      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     }
     var weekly = reportOf(state.reportWeekMonday);
     // On a Monday the week has just begun: the one that is over is what there is to look at.
@@ -14565,8 +15632,33 @@ globalThis.TRACKER_SYNC = true;
       (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 1) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaMood, function (v) { return num(v, 1); }) + '</div></div>') +
       (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaSleep, formatDuration) + '</div></div>') +
       (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
+    var allWeekRows = [];
+    weekly.allHabits.forEach(function (h) {
+      var val = h.isAvoid
+        ? (h.slips > 0 ? tr('{n}×', { n: h.slips }) : '0×') + (h.count > 0 ? ' · ' + trn(h.count, '{n} without', '{n} without') : '')
+        : h.goal ? h.count + '/' + h.goal : h.count + '×';
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(h.name) + '</span><strong>' + esc(val) + '</strong></div>');
+    });
+    weekly.allSymptoms.forEach(function (s) {
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(s.name) + '</span><strong>' + s.count + '×</strong></div>');
+    });
+    weekly.allMetrics.forEach(function (m) {
+      var mVal = m.input_type === 'number'
+        ? trn(m.count, '{n} day', '{n} days') + (m.avg !== null ? ' (' + tr('avg') + ' ' + withUnit(m.avg, m.unit) + ')' : '')
+        : m.count + '×';
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(m.name) + '</span><strong>' + esc(mVal) + '</strong></div>');
+    });
+    var weekAllOpen = Boolean(state.expanded.weekAll);
+    var allWeekSection = allWeekRows.length === 0 ? '' :
+      '<div class="week-all-wrap">' +
+      '<button type="button" class="btn btn-sm show-more" data-action="toggle-more" data-key="weekAll" aria-expanded="' + weekAllOpen + '">' +
+      (weekAllOpen ? tr('Show less') : tr('All items this week ({n})', { n: allWeekRows.length })) +
+      '</button>' +
+      (weekAllOpen ? '<div class="week-all-list">' + allWeekRows.join('') + '</div>' : '') +
+      '</div>';
+
     var weeklyBody = !weekly.hasEnoughData
-      ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.'))
+      ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.')) + allWeekSection
       : (boxes ? '<div class="kpi-row">' + boxes + '</div>' : '') +
         '<div class="card-subtitle"><strong>' + tr('Top 3 habits') + ':</strong> ' +
         (weekly.topHabits.length > 0 ? weekly.topHabits.map(function (h) { return esc(h.name) + ' (' + h.count + '×)'; }).join(', ') : tr('None')) +
@@ -14578,7 +15670,8 @@ globalThis.TRACKER_SYNC = true;
         (weekly.topSymptoms.length > 0
           ? '<div class="card-subtitle"><strong>' + tr('Most frequent symptoms') + ':</strong> ' +
             weekly.topSymptoms.map(function (s) { return esc(s.name) + ' (' + s.count + '×)'; }).join(', ') + '</div>'
-          : '');
+          : '') +
+        allWeekSection;
 
     return (
       '<section class="card">' +
@@ -14594,20 +15687,203 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** The item currently shown in the Details card (preferring a habit with details). */
+  function getDetailsItem() {
+    var list = Analytics.getFilteredItems(state.configItems, {
+      includeHidden: state.statsIncludeHidden,
+      includeChildren: false
+    }).filter(function (v) { return itemHasAnyDetails(v, state.statsIncludeHidden); });
+    if (list.length === 0) return { list: [], chosen: null };
+    var chosen = list.filter(function (v) { return v.item_id === state.detailsItemId; })[0];
+    if (!chosen) {
+      chosen = list.filter(function (v) { return v.block === 'habits'; })[0] || list[0];
+    }
+    return { list: list, chosen: chosen };
+  }
+
+  /** Filtered chronological entries of the chosen detailed item. */
+  function renderDetailsEntriesList(repArg) {
+    var rep = repArg;
+    if (!rep) {
+      var pick = getDetailsItem();
+      if (!pick.chosen) return '';
+      var allDates = Analytics.datesWithData(state.coreMap, state.logMap);
+      var range = Analytics.resolveDateRange(state.statsPeriod, state.today, state.gridMonthYM, allDates);
+      var past = range.dates.filter(function (d) { return d <= state.today; });
+      if (past.length > 0) range = Object.assign({}, range, { dates: past });
+      rep = Analytics.computeItemDetailsReport(
+        pick.chosen.item_id, range.dates, state.today, state.configItems,
+        state.coreMap, state.logMap, state.detailMap, state.statsIncludeHidden
+      );
+    }
+    if (!rep) return '';
+    var list = state.detailsScope === 'period' && state.statsPeriod !== 'all' ? rep.entries : rep.allEntries;
+    var q = state.detailsQuery.trim();
+    if (q) {
+      list = list.filter(function (e) {
+        var text = e.detail + ' ' + e.tags.map(function (t) { return t.name; }).join(' ');
+        return Analytics.hasWords(text, q);
+      });
+    }
+    if (list.length === 0) return '<div class="card-subtitle">' + (q ? tr('No detail with these words.') : tr('No details logged yet.')) + '</div>';
+    return limitRows('detailEntries', list.map(function (e) {
+      var mood = e.mood !== null ? Seed.MOOD_BY_VALUE[e.mood] : null;
+      var tagsHtml = e.tags.length > 0
+        ? '<span class="detail-entry-tags">' + e.tags.map(function (t) { return '<span class="pill-badge accent">' + esc(t.name) + '</span>'; }).join('') + '</span>'
+        : '';
+      return (
+        '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(e.date) + '">' +
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(e.date)) + '</small>' +
+        tagsHtml +
+        (e.detail ? '<span>' + esc(e.detail) + '</span>' : '') +
+        '</button>'
+      );
+    }), rep.children.length > 0 && !q ? 0 : 6);
+  }
+
+  /** Card showing counts, recency ("days since last time") and entry log for any item with details. */
+  function renderItemDetailsCard(range) {
+    var pick = getDetailsItem();
+    if (!pick.chosen) return '';
+    var chosen = pick.chosen;
+    var rep = Analytics.computeItemDetailsReport(
+      chosen.item_id, range.dates, state.today, state.configItems,
+      state.coreMap, state.logMap, state.detailMap, state.statsIncludeHidden
+    );
+    if (!rep) return '';
+
+    var picker = pick.list.length > 1
+      ? '<select class="select-input select-sm" id="details-item-select" aria-label="' + tr('Item') + '">' +
+        pick.list.map(function (v) {
+          return '<option value="' + esc(v.item_id) + '"' + (v.item_id === chosen.item_id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+        }).join('') + '</select>'
+      : '';
+
+    var s = rep.summary;
+    var wkNum = s.isAvoid ? s.weekSlips : s.weekCount;
+    var perNum = s.isAvoid ? s.periodSlips : s.periodCount;
+    var totNum = s.isAvoid ? s.totalSlips : s.totalCount;
+    var kpis =
+      '<div class="kpi-row' + (state.statsPeriod !== 'all' ? ' kpi-4' : '') + '">' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('This week') + '</div><div class="kpi-val">' + wkNum + '×</div>' +
+      (chosen.weekly_goal ? '<div class="kpi-sub">' + tr('goal {n}× a week', { n: esc(chosen.weekly_goal) }) + '</div>' : '') + '</div>' +
+      (state.statsPeriod !== 'all'
+        ? '<div class="kpi-box"><div class="kpi-label">' + esc(range.label) + '</div><div class="kpi-val">' + perNum + '×</div>' +
+          (!s.isAvoid ? '<div class="kpi-sub">' + s.periodPct + '%</div>' : '') + '</div>'
+        : '') +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Total') + '</div><div class="kpi-val">' + totNum + '×</div>' +
+      '<div class="kpi-sub">' + [
+        state.statsPeriod === 'all' && !s.isAvoid ? s.totalPct + '%' : '',
+        totNum >= 3 && s.avgGapDays !== null ? tr('every ~{n} days', { n: num(s.avgGapDays, 1) }) : ''
+      ].filter(Boolean).join(' · ') + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Last time') + '</div><div class="kpi-val">' + esc(formatDaysAgo(s.daysSince)) + '</div>' +
+      (s.lastDate && s.daysSince >= 2 ? '<div class="kpi-sub">' + esc(formatShortDate(s.lastDate)) + '</div>' : '') + '</div>' +
+      '</div>';
+
+    var childrenHtml = '';
+    if (rep.children.length > 0) {
+      var sorted = rep.children.slice().sort(function (a, b) {
+        if (state.detailsSort === 'frequency') {
+          if (b.periodCount !== a.periodCount) return b.periodCount - a.periodCount;
+          if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+          return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+        }
+        // Recency: longest since last time first; never logged at the end.
+        if ((a.daysSince === null) !== (b.daysSince === null)) return a.daysSince === null ? 1 : -1;
+        if (a.daysSince !== null && b.daysSince !== a.daysSince) return b.daysSince - a.daysSince;
+        return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+      });
+
+      var childRows = sorted.map(function (c) {
+        var overdue = c.daysSince !== null && c.totalCount >= 3 && c.avgGapDays !== null && c.daysSince > c.avgGapDays * 1.5;
+        var meta = [
+          tr('{n}× this week', { n: c.weekCount }),
+          tr('{n} total', { n: c.totalCount })
+        ];
+        if (c.totalCount > 0 && rep.parentTotalCount > 0) {
+          meta.push(tr('{pct}% of {name}', { pct: c.shareOfParentTotalPct, name: chosen.name }));
+        }
+        if (c.totalCount >= 3 && c.avgGapDays !== null) {
+          meta.push(tr('every ~{n} days', { n: num(c.avgGapDays, 1) }));
+        }
+        if (c.moodCount >= 3 && c.avgMood !== null) {
+          meta.push(tr('mood {n}', { n: num(c.avgMood, 1) }));
+        }
+        return (
+          '<div class="detail-stat-row">' +
+          '<div class="detail-stat-main"><strong>' + esc(c.name) + (c.active ? '' : ' (' + tr('hidden') + ')') + '</strong>' +
+          '<small>' + esc(meta.join(' · ')) + '</small></div>' +
+          '<div class="detail-stat-right">' +
+          '<span class="pill-badge' + (overdue ? ' warn' : c.daysSince === 0 ? ' positive' : '') + '">' + esc(formatDaysAgo(c.daysSince)) +
+          (c.lastDate && c.daysSince >= 2 ? ' · ' + esc(formatShortDate(c.lastDate)) : '') + '</span>' +
+          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 && rep.parentPeriodCount > 0 ? ' (' + c.shareOfParentPct + '%)' : '') + '</small>' : '') +
+          '</div>' +
+          '</div>'
+        );
+      });
+
+      childrenHtml =
+        '<div class="details-subhead">' +
+        '<h4 class="sub-heading">' + esc(chosen.detail_prompt || tr('Details')) + '</h4>' +
+        '<div class="toolbar-group">' +
+        '<button type="button" class="btn btn-sm' + (state.detailsSort === 'recency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="recency" aria-pressed="' + (state.detailsSort === 'recency') + '">' + tr('Longest since last time') + '</button>' +
+        '<button type="button" class="btn btn-sm' + (state.detailsSort === 'frequency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="frequency" aria-pressed="' + (state.detailsSort === 'frequency') + '">' + tr('Most frequent') + '</button>' +
+        '</div></div>' +
+        limitRows('detailKids', childRows, 8);
+    }
+
+    var entriesHtml = '';
+    if (rep.allEntries.length > 0) {
+      var showScope = state.statsPeriod !== 'all' && rep.allEntries.length !== rep.entries.length;
+      var activeList = state.detailsScope === 'period' && state.statsPeriod !== 'all' ? rep.entries : rep.allEntries;
+      entriesHtml =
+        '<div class="details-subhead">' +
+        '<h4 class="sub-heading">' + tr('Logged details') + '</h4>' +
+        (showScope
+          ? '<div class="toolbar-group">' +
+            '<button type="button" class="btn btn-sm' + (state.detailsScope === 'all' ? ' btn-primary' : '') + '" data-action="details-scope" data-scope="all" aria-pressed="' + (state.detailsScope === 'all') + '">' + tr('All ({n})', { n: rep.allEntries.length }) + '</button>' +
+            '<button type="button" class="btn btn-sm' + (state.detailsScope === 'period' ? ' btn-primary' : '') + '" data-action="details-scope" data-scope="period" aria-pressed="' + (state.detailsScope === 'period') + '">' + tr('Period ({n})', { n: rep.entries.length }) + '</button>' +
+            '</div>'
+          : '') +
+        '</div>' +
+        ((rep.children.length === 0 || state.expanded.detailEntries) && activeList.length > 5 || state.detailsQuery
+          ? '<input type="search" class="text-input" id="details-search" value="' + esc(state.detailsQuery) + '" placeholder="' + tr('Search details') + '" aria-label="' + tr('Search details') + '" style="margin-bottom:8px;" />'
+          : '') +
+        '<div id="details-entries-list">' + renderDetailsEntriesList(rep) + '</div>';
+    } else if (rep.children.length === 0) {
+      entriesHtml = '<div class="card-subtitle">' + tr('No details logged yet.') + '</div>';
+    }
+
+    return (
+      '<section class="card" id="item-details-card">' +
+      '<div class="card-header"><div><h3 class="card-title">' + tr('Details: {name}', { name: esc(chosen.name) }) + '</h3>' +
+      '<div class="card-subtitle">' + esc(range.label) + (chosen.detail_prompt ? ' · ' + esc(chosen.detail_prompt) : '') + '</div></div>' + picker + '</div>' +
+      kpis +
+      childrenHtml +
+      entriesHtml +
+      '</section>'
+    );
+  }
+
   function renderSymptomReport(range) {
     var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
+    var shownRows = symRep.breakdown.filter(function (row) { return row.daysCount > 0 || row.totalCount > 0; });
     var symBody = !symRep.hasEnoughData
       ? renderEmptyBanner(symRep.missingDays)
       : '<div class="kpi-row">' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val" style="color:var(--positive);">' + symRep.symptomFreeDays + ' (' + symRep.symptomFreePct + '%)</div></div>' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged in the period') + '</div><div class="kpi-val">' + symRep.compiledCount + '</div></div>' +
         '</div>' +
-        (symRep.breakdown.every(function (row) { return row.daysCount === 0; }) ? '' :
+        (shownRows.length === 0 ? '' :
         '<div style="overflow-x:auto;"><table class="data-table sym-table"><thead><tr><th>' + tr('Symptom') + '</th><th>' + tr('Trend') + '</th><th>' + tr('Days') + '</th><th>%</th><th>' + tr('Average intensity') + '</th></tr></thead><tbody>' +
-        symRep.breakdown.filter(function (row) { return row.daysCount > 0; }).map(function (row) {
+        shownRows.map(function (row) {
           var prefix = row.parent_id ? '↳ ' : '';
+          var wkTot = tr('{n}× this week', { n: row.weekCount }) +
+            (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: row.totalCount }) : '');
           return (
-            '<tr><td>' + esc(prefix + row.name) + (isScale(row.item) ? '<small class="phone-only">' + tr('intensity') + ' ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name, Analytics.scaleMax(row.item)) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
+            '<tr><td>' + esc(prefix + row.name) +
+            '<small class="sym-meta-sub">' + esc(wkTot) + '</small>' +
+            (isScale(row.item) ? '<small class="phone-only">' + tr('intensity') + ' ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name, Analytics.scaleMax(row.item)) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
             formatIntensity(row) +
             '</td></tr>'
           );
@@ -14644,22 +15920,34 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
-  /** The notes of every day, not only of the chosen period: looking for one matters more than when it was. */
+  /** The notes and item text details of every day, newest first. */
   function renderNotesList() {
-    var found = Analytics.findNotes(state.dailyCore, state.noteQuery);
+    var notes = Analytics.findNotes(state.dailyCore, state.noteQuery).map(function (n) {
+      return { date: n.date, mood: n.mood, text: n.note, label: '' };
+    });
+    var details = Analytics.findItemDetails(state.dailyLog, state.configItems, state.coreMap, state.noteQuery).map(function (d) {
+      return { date: d.date, mood: d.mood, text: d.detail, label: d.name };
+    });
+    var found = notes.concat(details).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (Boolean(a.label) !== Boolean(b.label)) return a.label ? 1 : -1;
+      return a.label.localeCompare(b.label);
+    });
     if (found.length === 0) return '<div class="card-subtitle">' + tr('No note with these words.') + '</div>';
     return limitRows('notes', found.map(function (n) {
       var mood = Seed.MOOD_BY_VALUE[n.mood];
       return (
         '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(n.date) + '">' +
-        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) + '</small>' +
-        '<span>' + esc(n.note) + '</span></button>'
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) +
+        (n.label ? ' <span class="pill-badge accent">' + esc(n.label) + '</span>' : '') + '</small>' +
+        '<span>' + esc(n.text) + '</span></button>'
       );
     }), 8);
   }
 
   function renderNotesCard() {
-    var total = Analytics.findNotes(state.dailyCore, '').length;
+    var total = Analytics.findNotes(state.dailyCore, '').length +
+      Analytics.findItemDetails(state.dailyLog, state.configItems, state.coreMap, '').length;
     if (total === 0) return '';
     return (
       '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('Notes') + '</h3>' +
@@ -14817,11 +16105,11 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /* ================= VIEW 4: ITEMS ================= */
-  /** The details of a symptom, for example what it was about: one tap adds or removes them. */
-  function renderDetails(symptom) {
-    var kids = Analytics.getFilteredItems(state.configItems, { block: 'symptoms', includeHidden: false })
-      .filter(function (v) { return v.parent_id === symptom.item_id; });
-    var adding = state.detailFor === symptom.item_id;
+  /** The details of an item (names, topics, options): one tap adds or removes them. */
+  function renderDetails(parentItem) {
+    var kids = Analytics.getFilteredItems(state.configItems, { block: parentItem.block, includeHidden: false })
+      .filter(function (v) { return v.parent_id === parentItem.item_id; });
+    var adding = state.detailFor === parentItem.item_id;
     if (kids.length === 0 && !adding) return '';
     return (
       '<div class="detail-row">' +
@@ -14830,11 +16118,11 @@ globalThis.TRACKER_SYNC = true;
           '<button type="button" class="detail-remove" data-action="remove-detail" data-id="' + esc(v.item_id) + '" aria-label="' + tr('Remove {name}', { name: esc(v.name) }) + '">✕</button></span>';
       }).join('') +
       (adding
-        ? '<form class="detail-form" data-detail-form="' + esc(symptom.item_id) + '">' +
-          '<input type="text" class="text-input" id="detail-name" maxlength="60" autocomplete="off" aria-label="' + tr('New detail of {name}', { name: esc(symptom.name) }) + '" placeholder="' + tr('E.g. Work') + '" />' +
+        ? '<form class="detail-form" data-detail-form="' + esc(parentItem.item_id) + '">' +
+          '<input type="text" class="text-input" id="detail-name" maxlength="60" autocomplete="off" aria-label="' + tr('New detail of {name}', { name: esc(parentItem.name) }) + '" placeholder="' + (parentItem.block === 'habits' ? tr('Add name or option') : tr('E.g. Work')) + '" />' +
           '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
-          '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(symptom.item_id) + '">' + tr('Done') + '</button></form>'
-        : '<button type="button" class="detail-add" data-action="add-detail" data-id="' + esc(symptom.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(symptom.name) }) + '">+ ' + tr('Detail') + '</button>') +
+          '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(parentItem.item_id) + '">' + tr('Done') + '</button></form>'
+        : '<button type="button" class="detail-add" data-action="add-detail" data-id="' + esc(parentItem.item_id) + '" aria-label="' + tr('Add a detail to {name}', { name: esc(parentItem.name) }) + '">+ ' + tr('Detail') + '</button>') +
       '</div>'
     );
   }
@@ -14846,11 +16134,15 @@ globalThis.TRACKER_SYNC = true;
     var canMove = siblings.length > 1 && !state.itemQuery.trim();
     var isOpen = state.listOpenId === v.item_id;
     // Only what tells an item from the ordinary ones: a plain tick needs no label.
+    var detailBadge = v.detail_mode
+      ? '<span class="pill-badge accent">' + esc(v.detail_prompt || (v.detail_mode === 'note' ? tr('Text detail') : v.detail_mode === 'tags' ? tr('Names / options') : tr('Details'))) + '</span>'
+      : '';
     var badges = (isScale(v) ? '<span class="pill-badge">0–' + Analytics.scaleMax(v) + '</span>' : '') +
       (v.block === 'habits' && Analytics.isPaused(v, state.today) ? '<span class="pill-badge warn">' + tr('on pause') + '</span>' : '') +
       (Analytics.isAvoid(v) && !v.weekly_goal ? '<span class="pill-badge">' + tr('To avoid') + '</span>' : '') +
       (v.weekly_goal ? '<span class="pill-badge positive">' + (Analytics.isAvoid(v) ? tr('at most {n}× a week', { n: esc(v.weekly_goal) }) : tr('{n}× a week', { n: esc(v.weekly_goal) })) + '</span>' : '') +
-      (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '');
+      (Analytics.dailyGoal(v) ? '<span class="pill-badge positive">' + goalText(v, Analytics.dailyGoal(v)) + '</span>' : '') +
+      detailBadge;
     return (
       '<div class="list-item-row can-open' + (isOpen ? ' open' : '') + (canMove ? ' can-drag' : '') + '" data-item="' + esc(v.item_id) + '">' +
       (canMove ? '<span class="drag-handle" aria-hidden="true">' + ICON_DRAG + '</span>' : '') +
@@ -14862,10 +16154,10 @@ globalThis.TRACKER_SYNC = true;
       '<div class="list-item-actions">' +
       (canMove ? '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="-1" aria-label="' + tr('Move up {name}', { name: esc(v.name) }) + '"' + (pos > 0 ? '' : ' disabled') + '>↑</button>' +
       '<button type="button" class="btn btn-sm" data-action="move-item" data-id="' + esc(v.item_id) + '" data-dir="1" aria-label="' + tr('Move down {name}', { name: esc(v.name) }) + '"' + (pos < siblings.length - 1 ? '' : ' disabled') + '>↓</button>' : '') +
-      (v.block === 'symptoms' && !v.parent_id
+      ((v.block === 'habits' || v.block === 'symptoms') && !v.parent_id
         ? '<button type="button" class="btn btn-sm" data-action="add-detail" data-id="' + esc(v.item_id) + '" aria-expanded="' + (state.detailFor === v.item_id) + '">+ ' + tr('Detail') + '</button>'
         : '') +
-      (v.block === 'habits'
+      (v.block === 'habits' && !v.parent_id
         ? (Analytics.isPaused(v, state.today)
           ? '<button type="button" class="btn btn-sm" data-action="resume-item" data-id="' + esc(v.item_id) + '">' + tr('Resume') + '</button>'
           : '<button type="button" class="btn btn-sm" data-action="pause-item" data-id="' + esc(v.item_id) + '">' + tr('Pause') + '</button>')
@@ -14874,7 +16166,7 @@ globalThis.TRACKER_SYNC = true;
       '<button type="button" class="btn btn-sm" data-action="toggle-archive" data-id="' + esc(v.item_id) + '">' + tr('Hide') + '</button>' +
       '<button type="button" class="btn btn-sm btn-danger" data-action="delete-item" data-id="' + esc(v.item_id) + '" aria-label="' + tr('Delete {name}', { name: esc(v.name) }) + '">' + tr('Delete') + '</button>' +
       '</div>' +
-      (v.block === 'symptoms' ? renderDetails(v) : '') +
+      (v.block === 'habits' || v.block === 'symptoms' ? renderDetails(v) : '') +
       '</div>'
     );
   }
@@ -14914,7 +16206,9 @@ globalThis.TRACKER_SYNC = true;
     }
 
     var html =
-      blockCard(tr('Habits'), 'habits') +
+      blockCard(tr('Habits'), 'habits', isPhone()
+        ? tr('Tap ⋯ to add details (names, options) with “+ Detail”, or a question like “What?” in Edit.')
+        : tr('You can add details (names, options) with “+ Detail”, or ask a question like “What?” in Edit. In Today they appear when you tick the habit.')) +
       blockCard(tr('Symptoms'), 'symptoms', isPhone()
         ? tr('A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.')
         : tr('A symptom can have details, for example what it was about: add them with “+ Detail”. In Today they appear when you tap the symptom.')) +
@@ -15328,11 +16622,51 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /** Compact week, total and recency summary shown in the item menu, even without a goal. */
+  function renderQuickStats(item) {
+    var summary = Analytics.computeItemSummary(
+      item,
+      [],
+      state.today,
+      state.coreMap,
+      state.logMap,
+      Analytics.buildTrackedTest(state.configItems, state.logMap)
+    );
+    var isNum = item.block === 'metrics' && item.input_type === 'number';
+    var weekVal = summary.isAvoid
+      ? (summary.weekSlips + '×')
+      : isNum ? trn(summary.weekCount, '{n} day', '{n} days')
+      : item.weekly_goal ? summary.weekCount + '/' + item.weekly_goal
+      : summary.weekCount + '×';
+    var weekSub = summary.isAvoid && summary.weekCount > 0 ? trn(summary.weekCount, '{n} without', '{n} without')
+      : isNum && summary.weekAvg !== null ? tr('avg') + ' ' + withUnit(summary.weekAvg, item.item_id === 'met_screen' ? 'h' : '')
+      : '';
+    var totalVal = summary.isAvoid
+      ? (summary.totalSlips + '×')
+      : trn(summary.totalCount, '{n} day', '{n} days');
+    var totalSub = summary.isAvoid && summary.totalCount > 0 ? trn(summary.totalCount, '{n} without', '{n} without')
+      : isNum && summary.totalAvg !== null ? tr('avg') + ' ' + withUnit(summary.totalAvg, item.item_id === 'met_screen' ? 'h' : '')
+      : '';
+    var lastVal = formatDaysAgo(summary.daysSince);
+    var lastSub = summary.lastDate && summary.daysSince >= 2 ? formatShortDate(summary.lastDate) : '';
+    return (
+      '<div class="item-quick-stats">' +
+      '<div><small>' + tr('This week') + '</small><strong>' + esc(weekVal) + '</strong>' + (weekSub ? '<span>' + esc(weekSub) + '</span>' : '') + '</div>' +
+      '<div><small>' + tr('Total') + '</small><strong>' + esc(totalVal) + '</strong>' + (totalSub ? '<span>' + esc(totalSub) + '</span>' : '') + '</div>' +
+      '<div><small>' + tr('Last time') + '</small><strong>' + esc(lastVal) + '</strong>' + (lastSub ? '<span>' + esc(lastSub) + '</span>' : '') + '</div>' +
+      '</div>'
+    );
+  }
+
   /** From the name of an item in Today: what can be done with it, and what happens to its days. */
   function renderItemMenu(rootEl) {
     var item = getItemById(state.itemMenu);
     var days = daysLogged(item);
     var onlyHidden = whyOnlyHidden(item);
+    var hasDetails = itemHasAnyDetails(item, false);
+    var loggedDays = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+      return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+    }).length;
     function choice(action, cls, label, note) {
       return '<div class="restore-choice"><button type="button" class="btn' + cls + '" data-action="' + action + '" data-id="' + esc(item.item_id) + '">' + label + '</button><small>' + note + '</small></div>';
     }
@@ -15341,8 +16675,10 @@ globalThis.TRACKER_SYNC = true;
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
       '<div class="card-header"><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      renderQuickStats(item) +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, how you log it.') : tr('Name, times a week, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, times a week, details, how you log it.')) +
+      (hasDetails && loggedDays >= DAYS_FOR_STATS ? choice('open-item-details', '', tr('Details & history'), tr('Counts, last time and notes for its details.')) : '') +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
         ? choice('resume-item', '', tr('Resume'), tr('From today it counts again.')) + choice('pause-item', '', tr('Change the pause'), tr('Its days, or those of another one.'))
@@ -15395,7 +16731,7 @@ globalThis.TRACKER_SYNC = true;
       closeModal();
       return;
     }
-    var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).length > 1;
+    var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
@@ -15440,7 +16776,7 @@ globalThis.TRACKER_SYNC = true;
     }
     var all = document.getElementById('pause-all');
     var chosen = all && all.checked
-      ? Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false })
+      ? Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false })
       : [getItemById(state.pausing)];
     chosen.forEach(function (v) { v.paused = Analytics.addPause(v, from, to.value); });
     closeModal();
@@ -15826,7 +17162,7 @@ globalThis.TRACKER_SYNC = true;
     window.scrollTo(0, 0);
   }
 
-  /** Adds a detail to a symptom, or brings back the one with the same name. */
+  /** Adds a detail to a habit or symptom, or brings back the one with the same name. */
   function addDetail(form) {
     var input = form.querySelector('input');
     var name = input.value.trim();
@@ -15836,12 +17172,53 @@ globalThis.TRACKER_SYNC = true;
       return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
     })[0];
     if (same) setItemActive(same, true);
-    else state.configItems.push(Object.assign(newItem('symptoms', name), { parent_id: parent.item_id, group: parent.group, input_type: 'boolean' }));
+    else state.configItems.push(Object.assign(newItem(parent.block, name), {
+      parent_id: parent.item_id,
+      group: parent.group,
+      polarity: parent.polarity,
+      input_type: 'boolean'
+    }));
     adapter.saveConfigItems(state.configItems);
     render();
     var again = document.getElementById('detail-name');
-    again.value = '';
-    again.focus();
+    if (again) {
+      again.value = '';
+      again.focus();
+    }
+  }
+
+  /** Adds a named detail right from Today and marks it ticked on the selected day. */
+  function addQuickDetail(form) {
+    var input = form.querySelector('input');
+    var name = input.value.trim();
+    var parent = getItemById(form.getAttribute('data-quick-detail-form'));
+    if (!name || !parent) return;
+    var same = state.configItems.filter(function (v) {
+      return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
+    })[0];
+    if (same) {
+      setItemActive(same, true);
+    } else {
+      same = Object.assign(newItem(parent.block, name), {
+        parent_id: parent.item_id,
+        group: parent.group,
+        polarity: parent.polarity,
+        input_type: 'boolean'
+      });
+      state.configItems.push(same);
+    }
+    adapter.saveConfigItems(state.configItems);
+    state.quickDetailFor = parent.item_id;
+    var ymd = state.selectedDate;
+    var patch = {};
+    patch[same.item_id] = 1;
+    if (Number((state.logMap[ymd] && state.logMap[ymd][parent.item_id]) || 0) <= 0) patch[parent.item_id] = 1;
+    setLogValues(ymd, patch, parent.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    var again = document.getElementById('quick-detail-input-' + parent.item_id);
+    if (again) {
+      again.value = '';
+      again.focus();
+    }
   }
 
   /** One never logged is deleted; the others are hidden, so their days stay in the statistics. */
@@ -15880,7 +17257,9 @@ globalThis.TRACKER_SYNC = true;
       created_at: new Date().toISOString(),
       archived_at: '',
       daily_goal: '',
-      paused: ''
+      paused: '',
+      detail_mode: '',
+      detail_prompt: ''
     };
   }
 
@@ -15899,10 +17278,26 @@ globalThis.TRACKER_SYNC = true;
     return options(list, String(chosen || ''));
   }
 
+  /** Parent choices for the chosen block: main habits or main symptoms. */
+  function parentOptionsHtml(block, m, chosen) {
+    var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
+    var candidates = hasChildren || (block !== 'habits' && block !== 'symptoms') ? [] : state.configItems.filter(function (v) {
+      return v.block === block && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
+    });
+    var noneLabel = block === 'habits' ? tr('None: a habit of its own') : tr('None: a symptom of its own');
+    return options([['', noneLabel]].concat(candidates.map(function (p) { return [esc(p.item_id), p.name]; })), chosen);
+  }
+
   /** Shows only the fields the chosen block needs. */
   function updateModalFields() {
     var block = modalBlock();
-    var isAvoid = modalAvoid();
+    var m = state.modalItem || {};
+    var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
+    var parent = document.getElementById('m-parent');
+    var keepParent = parent.value && state.configItems.some(function (v) { return v.item_id === parent.value && v.block === block && !v.parent_id; }) ? parent.value : '';
+    parent.innerHTML = parentOptionsHtml(block, m, keepParent);
+    var isChild = Boolean(parent.value) && (block === 'habits' || block === 'symptoms');
+    var isAvoid = !isChild && modalAvoid();
     var type = document.getElementById('m-type');
     function show(id, visible) {
       document.getElementById(id).closest('.form-field').hidden = !visible;
@@ -15910,19 +17305,26 @@ globalThis.TRACKER_SYNC = true;
     var goal = document.getElementById('m-goal');
     goal.innerHTML = goalOptions(isAvoid, goal.value);
     document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
-    show('m-aim-do', block === 'habits');
+    show('m-aim-do', block === 'habits' && !isChild);
     document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
     var limit = document.getElementById('m-limit');
     show('m-limit', block === 'metrics' && type.value !== 'boolean');
     document.getElementById('m-limit-value').hidden = !limit.value;
     var group = document.getElementById('m-group');
     var groups = groupsOf(block);
-    var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
+    var wanted = group.value || (m && m.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
-    var parent = document.getElementById('m-parent');
-    show('m-group', block !== 'habits' && groups.length > 0 && !(block === 'symptoms' && parent.value));
-    show('m-goal', block === 'habits');
-    show('m-parent', block === 'symptoms' && parent.options.length > 1);
+    show('m-group', block !== 'habits' && groups.length > 0 && !isChild);
+    show('m-goal', block === 'habits' && !isChild);
+    show('m-parent', (block === 'habits' || block === 'symptoms') && parent.options.length > 1);
+    var detailMode = document.getElementById('m-detail-mode');
+    var canDetail = !isChild && m.item_id !== 'met_screen';
+    Array.prototype.forEach.call(detailMode.options, function (o) {
+      o.hidden = o.disabled = block === 'metrics' && (o.value === 'tags' || o.value === 'both');
+    });
+    if (detailMode.selectedOptions[0] && detailMode.selectedOptions[0].disabled) detailMode.value = '';
+    show('m-detail-mode', canDetail);
+    show('m-detail-prompt', canDetail && (Boolean(detailMode.value) || hasChildren));
     Array.prototype.forEach.call(type.options, function (o) {
       o.hidden = o.disabled = block === 'metrics' ? o.value.indexOf('scale_') === 0 : o.value === 'number';
     });
@@ -15999,6 +17401,9 @@ globalThis.TRACKER_SYNC = true;
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
+      state.detailsItemId = '';
+      state.detailsQuery = '';
+      state.quickDetailFor = '';
       state.noteQuery = '';
       state.itemQuery = '';
       state.activeTab = 'today';
@@ -16232,9 +17637,6 @@ globalThis.TRACKER_SYNC = true;
     }
     var m = state.modalItem;
     var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
-    var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
-      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
-    });
     // Screen time, items with details and those already logged cannot change block: their values would not fit.
     var lockBlock = m.item_id === 'met_screen' || hasChildren || (!m.isNew && itemHasData(m.item_id));
 
@@ -16257,8 +17659,16 @@ globalThis.TRACKER_SYNC = true;
       '<div class="form-field"><label for="m-limit">' + tr('Goal for each day (optional)') + '</label><div class="limit-row"><select class="select-input" id="m-limit">' +
       options([['', tr('No goal')], ['least', tr('At least')], ['most', tr('At most')]], !Analytics.dailyGoal(m) ? '' : Analytics.dailyGoal(m).atLeast ? 'least' : 'most') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" class="text-input" id="m-limit-value" aria-label="' + tr('Goal for each day (optional)') + '" placeholder="' + (m.item_id === 'met_screen' ? tr('hours') : '0') + '" value="' + esc(!Analytics.dailyGoal(m) ? '' : m.item_id === 'met_screen' ? formatClock(m.daily_goal) : formatHoursValue(m.daily_goal)) + '" /></div></div>' +
+      '<div class="form-field"><label for="m-detail-mode">' + tr('Details when logged (optional)') + '</label><select class="select-input" id="m-detail-mode">' +
+      options([
+        ['', tr('None')],
+        ['note', tr('Short text (e.g. What? Why?)')],
+        ['tags', tr('List of names / options')],
+        ['both', tr('Names / options + text')]
+      ], m.detail_mode || '') + '</select></div>' +
+      '<div class="form-field"><label for="m-detail-prompt">' + tr('Question (optional)') + '</label><input type="text" class="text-input" id="m-detail-prompt" maxlength="80" value="' + esc(m.detail_prompt || '') + '" placeholder="' + tr('E.g. What? Which friends?') + '" /></div>' +
       '<div class="form-field"><label for="m-parent">' + tr('Detail of') + '</label><select class="select-input" id="m-parent">' +
-      options([['', tr('None: a symptom of its own')]].concat(parentCandidates.map(function (p) { return [esc(p.item_id), p.name]; })), m.parent_id) +
+      parentOptionsHtml(m.block, m, m.parent_id || '') +
       '</select></div>' +
       '<details class="more-options"><summary>' + tr('More options') + '</summary>' +
       '<div class="form-field"><label for="m-type">' + tr('How you log it') + '</label><select class="select-input" id="m-type">' +
@@ -16326,7 +17736,7 @@ globalThis.TRACKER_SYNC = true;
       dates: dates,
       period: dates.length > 0 ? Analytics.customDateRange(dates[0], dates[dates.length - 1]).label : range.label,
       today: state.today,
-      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap,
+      configItems: state.configItems, coreMap: state.coreMap, logMap: state.logMap, detailMap: state.detailMap,
       includeHidden: x.hidden,
       symptoms: isOne || x.symptoms,
       notes: x.notes,
@@ -16736,12 +18146,8 @@ globalThis.TRACKER_SYNC = true;
       }
       var patch = {};
       patch[itemId] = nextVal;
-      if (nextVal === 0 && cfg && cfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === itemId && Number(dayLog[kid.item_id] || 0) > 0) {
-            patch[kid.item_id] = 0;
-          }
-        });
+      if (nextVal <= 0 && cfg && !cfg.parent_id) {
+        Object.assign(patch, clearChildrenPatch(ymd, itemId));
       }
       var extraCore = cfg && cfg.block === 'symptoms' && nextVal > 0 ? { no_symptoms_confirmed: false } : null;
       if (extraCore) state.symptomsExpandedOverride[ymd] = true;
@@ -16754,7 +18160,12 @@ globalThis.TRACKER_SYNC = true;
         return;
       }
       var cyclePatch = {};
-      cyclePatch[cycleItem.item_id] = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
+      var cycleNext = nextHabitValue(cycleItem, habitValue(cycleItem.item_id, cycleDate));
+      cyclePatch[cycleItem.item_id] = cycleNext;
+      if (cycleNext <= 0) {
+        Object.assign(cyclePatch, clearChildrenPatch(cycleDate, cycleItem.item_id));
+        if (cycleDate === ymd && state.quickDetailFor === cycleItem.item_id) state.quickDetailFor = '';
+      }
       // The day shown below stays the same: fixing yesterday's tick must not move the mood of today to yesterday.
       if (!prefs.tipDone && !state.demo && cyclePatch[cycleItem.item_id] === 0) { // seen them all, back to empty
         prefs.tipDone = true;
@@ -16764,7 +18175,7 @@ globalThis.TRACKER_SYNC = true;
       setLogValues(cycleDate, cyclePatch, null);
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
-      Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false }).forEach(function (h) {
+      Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).forEach(function (h) {
         if (habitValue(h.item_id, ymd) === 0 && !Analytics.isPaused(h, ymd) && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
       state.undo = { date: ymd, ids: Object.keys(fill) };
@@ -16789,17 +18200,14 @@ globalThis.TRACKER_SYNC = true;
       var sCfg = getItemById(sId);
       var sPatch = {};
       sPatch[sId] = sVal;
-      if (sVal === 0 && sCfg && sCfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === sId && Number(dayLog[kid.item_id] || 0) > 0) {
-            sPatch[kid.item_id] = 0;
-          }
-        });
+      if (sVal <= 0 && sCfg && !sCfg.parent_id) {
+        Object.assign(sPatch, clearChildrenPatch(ymd, sId));
       }
       setLogValues(ymd, sPatch, sCfg && sCfg.block === 'symptoms' && sVal > 0 ? { no_symptoms_confirmed: false } : null);
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
+      var pCfg = getItemById(pId);
       if (usesPad(getItemById(kId))) {
         openScalePad(kId, ymd);
         return;
@@ -16807,10 +18215,18 @@ globalThis.TRACKER_SYNC = true;
       var kCur = Number(dayLog[kId] || 0);
       var subPatch = {};
       subPatch[kId] = kCur > 0 ? 0 : 1;
-      if (kCur === 0 && Number(dayLog[pId] || 0) === 0) {
+      if (kCur === 0 && Number(dayLog[pId] || 0) <= 0) {
         subPatch[pId] = 1;
       }
-      setLogValues(ymd, subPatch, kCur === 0 ? { no_symptoms_confirmed: false } : null);
+      setLogValues(ymd, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    } else if (action === 'quick-detail-open') {
+      var qId = el.getAttribute('data-id');
+      state.quickDetailFor = state.quickDetailFor === qId ? '' : qId;
+      render();
+      if (state.quickDetailFor) {
+        var qInput = document.getElementById('quick-detail-input-' + state.quickDetailFor);
+        if (qInput) qInput.focus();
+      }
     } else if (action === 'all-calm-today' && core.no_symptoms_confirmed && symptomsOf(ymd).length === 0) {
       setCoreFields(ymd, { no_symptoms_confirmed: false }); // tapped by mistake: tapped again it is taken back
     } else if (action === 'all-calm-today') {
@@ -16901,7 +18317,11 @@ globalThis.TRACKER_SYNC = true;
         return;
       }
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
-      var gNext = gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur) : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4 : (gCur > 0 ? 0 : 1);
+      var gIsChildHabit = Boolean(gCfg && gCfg.block === 'habits' && gCfg.parent_id);
+      var gNext = gIsChildHabit ? (gCur > 0 ? 0 : 1)
+        : gCfg && gCfg.block === 'habits' ? nextHabitValue(gCfg, gCur)
+        : gCfg && gCfg.input_type === 'scale_0_3' ? (gCur + 1) % 4
+        : (gCur > 0 ? 0 : 1);
       if (pad) {
         // For a habit 0 means "not done"; an empty value clears the answer.
         var picked = el.getAttribute('data-val');
@@ -16911,15 +18331,11 @@ globalThis.TRACKER_SYNC = true;
       }
       var gPatch = {};
       gPatch[gid] = gNext;
-      if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) === 0) {
+      if (gNext > 0 && gCfg && gCfg.parent_id && Number((state.logMap[gd] && state.logMap[gd][gCfg.parent_id]) || 0) <= 0) {
         gPatch[gCfg.parent_id] = 1;
       }
-      if (gNext === 0 && gCfg && gCfg.block === 'symptoms') {
-        state.configItems.forEach(function (kid) {
-          if (kid.parent_id === gid && Number((state.logMap[gd] && state.logMap[gd][kid.item_id]) || 0) > 0) {
-            gPatch[kid.item_id] = 0;
-          }
-        });
+      if (gNext <= 0 && gCfg && !gCfg.parent_id) {
+        Object.assign(gPatch, clearChildrenPatch(gd, gid));
       }
       setLogValues(gd, gPatch, gCfg && gCfg.block === 'symptoms' && gNext > 0 ? { no_symptoms_confirmed: false } : null);
     } else if (action === 'stats-subtab') {
@@ -16985,6 +18401,22 @@ globalThis.TRACKER_SYNC = true;
       state.reportWeekMonday = el.getAttribute('data-monday');
       state.weekPicked = true;
       render();
+    } else if (action === 'open-item-details') {
+      var detId = el.getAttribute('data-id');
+      closeModal();
+      state.detailsItemId = detId;
+      state.detailsQuery = '';
+      state.activeTab = 'stats';
+      state.statsSubtab = 'overview';
+      render();
+      var detCard = document.getElementById('item-details-card');
+      if (detCard) detCard.scrollIntoView({ block: 'start' });
+    } else if (action === 'details-sort') {
+      state.detailsSort = el.getAttribute('data-sort') === 'frequency' ? 'frequency' : 'recency';
+      render();
+    } else if (action === 'details-scope') {
+      state.detailsScope = el.getAttribute('data-scope') === 'period' ? 'period' : 'all';
+      render();
     } else if (action === 'open-add-item') {
       var newSymptom = el.getAttribute('data-block') === 'symptoms';
       state.modalItem = {
@@ -16996,7 +18428,9 @@ globalThis.TRACKER_SYNC = true;
         input_type: newSymptom ? 'scale_0_3' : 'boolean',
         polarity: newSymptom ? 'negative' : 'positive',
         weekly_goal: '',
-        parent_id: ''
+        parent_id: '',
+        detail_mode: '',
+        detail_prompt: ''
       };
       renderModal();
     } else if (action === 'open-edit-item') {
@@ -17013,8 +18447,11 @@ globalThis.TRACKER_SYNC = true;
       var listCard = document.getElementById('list-' + el.getAttribute('data-block'));
       if (listCard) listCard.scrollIntoView();
     } else if (action === 'answer') {
+      var ansId = el.getAttribute('data-id');
+      var ansVal = Number(el.getAttribute('data-val'));
       var answer = {};
-      answer[el.getAttribute('data-id')] = Number(el.getAttribute('data-val'));
+      answer[ansId] = ansVal;
+      if (ansVal <= 0) Object.assign(answer, clearChildrenPatch(ymd, ansId));
       closeModal();
       setLogValues(ymd, answer, null);
     } else if (action === 'item-menu') {
@@ -17030,7 +18467,7 @@ globalThis.TRACKER_SYNC = true;
       closeModal();
       resumeItems([getItemById(el.getAttribute('data-id'))]);
     } else if (action === 'resume-all') {
-      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && v.active; }));
+      resumeItems(state.configItems.filter(function (v) { return v.block === 'habits' && !v.parent_id && v.active; }));
     } else if (action === 'calendar-file' || action === 'calendar-google') {
       addToCalendar(action === 'calendar-google');
     } else if (action === 'delete-item') {
@@ -17307,6 +18744,10 @@ globalThis.TRACKER_SYNC = true;
       if (e.target.id === 'note-search') {
         state.noteQuery = e.target.value;
         document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'details-search') {
+        state.detailsQuery = e.target.value;
+        var detList = document.getElementById('details-entries-list');
+        if (detList) detList.innerHTML = renderDetailsEntriesList();
       } else if (e.target.id === 'item-search') {
         state.itemQuery = e.target.value;
         document.getElementById('item-lists').innerHTML = renderItemLists();
@@ -17314,6 +18755,15 @@ globalThis.TRACKER_SYNC = true;
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
+      } else if (e.target.hasAttribute('data-item-detail')) {
+        var detItemId = e.target.getAttribute('data-item-detail');
+        setLogDetail(ymd, detItemId, e.target.value, true);
+        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(ymd) + '"]');
+        if (cellBtn) {
+          var hasAnyDet = Boolean(state.detailMap[ymd] && state.detailMap[ymd][detItemId]) ||
+            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, ymd) > 0; });
+          cellBtn.classList.toggle('has-detail', hasAnyDet);
+        }
       }
     });
 
@@ -17359,6 +18809,17 @@ globalThis.TRACKER_SYNC = true;
       var item = getItemById(isMetric ? el.getAttribute('data-metric-id') : 'met_screen');
       var note = box.querySelector('.goal-note');
       if (note) note.outerHTML = goalNote(item, val);
+      if (isMetric && item && (item.detail_mode === 'note' || item.detail_mode === 'both' || box.querySelector('.metric-detail-row'))) {
+        var existingDet = box.querySelector('.metric-detail-row');
+        var wantDet = val !== '' && Number(val) > 0 && (item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(state.detailMap[ymd] && state.detailMap[ymd][item.item_id]));
+        if (wantDet && !existingDet) {
+          var curDet = (state.detailMap[ymd] && state.detailMap[ymd][item.item_id]) || '';
+          box.insertAdjacentHTML('beforeend',
+            '<div class="metric-detail-row"><input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(curDet) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + (item.detail_prompt || tr('Detail'))) + '" /></div>');
+        } else if (!wantDet && existingDet) {
+          existingDet.remove();
+        }
+      }
     }
 
     /** Leaving the app does not leave the field, and the page may never come back. */
@@ -17415,6 +18876,10 @@ globalThis.TRACKER_SYNC = true;
       } else if (id === 'focus-select') {
         state.focusSymptomId = e.target.value;
         render();
+      } else if (id === 'details-item-select') {
+        state.detailsItemId = e.target.value;
+        state.detailsQuery = '';
+        render();
       } else if (id === 'impact-factor-select') {
         state.impactFactorCat = e.target.value;
         render();
@@ -17459,11 +18924,15 @@ globalThis.TRACKER_SYNC = true;
       } else if (id === 'm-type' || id === 'm-limit') {
         updateModalFields();
         if (id === 'm-limit' && e.target.value) document.getElementById('m-limit-value').focus();
+      } else if (id === 'm-detail-mode') {
+        updateModalFields();
+        if (e.target.value) document.getElementById('m-detail-prompt').focus();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
         updateModalFields();
       } else if (e.target.name === 'm-block') {
         document.getElementById('m-type').value = { symptoms: 'scale_0_3', metrics: 'number', habits: 'boolean' }[e.target.value];
+        document.getElementById('m-parent').value = '';
         updateModalFields();
       } else if (id === 'import-json-input' && e.target.files && e.target.files[0]) {
         restoreBackup(e.target.files[0]);
@@ -17489,6 +18958,11 @@ globalThis.TRACKER_SYNC = true;
       if (e.target.hasAttribute('data-detail-form')) {
         e.preventDefault();
         addDetail(e.target);
+        return;
+      }
+      if (e.target.hasAttribute('data-quick-detail-form')) {
+        e.preventDefault();
+        addQuickDetail(e.target);
         return;
       }
       if (e.target.id === 'lock-form') {
@@ -17520,21 +18994,33 @@ globalThis.TRACKER_SYNC = true;
         document.getElementById('m-limit-value').focus();
         return;
       }
-      // For a habit: something to do or to avoid. For a number with a goal: at least or at most.
-      var polarity = block === 'habits' ? (modalAvoid() ? 'negative' : 'positive') : limit === 'least' ? 'positive' : 'negative';
-      var obRaw = block === 'habits' ? document.getElementById('m-goal').value : '';
+      var parentRaw = (block === 'habits' || block === 'symptoms') ? document.getElementById('m-parent').value : '';
+      var parentItem = parentRaw ? getItemById(parentRaw) : null;
+      var parentId = parentItem && parentItem.block === block && !parentItem.parent_id ? parentItem.item_id : '';
+      // For a habit: something to do or to avoid. For a child detail: inherits its parent's polarity.
+      var polarity = parentId ? parentItem.polarity
+        : block === 'habits' ? (modalAvoid() ? 'negative' : 'positive')
+        : limit === 'least' ? 'positive' : 'negative';
+      var obRaw = block === 'habits' && !parentId ? document.getElementById('m-goal').value : '';
       var goal = obRaw ? Number(obRaw) : '';
-      var parentId = block === 'symptoms' ? document.getElementById('m-parent').value : '';
+      var detailMode = !parentId && state.modalItem.item_id !== 'met_screen' ? document.getElementById('m-detail-mode').value : '';
+      if (block === 'metrics' && detailMode !== 'note') detailMode = '';
+      var hasKids = !state.modalItem.isNew && state.configItems.some(function (v) { return v.parent_id === state.modalItem.item_id; });
+      var detailPrompt = !parentId && state.modalItem.item_id !== 'met_screen' && (detailMode || hasKids)
+        ? document.getElementById('m-detail-prompt').value.trim().slice(0, 80)
+        : '';
 
       var added = null;
       if (state.modalItem.isNew) {
         added = Object.assign(newItem(block, name), {
-          group: group,
+          group: parentId ? parentItem.group : group,
           input_type: type,
           weekly_goal: goal,
           daily_goal: limitValue,
           polarity: polarity,
-          parent_id: parentId
+          parent_id: parentId,
+          detail_mode: detailMode,
+          detail_prompt: detailPrompt
         });
         state.configItems.push(added);
       } else {
@@ -17542,15 +19028,17 @@ globalThis.TRACKER_SYNC = true;
         if (existing) {
           if (!changeInputType([existing], type)) return;
           existing.name = name;
-          if (existing.block === block && existing.polarity && block !== 'habits' && !limit) polarity = existing.polarity;
+          if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
           if (existing.block !== block) existing.order = newItem(block, name).order;
           existing.block = block;
-          existing.group = group;
+          existing.group = parentId ? parentItem.group : group;
           existing.input_type = type;
           existing.polarity = polarity;
           existing.weekly_goal = goal;
           existing.daily_goal = limitValue;
           existing.parent_id = parentId;
+          existing.detail_mode = detailMode;
+          existing.detail_prompt = detailPrompt;
         }
       }
       renumber(block);

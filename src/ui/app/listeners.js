@@ -131,6 +131,10 @@
       if (e.target.id === 'note-search') {
         state.noteQuery = e.target.value;
         document.getElementById('note-list').innerHTML = renderNotesList();
+      } else if (e.target.id === 'details-search') {
+        state.detailsQuery = e.target.value;
+        var detList = document.getElementById('details-entries-list');
+        if (detList) detList.innerHTML = renderDetailsEntriesList();
       } else if (e.target.id === 'item-search') {
         state.itemQuery = e.target.value;
         document.getElementById('item-lists').innerHTML = renderItemLists();
@@ -138,6 +142,15 @@
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
+      } else if (e.target.hasAttribute('data-item-detail')) {
+        var detItemId = e.target.getAttribute('data-item-detail');
+        setLogDetail(ymd, detItemId, e.target.value, true);
+        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(ymd) + '"]');
+        if (cellBtn) {
+          var hasAnyDet = Boolean(state.detailMap[ymd] && state.detailMap[ymd][detItemId]) ||
+            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, ymd) > 0; });
+          cellBtn.classList.toggle('has-detail', hasAnyDet);
+        }
       }
     });
 
@@ -183,6 +196,17 @@
       var item = getItemById(isMetric ? el.getAttribute('data-metric-id') : 'met_screen');
       var note = box.querySelector('.goal-note');
       if (note) note.outerHTML = goalNote(item, val);
+      if (isMetric && item && (item.detail_mode === 'note' || item.detail_mode === 'both' || box.querySelector('.metric-detail-row'))) {
+        var existingDet = box.querySelector('.metric-detail-row');
+        var wantDet = val !== '' && Number(val) > 0 && (item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(state.detailMap[ymd] && state.detailMap[ymd][item.item_id]));
+        if (wantDet && !existingDet) {
+          var curDet = (state.detailMap[ymd] && state.detailMap[ymd][item.item_id]) || '';
+          box.insertAdjacentHTML('beforeend',
+            '<div class="metric-detail-row"><input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(curDet) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + (item.detail_prompt || tr('Detail'))) + '" /></div>');
+        } else if (!wantDet && existingDet) {
+          existingDet.remove();
+        }
+      }
     }
 
     /** Leaving the app does not leave the field, and the page may never come back. */
@@ -239,6 +263,10 @@
       } else if (id === 'focus-select') {
         state.focusSymptomId = e.target.value;
         render();
+      } else if (id === 'details-item-select') {
+        state.detailsItemId = e.target.value;
+        state.detailsQuery = '';
+        render();
       } else if (id === 'impact-factor-select') {
         state.impactFactorCat = e.target.value;
         render();
@@ -283,11 +311,15 @@
       } else if (id === 'm-type' || id === 'm-limit') {
         updateModalFields();
         if (id === 'm-limit' && e.target.value) document.getElementById('m-limit-value').focus();
+      } else if (id === 'm-detail-mode') {
+        updateModalFields();
+        if (e.target.value) document.getElementById('m-detail-prompt').focus();
       } else if (id === 'm-parent') {
         if (e.target.value) document.getElementById('m-type').value = 'boolean';
         updateModalFields();
       } else if (e.target.name === 'm-block') {
         document.getElementById('m-type').value = { symptoms: 'scale_0_3', metrics: 'number', habits: 'boolean' }[e.target.value];
+        document.getElementById('m-parent').value = '';
         updateModalFields();
       } else if (id === 'import-json-input' && e.target.files && e.target.files[0]) {
         restoreBackup(e.target.files[0]);
@@ -313,6 +345,11 @@
       if (e.target.hasAttribute('data-detail-form')) {
         e.preventDefault();
         addDetail(e.target);
+        return;
+      }
+      if (e.target.hasAttribute('data-quick-detail-form')) {
+        e.preventDefault();
+        addQuickDetail(e.target);
         return;
       }
       if (e.target.id === 'lock-form') {
@@ -344,21 +381,33 @@
         document.getElementById('m-limit-value').focus();
         return;
       }
-      // For a habit: something to do or to avoid. For a number with a goal: at least or at most.
-      var polarity = block === 'habits' ? (modalAvoid() ? 'negative' : 'positive') : limit === 'least' ? 'positive' : 'negative';
-      var obRaw = block === 'habits' ? document.getElementById('m-goal').value : '';
+      var parentRaw = (block === 'habits' || block === 'symptoms') ? document.getElementById('m-parent').value : '';
+      var parentItem = parentRaw ? getItemById(parentRaw) : null;
+      var parentId = parentItem && parentItem.block === block && !parentItem.parent_id ? parentItem.item_id : '';
+      // For a habit: something to do or to avoid. For a child detail: inherits its parent's polarity.
+      var polarity = parentId ? parentItem.polarity
+        : block === 'habits' ? (modalAvoid() ? 'negative' : 'positive')
+        : limit === 'least' ? 'positive' : 'negative';
+      var obRaw = block === 'habits' && !parentId ? document.getElementById('m-goal').value : '';
       var goal = obRaw ? Number(obRaw) : '';
-      var parentId = block === 'symptoms' ? document.getElementById('m-parent').value : '';
+      var detailMode = !parentId && state.modalItem.item_id !== 'met_screen' ? document.getElementById('m-detail-mode').value : '';
+      if (block === 'metrics' && detailMode !== 'note') detailMode = '';
+      var hasKids = !state.modalItem.isNew && state.configItems.some(function (v) { return v.parent_id === state.modalItem.item_id; });
+      var detailPrompt = !parentId && state.modalItem.item_id !== 'met_screen' && (detailMode || hasKids)
+        ? document.getElementById('m-detail-prompt').value.trim().slice(0, 80)
+        : '';
 
       var added = null;
       if (state.modalItem.isNew) {
         added = Object.assign(newItem(block, name), {
-          group: group,
+          group: parentId ? parentItem.group : group,
           input_type: type,
           weekly_goal: goal,
           daily_goal: limitValue,
           polarity: polarity,
-          parent_id: parentId
+          parent_id: parentId,
+          detail_mode: detailMode,
+          detail_prompt: detailPrompt
         });
         state.configItems.push(added);
       } else {
@@ -366,15 +415,17 @@
         if (existing) {
           if (!changeInputType([existing], type)) return;
           existing.name = name;
-          if (existing.block === block && existing.polarity && block !== 'habits' && !limit) polarity = existing.polarity;
+          if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
           if (existing.block !== block) existing.order = newItem(block, name).order;
           existing.block = block;
-          existing.group = group;
+          existing.group = parentId ? parentItem.group : group;
           existing.input_type = type;
           existing.polarity = polarity;
           existing.weekly_goal = goal;
           existing.daily_goal = limitValue;
           existing.parent_id = parentId;
+          existing.detail_mode = detailMode;
+          existing.detail_prompt = detailPrompt;
         }
       }
       renumber(block);

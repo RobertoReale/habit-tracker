@@ -13,10 +13,26 @@
     return options(list, String(chosen || ''));
   }
 
+  /** Parent choices for the chosen block: main habits or main symptoms. */
+  function parentOptionsHtml(block, m, chosen) {
+    var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
+    var candidates = hasChildren || (block !== 'habits' && block !== 'symptoms') ? [] : state.configItems.filter(function (v) {
+      return v.block === block && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
+    });
+    var noneLabel = block === 'habits' ? tr('None: a habit of its own') : tr('None: a symptom of its own');
+    return options([['', noneLabel]].concat(candidates.map(function (p) { return [esc(p.item_id), p.name]; })), chosen);
+  }
+
   /** Shows only the fields the chosen block needs. */
   function updateModalFields() {
     var block = modalBlock();
-    var isAvoid = modalAvoid();
+    var m = state.modalItem || {};
+    var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
+    var parent = document.getElementById('m-parent');
+    var keepParent = parent.value && state.configItems.some(function (v) { return v.item_id === parent.value && v.block === block && !v.parent_id; }) ? parent.value : '';
+    parent.innerHTML = parentOptionsHtml(block, m, keepParent);
+    var isChild = Boolean(parent.value) && (block === 'habits' || block === 'symptoms');
+    var isAvoid = !isChild && modalAvoid();
     var type = document.getElementById('m-type');
     function show(id, visible) {
       document.getElementById(id).closest('.form-field').hidden = !visible;
@@ -24,19 +40,26 @@
     var goal = document.getElementById('m-goal');
     goal.innerHTML = goalOptions(isAvoid, goal.value);
     document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
-    show('m-aim-do', block === 'habits');
+    show('m-aim-do', block === 'habits' && !isChild);
     document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
     var limit = document.getElementById('m-limit');
     show('m-limit', block === 'metrics' && type.value !== 'boolean');
     document.getElementById('m-limit-value').hidden = !limit.value;
     var group = document.getElementById('m-group');
     var groups = groupsOf(block);
-    var wanted = group.value || (state.modalItem && state.modalItem.group) || '';
+    var wanted = group.value || (m && m.group) || '';
     group.innerHTML = options(groups.concat([{ key: '', label: 'Other' }]).map(function (g) { return [esc(g.key), tr(g.label)]; }), wanted);
-    var parent = document.getElementById('m-parent');
-    show('m-group', block !== 'habits' && groups.length > 0 && !(block === 'symptoms' && parent.value));
-    show('m-goal', block === 'habits');
-    show('m-parent', block === 'symptoms' && parent.options.length > 1);
+    show('m-group', block !== 'habits' && groups.length > 0 && !isChild);
+    show('m-goal', block === 'habits' && !isChild);
+    show('m-parent', (block === 'habits' || block === 'symptoms') && parent.options.length > 1);
+    var detailMode = document.getElementById('m-detail-mode');
+    var canDetail = !isChild && m.item_id !== 'met_screen';
+    Array.prototype.forEach.call(detailMode.options, function (o) {
+      o.hidden = o.disabled = block === 'metrics' && (o.value === 'tags' || o.value === 'both');
+    });
+    if (detailMode.selectedOptions[0] && detailMode.selectedOptions[0].disabled) detailMode.value = '';
+    show('m-detail-mode', canDetail);
+    show('m-detail-prompt', canDetail && (Boolean(detailMode.value) || hasChildren));
     Array.prototype.forEach.call(type.options, function (o) {
       o.hidden = o.disabled = block === 'metrics' ? o.value.indexOf('scale_') === 0 : o.value === 'number';
     });
@@ -113,6 +136,9 @@
       state.autoEdit = {};
       state.expanded = {};
       state.focusSymptomId = '';
+      state.detailsItemId = '';
+      state.detailsQuery = '';
+      state.quickDetailFor = '';
       state.noteQuery = '';
       state.itemQuery = '';
       state.activeTab = 'today';
@@ -346,9 +372,6 @@
     }
     var m = state.modalItem;
     var hasChildren = state.configItems.some(function (v) { return v.parent_id && v.parent_id === m.item_id; });
-    var parentCandidates = hasChildren ? [] : state.configItems.filter(function (v) {
-      return v.block === 'symptoms' && !v.parent_id && v.item_id !== m.item_id && (v.active || v.item_id === m.parent_id);
-    });
     // Screen time, items with details and those already logged cannot change block: their values would not fit.
     var lockBlock = m.item_id === 'met_screen' || hasChildren || (!m.isNew && itemHasData(m.item_id));
 
@@ -371,8 +394,16 @@
       '<div class="form-field"><label for="m-limit">' + tr('Goal for each day (optional)') + '</label><div class="limit-row"><select class="select-input" id="m-limit">' +
       options([['', tr('No goal')], ['least', tr('At least')], ['most', tr('At most')]], !Analytics.dailyGoal(m) ? '' : Analytics.dailyGoal(m).atLeast ? 'least' : 'most') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" class="text-input" id="m-limit-value" aria-label="' + tr('Goal for each day (optional)') + '" placeholder="' + (m.item_id === 'met_screen' ? tr('hours') : '0') + '" value="' + esc(!Analytics.dailyGoal(m) ? '' : m.item_id === 'met_screen' ? formatClock(m.daily_goal) : formatHoursValue(m.daily_goal)) + '" /></div></div>' +
+      '<div class="form-field"><label for="m-detail-mode">' + tr('Details when logged (optional)') + '</label><select class="select-input" id="m-detail-mode">' +
+      options([
+        ['', tr('None')],
+        ['note', tr('Short text (e.g. What? Why?)')],
+        ['tags', tr('List of names / options')],
+        ['both', tr('Names / options + text')]
+      ], m.detail_mode || '') + '</select></div>' +
+      '<div class="form-field"><label for="m-detail-prompt">' + tr('Question (optional)') + '</label><input type="text" class="text-input" id="m-detail-prompt" maxlength="80" value="' + esc(m.detail_prompt || '') + '" placeholder="' + tr('E.g. What? Which friends?') + '" /></div>' +
       '<div class="form-field"><label for="m-parent">' + tr('Detail of') + '</label><select class="select-input" id="m-parent">' +
-      options([['', tr('None: a symptom of its own')]].concat(parentCandidates.map(function (p) { return [esc(p.item_id), p.name]; })), m.parent_id) +
+      parentOptionsHtml(m.block, m, m.parent_id || '') +
       '</select></div>' +
       '<details class="more-options"><summary>' + tr('More options') + '</summary>' +
       '<div class="form-field"><label for="m-type">' + tr('How you log it') + '</label><select class="select-input" id="m-type">' +

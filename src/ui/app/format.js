@@ -58,6 +58,14 @@
     return unit === 'h' ? formatDuration(v) : formatNumber(v) + unit;
   }
 
+  /** Exact human-readable recency for calendar days since last occurrence. */
+  function formatDaysAgo(daysSince) {
+    if (daysSince === null || daysSince === undefined) return tr('Never');
+    if (daysSince === 0) return tr('Today');
+    if (daysSince === 1) return tr('Yesterday');
+    return trn(daysSince, '{n} day ago', '{n} days ago');
+  }
+
   /** `field`: sleep_hours, screen_hours or item:<id>. */
   function autoPill(core, dayLog, field) {
     return Auto.isAutomatic(core, dayLog, field)
@@ -145,7 +153,12 @@
             '<button type="button" class="btn btn-sm" data-action="step-metric" data-id="' + esc(v.item_id) + '" data-delta="1" aria-label="' + tr('Increase {name}', { name: esc(v.name) }) + '">+1</button>' +
             '</div>'
           : '<button type="button" class="btn btn-sm ' + (val > 0 ? 'btn-primary' : '') + '" data-action="toggle-item" data-id="' + esc(v.item_id) + '" aria-pressed="' + (val > 0) + '">' + tr('Yes') + '</button>';
-        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + '</div>';
+        var detVal = (state.detailMap[state.selectedDate] && state.detailMap[state.selectedDate][v.item_id]) || '';
+        var showDet = (isNumber ? val !== null && val > 0 : val > 0) && (v.detail_mode === 'note' || v.detail_mode === 'both' || Boolean(detVal));
+        var detHtml = showDet
+          ? '<div class="metric-detail-row"><input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(v.item_id) + '" data-item-detail="' + esc(v.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(v.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(v.name + ': ' + (v.detail_prompt || tr('Detail'))) + '" /></div>'
+          : '';
+        return '<div class="metric-box with-chips"><div class="metric-box-head"><div>' + numberName(v.name, field, autoPill(core, dayLog, field)) + note + '</div></div>' + body + detHtml + '</div>';
       }).join('');
   }
 

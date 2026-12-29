@@ -27,7 +27,9 @@ var HEADERS_CONFIG = [
   'created_at',
   'archived_at',
   'daily_goal',
-  'paused'
+  'paused',
+  'detail_mode',
+  'detail_prompt'
 ];
 
 var HEADERS_CORE = [
@@ -48,14 +50,16 @@ var HEADERS_LOG = [
   'date',
   'item_id',
   'value',
-  'updated_at'
+  'updated_at',
+  'detail'
 ];
 
 // Bump when columns change: sheets are realigned on the next start.
-var SCHEMA_VERSION = '6';
+var SCHEMA_VERSION = '7';
 
 var TEXT_COLUMNS = [
   'date', 'item_id', 'name', 'group', 'parent_id', 'created_at', 'archived_at', 'paused',
+  'detail_mode', 'detail_prompt', 'detail',
   'note', 'symptom_time', 'symptom_context', 'updated_at', 'auto'
 ];
 
@@ -339,7 +343,9 @@ function readConfigItems_(cfgSheet) {
       created_at: m.created_at !== undefined ? String(row[m.created_at] || '') : '',
       archived_at: m.archived_at !== undefined ? String(row[m.archived_at] || '') : '',
       daily_goal: m.daily_goal !== undefined ? toNumberOrEmpty_(row[m.daily_goal]) : '',
-      paused: m.paused !== undefined ? String(row[m.paused] || '') : ''
+      paused: m.paused !== undefined ? String(row[m.paused] || '') : '',
+      detail_mode: m.detail_mode !== undefined ? String(row[m.detail_mode] || '') : '',
+      detail_prompt: m.detail_prompt !== undefined ? String(row[m.detail_prompt] || '').trim() : ''
     });
   }
   return out;
@@ -392,12 +398,15 @@ function readDailyLog_(logSheet) {
     var val = m.value !== undefined ? toNumberOrEmpty_(row[m.value]) : '';
     // 0 = answer removed, -1 = "not done".
     if (!val) continue;
-    out.push({
+    var entry = {
       date: date,
       item_id: itemId,
       value: val,
       updated_at: m.updated_at !== undefined ? String(row[m.updated_at] || '') : ''
-    });
+    };
+    var det = m.detail !== undefined ? String(row[m.detail] || '').trim() : '';
+    if (val > 0 && det) entry.detail = det;
+    out.push(entry);
   }
   return out;
 }
@@ -493,10 +502,31 @@ function addCorePatch_(corePatches, ymd, fields, updatedAt) {
 }
 
 function addLogPatch_(logPatches, ymd, itemId, val, updatedAt) {
-  logPatches[ymd + '|' + itemId] = {
-    update: { value: val, updated_at: updatedAt },
+  var key = ymd + '|' + itemId;
+  var prev = logPatches[key];
+  var update = Object.assign(prev ? prev.update : {}, { value: val, updated_at: updatedAt });
+  if (val <= 0) update.detail = '';
+  logPatches[key] = {
+    update: update,
     // Clearing a tick that was never saved must not create a row.
-    create: val !== 0 ? { date: ymd, item_id: itemId, value: val, updated_at: updatedAt } : null
+    create: val !== 0 ? Object.assign({ date: ymd, item_id: itemId, value: val, updated_at: updatedAt, detail: '' }, update) : null
+  };
+}
+
+function addDetailPatch_(logPatches, ymd, itemId, text, updatedAt) {
+  var key = ymd + '|' + itemId;
+  var det = String(text || '').trim();
+  var prev = logPatches[key];
+  if (prev) {
+    if (prev.update.value !== undefined && prev.update.value <= 0) return;
+    prev.update.detail = det;
+    prev.update.updated_at = updatedAt;
+    if (prev.create) prev.create.detail = det;
+    return;
+  }
+  logPatches[key] = {
+    update: { detail: det, updated_at: updatedAt },
+    create: null
   };
 }
 
@@ -560,6 +590,9 @@ function saveDays_(days) {
       patchCore(ymd, update);
       Object.keys(day.logPatches || {}).forEach(function (itemId) {
         patchLog(ymd, itemId, day.logPatches[itemId]);
+      });
+      Object.keys(day.detailPatches || {}).forEach(function (itemId) {
+        addDetailPatch_(logPatches, ymd, itemId, day.detailPatches[itemId], updatedAt);
       });
 
       if (hasAutoValues_(day)) {

@@ -14,7 +14,11 @@
     var focus = getFocusSymptom();
     var tabs = [['overview', tr('Overview')], ['numbers', tr('Numbers')], ['impacts', tr('Impacts')]];
     if (focus) tabs.push(['symptoms', tr('Symptoms')]);
-    if (Analytics.findNotes(state.dailyCore, '').length > 0) tabs.push(['notes', tr('Notes')]);
+    var hasNotes = Analytics.findNotes(state.dailyCore, '').length > 0 ||
+      state.dailyLog.some(function (l) { return Number(l.value) > 0 && Boolean(l.detail) && String(l.detail).trim() !== ''; });
+    if (hasNotes) {
+      tabs.push(['notes', tr('Notes')]);
+    }
     if (!tabs.some(function (t) { return t[0] === state.statsSubtab; })) state.statsSubtab = 'overview';
 
     var hasHidden = state.configItems.some(function (v) { return !v.active; });
@@ -64,25 +68,49 @@
 
   /** Average, trend and months of everything that is a number: sleep, resting heart rate, steps, hours... */
   function renderStatsNumbers(range, allDates) {
-    var report = Analytics.computeNumbersReport(range.dates, range.prevDates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+    var report = Analytics.computeNumbersReport(range.dates, range.prevDates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     var cards = report.rows.filter(function (r) { return r.id !== 'mood'; }).map(function (r) {
       var diff = r.prevAvg !== null ? r.avg - r.prevAvg : null;
       var small = diff !== null && Math.abs(diff) < Math.max(0.05, r.avg * 0.005);
+      var countsMeta = tr('This week') + ': ' + trn(r.weekCount, '{n} day', '{n} days') +
+        (state.statsPeriod !== 'all' ? ' · ' + tr('Total') + ': ' + trn(r.totalCount, '{n} day', '{n} days') : '');
       return (
         '<section class="card"><div class="card-header keep-row"><div><h3 class="card-title">' + esc(r.name) + '</h3>' +
         '<div class="card-subtitle">' + esc(range.label) + ' · ' + trn(r.count, '{n} day', '{n} days') + '</div></div>' +
         '<div class="number-now"><strong>' + withUnit(r.avg, r.unit) + '</strong><small>' +
         (diff === null ? tr('average') : small ? tr('same as before') : (diff > 0 ? '▲ ' : '▼ ') + tr('{diff} vs before', { diff: withUnit(Math.abs(diff), r.unit) })) + '</small></div></div>' +
         (r.count > 1 ? chartWrap(Charts.renderNumberTrendSvg(r.series, r.unit, isPhone()), 'num:' + r.id) : '') +
-        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + '</div>' +
+        '<div class="card-subtitle">' + tr('From {min} to {max}', { min: withUnit(r.min, r.unit), max: withUnit(r.max, r.unit) }) + ' · ' + countsMeta + '</div>' +
         (r.goal ? '<div class="card-subtitle">' + tr('Goal') + ': ' + goalText(getItemById(r.id), r.goal) + ' · <strong>' + trn(r.goalDays, '{n} day out of {total}', '{n} days out of {total}', { total: r.count }) + '</strong></div>' : '') +
         (r.id === 'sleep' ? renderSleepTable(range) : '') +
         '</section>'
       );
     }).join('');
 
+    var boolMetricItems = Analytics.getFilteredItems(state.configItems, { block: 'metrics', includeHidden: state.statsIncludeHidden, includeChildren: false })
+      .filter(function (v) { return v.input_type === 'boolean'; });
+    var boolMetrics = boolMetricItems.length === 0 ? [] : (function () {
+      var tracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
+      return boolMetricItems.map(function (item) {
+        return Analytics.computeItemSummary(item, range.dates, state.today, state.coreMap, state.logMap, tracked);
+      });
+    })();
+    var boolCard = boolMetrics.length === 0 ? '' :
+      '<section class="card"><h3 class="card-title">' + tr('Other numbers') + '</h3>' +
+      '<div class="card-subtitle" style="margin-bottom:8px;">' + esc(range.label) + '</div>' +
+      boolMetrics.map(function (m) {
+        return (
+          '<div class="activity-line"><div><strong>' + esc(m.name) + '</strong><small>' +
+          tr('{n}× this week', { n: m.weekCount }) +
+          (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: m.totalCount }) : '') +
+          (m.daysSince !== null ? ' · ' + tr('last: {when}', { when: formatDaysAgo(m.daysSince) }) : '') +
+          '</small></div><span><strong>' + m.periodCount + '×</strong></span></div>'
+        );
+      }).join('') +
+      '</section>';
+
     return (
-      (cards || '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>') +
+      ((cards || boolCard) ? cards + boolCard : '<section class="card"><div class="empty-chart-box">' + tr('No sleep or other numbers in this period.') + '</div></section>') +
       renderMonthsTable(allDates)
     );
   }
@@ -179,7 +207,9 @@
 
     var kpis =
       '<div class="kpi-row">' +
-      '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Days with {name}', { name: name }) + '</div><div class="kpi-val" style="color:var(--orange);">' + rep.episodeCount + ' <span style="font-size:14px;color:var(--text-muted);">' + tr('of {total}', { total: rep.compiledCount }) + ' (' + rep.episodePct + '%)</span></div><div class="kpi-sub">' +
+      tr('{n}× this week', { n: rep.weekCount }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: rep.totalCount }) : '') +
+      (rep.daysSince !== null ? ' · ' + tr('last: {when}', { when: formatDaysAgo(rep.daysSince) }) : '') + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Other days') + '</div><div class="kpi-val" style="color:var(--positive);">' + rep.calmDaysCount + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Most frequent time of day') + '</div><div class="kpi-val">' + (rep.peakTimeOfDay ? esc(tr(rep.peakTimeOfDay.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakTimeOfDay ? tr('{pct}% of timed episodes', { pct: rep.peakTimeOfDay.pct }) : rep.timeOfDay.some(function (t) { return t.count > 0; }) ? tr('Not clear yet') : tr('Use Morning/Afternoon/Evening')) + '</div></div>' +
       '<div class="kpi-box"><div class="kpi-label">' + tr('Most sensitive day') + '</div><div class="kpi-val">' + (rep.peakWeekday ? esc(tr(rep.peakWeekday.label)) : '—') + '</div><div class="kpi-sub">' + (rep.peakWeekday ? trn(rep.peakWeekday.episodeCount, '{n} episode ({pct}%)', '{n} episodes ({pct}%)', { pct: rep.peakWeekday.episodePct }) : tr('Not clear yet')) + '</div></div>' +
@@ -487,13 +517,22 @@
     var goalsHtml = goalLines.join('');
 
     var activitiesHtml = limitRows('activities', actRes.activities.map(function (a) {
+      var hasDet = itemHasAnyDetails(a.item, state.statsIncludeHidden);
+      var countSub = a.isAvoid
+        ? tr('{n}× this week', { n: a.weekSlips }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: a.totalSlips }) : '')
+        : tr('{n}× this week', { n: a.weekCount }) + (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: a.totalCount }) : '') +
+          (a.daysSince !== null && a.daysSince >= 2 ? ' · ' + tr('last: {when}', { when: formatDaysAgo(a.daysSince) }) : '');
+      var mainSub = a.isAvoid
+        ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
+        : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+        : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak });
       return (
         '<div class="activity-line">' +
-        '<div><strong>' + esc(a.name) + '</strong><small>' + (a.isAvoid
-          ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-          : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
-          : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak })) +
-        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small></div>' +
+        '<div><div class="activity-title-row"><strong>' + esc(a.name) + '</strong>' +
+        (hasDet ? '<button type="button" class="inline-detail-btn" data-action="open-item-details" data-id="' + esc(a.item_id) + '">' + tr('Details') + ' ›</button>' : '') +
+        '</div><small>' + mainSub +
+        (Analytics.isPaused(a.item, state.today) ? ' · ' + tr('on pause') : '') + '</small>' +
+        '<small class="activity-counts">' + countSub + '</small></div>' +
         '<div class="strength" role="img" aria-label="' + tr('Strength {n} out of 100', { n: a.strength }) + '"><div class="strength-bar"><i style="width:' + a.strength + '%"></i></div><small>' + a.strength + '</small></div>' +
         '<span><strong>' + a.count + '×</strong> ' + a.pct + '%</span>' +
         '</div>'
@@ -518,9 +557,12 @@
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
         often.items.slice(0, 8).map(function (it) {
           var cls = it.block === 'habits' && !Analytics.isAvoid(it.item) ? 'positive' : 'warn';
-          return '<span class="pill-badge ' + cls + '">' + esc(it.name) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
+          var lbl = it.parentName ? it.name + ' (' + it.parentName + ')' : it.name;
+          return '<span class="pill-badge ' + cls + '">' + esc(lbl) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
         }).join('') +
         '</div>';
+
+    var detailsCard = renderItemDetailsCard(range);
 
     var moreCharts = Boolean(prefs.moodMore);
     // Whoever rates few of the days came for the habits.
@@ -537,7 +579,7 @@
       '</div>';
     var html =
       renderSummaryCard(range, actRes, hasMood) +
-      (habitsFirst ? habitsRow + timelineCard : timelineCard + habitsRow);
+      (habitsFirst ? habitsRow + detailsCard + timelineCard : timelineCard + habitsRow + detailsCard);
     if (!hasMood) return html;
     html +=
       (counts.hasEnoughData
@@ -679,7 +721,7 @@
       return Math.abs(diff) < 0.05 ? tr('same as before') : tr('{diff} vs last week', { diff: (diff > 0 ? '+' : '−') + toText(Math.abs(diff)) });
     }
     function reportOf(monday) {
-      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden);
+      return Analytics.computeWeeklyReport(monday, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
     }
     var weekly = reportOf(state.reportWeekMonday);
     // On a Monday the week has just begun: the one that is over is what there is to look at.
@@ -694,8 +736,33 @@
       (weekly.avgMood === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average mood') + '</div><div class="kpi-val">' + num(weekly.avgMood, 1) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaMood, function (v) { return num(v, 1); }) + '</div></div>') +
       (weekly.avgSleep === null ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Average sleep') + '</div><div class="kpi-val">' + formatDuration(weekly.avgSleep) + '</div><div class="kpi-sub">' + versusLastWeek(weekly.deltaSleep, formatDuration) + '</div></div>') +
       (!weekly.tracksSymptoms ? '' : '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val">' + weekly.symptomFreeDays + '<small> ' + tr('of {total}', { total: weekly.compiledDays }) + '</small></div><div class="kpi-sub">' + trn(weekly.daysWithSymptoms, '{n} day with symptoms', '{n} days with symptoms') + '</div></div>');
+    var allWeekRows = [];
+    weekly.allHabits.forEach(function (h) {
+      var val = h.isAvoid
+        ? (h.slips > 0 ? tr('{n}×', { n: h.slips }) : '0×') + (h.count > 0 ? ' · ' + trn(h.count, '{n} without', '{n} without') : '')
+        : h.goal ? h.count + '/' + h.goal : h.count + '×';
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(h.name) + '</span><strong>' + esc(val) + '</strong></div>');
+    });
+    weekly.allSymptoms.forEach(function (s) {
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(s.name) + '</span><strong>' + s.count + '×</strong></div>');
+    });
+    weekly.allMetrics.forEach(function (m) {
+      var mVal = m.input_type === 'number'
+        ? trn(m.count, '{n} day', '{n} days') + (m.avg !== null ? ' (' + tr('avg') + ' ' + withUnit(m.avg, m.unit) + ')' : '')
+        : m.count + '×';
+      allWeekRows.push('<div class="week-item-line"><span>' + esc(m.name) + '</span><strong>' + esc(mVal) + '</strong></div>');
+    });
+    var weekAllOpen = Boolean(state.expanded.weekAll);
+    var allWeekSection = allWeekRows.length === 0 ? '' :
+      '<div class="week-all-wrap">' +
+      '<button type="button" class="btn btn-sm show-more" data-action="toggle-more" data-key="weekAll" aria-expanded="' + weekAllOpen + '">' +
+      (weekAllOpen ? tr('Show less') : tr('All items this week ({n})', { n: allWeekRows.length })) +
+      '</button>' +
+      (weekAllOpen ? '<div class="week-all-list">' + allWeekRows.join('') + '</div>' : '') +
+      '</div>';
+
     var weeklyBody = !weekly.hasEnoughData
-      ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.'))
+      ? renderEmptyBanner(weekly.missingDays, tr('Log at least 2 days this week to get the weekly report.')) + allWeekSection
       : (boxes ? '<div class="kpi-row">' + boxes + '</div>' : '') +
         '<div class="card-subtitle"><strong>' + tr('Top 3 habits') + ':</strong> ' +
         (weekly.topHabits.length > 0 ? weekly.topHabits.map(function (h) { return esc(h.name) + ' (' + h.count + '×)'; }).join(', ') : tr('None')) +
@@ -707,7 +774,8 @@
         (weekly.topSymptoms.length > 0
           ? '<div class="card-subtitle"><strong>' + tr('Most frequent symptoms') + ':</strong> ' +
             weekly.topSymptoms.map(function (s) { return esc(s.name) + ' (' + s.count + '×)'; }).join(', ') + '</div>'
-          : '');
+          : '') +
+        allWeekSection;
 
     return (
       '<section class="card">' +
@@ -723,20 +791,203 @@
     );
   }
 
+  /** The item currently shown in the Details card (preferring a habit with details). */
+  function getDetailsItem() {
+    var list = Analytics.getFilteredItems(state.configItems, {
+      includeHidden: state.statsIncludeHidden,
+      includeChildren: false
+    }).filter(function (v) { return itemHasAnyDetails(v, state.statsIncludeHidden); });
+    if (list.length === 0) return { list: [], chosen: null };
+    var chosen = list.filter(function (v) { return v.item_id === state.detailsItemId; })[0];
+    if (!chosen) {
+      chosen = list.filter(function (v) { return v.block === 'habits'; })[0] || list[0];
+    }
+    return { list: list, chosen: chosen };
+  }
+
+  /** Filtered chronological entries of the chosen detailed item. */
+  function renderDetailsEntriesList(repArg) {
+    var rep = repArg;
+    if (!rep) {
+      var pick = getDetailsItem();
+      if (!pick.chosen) return '';
+      var allDates = Analytics.datesWithData(state.coreMap, state.logMap);
+      var range = Analytics.resolveDateRange(state.statsPeriod, state.today, state.gridMonthYM, allDates);
+      var past = range.dates.filter(function (d) { return d <= state.today; });
+      if (past.length > 0) range = Object.assign({}, range, { dates: past });
+      rep = Analytics.computeItemDetailsReport(
+        pick.chosen.item_id, range.dates, state.today, state.configItems,
+        state.coreMap, state.logMap, state.detailMap, state.statsIncludeHidden
+      );
+    }
+    if (!rep) return '';
+    var list = state.detailsScope === 'period' && state.statsPeriod !== 'all' ? rep.entries : rep.allEntries;
+    var q = state.detailsQuery.trim();
+    if (q) {
+      list = list.filter(function (e) {
+        var text = e.detail + ' ' + e.tags.map(function (t) { return t.name; }).join(' ');
+        return Analytics.hasWords(text, q);
+      });
+    }
+    if (list.length === 0) return '<div class="card-subtitle">' + (q ? tr('No detail with these words.') : tr('No details logged yet.')) + '</div>';
+    return limitRows('detailEntries', list.map(function (e) {
+      var mood = e.mood !== null ? Seed.MOOD_BY_VALUE[e.mood] : null;
+      var tagsHtml = e.tags.length > 0
+        ? '<span class="detail-entry-tags">' + e.tags.map(function (t) { return '<span class="pill-badge accent">' + esc(t.name) + '</span>'; }).join('') + '</span>'
+        : '';
+      return (
+        '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(e.date) + '">' +
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(e.date)) + '</small>' +
+        tagsHtml +
+        (e.detail ? '<span>' + esc(e.detail) + '</span>' : '') +
+        '</button>'
+      );
+    }), rep.children.length > 0 && !q ? 0 : 6);
+  }
+
+  /** Card showing counts, recency ("days since last time") and entry log for any item with details. */
+  function renderItemDetailsCard(range) {
+    var pick = getDetailsItem();
+    if (!pick.chosen) return '';
+    var chosen = pick.chosen;
+    var rep = Analytics.computeItemDetailsReport(
+      chosen.item_id, range.dates, state.today, state.configItems,
+      state.coreMap, state.logMap, state.detailMap, state.statsIncludeHidden
+    );
+    if (!rep) return '';
+
+    var picker = pick.list.length > 1
+      ? '<select class="select-input select-sm" id="details-item-select" aria-label="' + tr('Item') + '">' +
+        pick.list.map(function (v) {
+          return '<option value="' + esc(v.item_id) + '"' + (v.item_id === chosen.item_id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+        }).join('') + '</select>'
+      : '';
+
+    var s = rep.summary;
+    var wkNum = s.isAvoid ? s.weekSlips : s.weekCount;
+    var perNum = s.isAvoid ? s.periodSlips : s.periodCount;
+    var totNum = s.isAvoid ? s.totalSlips : s.totalCount;
+    var kpis =
+      '<div class="kpi-row' + (state.statsPeriod !== 'all' ? ' kpi-4' : '') + '">' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('This week') + '</div><div class="kpi-val">' + wkNum + '×</div>' +
+      (chosen.weekly_goal ? '<div class="kpi-sub">' + tr('goal {n}× a week', { n: esc(chosen.weekly_goal) }) + '</div>' : '') + '</div>' +
+      (state.statsPeriod !== 'all'
+        ? '<div class="kpi-box"><div class="kpi-label">' + esc(range.label) + '</div><div class="kpi-val">' + perNum + '×</div>' +
+          (!s.isAvoid ? '<div class="kpi-sub">' + s.periodPct + '%</div>' : '') + '</div>'
+        : '') +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Total') + '</div><div class="kpi-val">' + totNum + '×</div>' +
+      '<div class="kpi-sub">' + [
+        state.statsPeriod === 'all' && !s.isAvoid ? s.totalPct + '%' : '',
+        totNum >= 3 && s.avgGapDays !== null ? tr('every ~{n} days', { n: num(s.avgGapDays, 1) }) : ''
+      ].filter(Boolean).join(' · ') + '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">' + tr('Last time') + '</div><div class="kpi-val">' + esc(formatDaysAgo(s.daysSince)) + '</div>' +
+      (s.lastDate && s.daysSince >= 2 ? '<div class="kpi-sub">' + esc(formatShortDate(s.lastDate)) + '</div>' : '') + '</div>' +
+      '</div>';
+
+    var childrenHtml = '';
+    if (rep.children.length > 0) {
+      var sorted = rep.children.slice().sort(function (a, b) {
+        if (state.detailsSort === 'frequency') {
+          if (b.periodCount !== a.periodCount) return b.periodCount - a.periodCount;
+          if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+          return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+        }
+        // Recency: longest since last time first; never logged at the end.
+        if ((a.daysSince === null) !== (b.daysSince === null)) return a.daysSince === null ? 1 : -1;
+        if (a.daysSince !== null && b.daysSince !== a.daysSince) return b.daysSince - a.daysSince;
+        return (Number(a.item.order) || 0) - (Number(b.item.order) || 0);
+      });
+
+      var childRows = sorted.map(function (c) {
+        var overdue = c.daysSince !== null && c.totalCount >= 3 && c.avgGapDays !== null && c.daysSince > c.avgGapDays * 1.5;
+        var meta = [
+          tr('{n}× this week', { n: c.weekCount }),
+          tr('{n} total', { n: c.totalCount })
+        ];
+        if (c.totalCount > 0 && rep.parentTotalCount > 0) {
+          meta.push(tr('{pct}% of {name}', { pct: c.shareOfParentTotalPct, name: chosen.name }));
+        }
+        if (c.totalCount >= 3 && c.avgGapDays !== null) {
+          meta.push(tr('every ~{n} days', { n: num(c.avgGapDays, 1) }));
+        }
+        if (c.moodCount >= 3 && c.avgMood !== null) {
+          meta.push(tr('mood {n}', { n: num(c.avgMood, 1) }));
+        }
+        return (
+          '<div class="detail-stat-row">' +
+          '<div class="detail-stat-main"><strong>' + esc(c.name) + (c.active ? '' : ' (' + tr('hidden') + ')') + '</strong>' +
+          '<small>' + esc(meta.join(' · ')) + '</small></div>' +
+          '<div class="detail-stat-right">' +
+          '<span class="pill-badge' + (overdue ? ' warn' : c.daysSince === 0 ? ' positive' : '') + '">' + esc(formatDaysAgo(c.daysSince)) +
+          (c.lastDate && c.daysSince >= 2 ? ' · ' + esc(formatShortDate(c.lastDate)) : '') + '</span>' +
+          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 && rep.parentPeriodCount > 0 ? ' (' + c.shareOfParentPct + '%)' : '') + '</small>' : '') +
+          '</div>' +
+          '</div>'
+        );
+      });
+
+      childrenHtml =
+        '<div class="details-subhead">' +
+        '<h4 class="sub-heading">' + esc(chosen.detail_prompt || tr('Details')) + '</h4>' +
+        '<div class="toolbar-group">' +
+        '<button type="button" class="btn btn-sm' + (state.detailsSort === 'recency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="recency" aria-pressed="' + (state.detailsSort === 'recency') + '">' + tr('Longest since last time') + '</button>' +
+        '<button type="button" class="btn btn-sm' + (state.detailsSort === 'frequency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="frequency" aria-pressed="' + (state.detailsSort === 'frequency') + '">' + tr('Most frequent') + '</button>' +
+        '</div></div>' +
+        limitRows('detailKids', childRows, 8);
+    }
+
+    var entriesHtml = '';
+    if (rep.allEntries.length > 0) {
+      var showScope = state.statsPeriod !== 'all' && rep.allEntries.length !== rep.entries.length;
+      var activeList = state.detailsScope === 'period' && state.statsPeriod !== 'all' ? rep.entries : rep.allEntries;
+      entriesHtml =
+        '<div class="details-subhead">' +
+        '<h4 class="sub-heading">' + tr('Logged details') + '</h4>' +
+        (showScope
+          ? '<div class="toolbar-group">' +
+            '<button type="button" class="btn btn-sm' + (state.detailsScope === 'all' ? ' btn-primary' : '') + '" data-action="details-scope" data-scope="all" aria-pressed="' + (state.detailsScope === 'all') + '">' + tr('All ({n})', { n: rep.allEntries.length }) + '</button>' +
+            '<button type="button" class="btn btn-sm' + (state.detailsScope === 'period' ? ' btn-primary' : '') + '" data-action="details-scope" data-scope="period" aria-pressed="' + (state.detailsScope === 'period') + '">' + tr('Period ({n})', { n: rep.entries.length }) + '</button>' +
+            '</div>'
+          : '') +
+        '</div>' +
+        ((rep.children.length === 0 || state.expanded.detailEntries) && activeList.length > 5 || state.detailsQuery
+          ? '<input type="search" class="text-input" id="details-search" value="' + esc(state.detailsQuery) + '" placeholder="' + tr('Search details') + '" aria-label="' + tr('Search details') + '" style="margin-bottom:8px;" />'
+          : '') +
+        '<div id="details-entries-list">' + renderDetailsEntriesList(rep) + '</div>';
+    } else if (rep.children.length === 0) {
+      entriesHtml = '<div class="card-subtitle">' + tr('No details logged yet.') + '</div>';
+    }
+
+    return (
+      '<section class="card" id="item-details-card">' +
+      '<div class="card-header"><div><h3 class="card-title">' + tr('Details: {name}', { name: esc(chosen.name) }) + '</h3>' +
+      '<div class="card-subtitle">' + esc(range.label) + (chosen.detail_prompt ? ' · ' + esc(chosen.detail_prompt) : '') + '</div></div>' + picker + '</div>' +
+      kpis +
+      childrenHtml +
+      entriesHtml +
+      '</section>'
+    );
+  }
+
   function renderSymptomReport(range) {
     var symRep = Analytics.computeSymptomsReport(range.dates, state.configItems, state.coreMap, state.logMap, state.statsIncludeHidden, state.today);
+    var shownRows = symRep.breakdown.filter(function (row) { return row.daysCount > 0 || row.totalCount > 0; });
     var symBody = !symRep.hasEnoughData
       ? renderEmptyBanner(symRep.missingDays)
       : '<div class="kpi-row">' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Symptom-free days') + '</div><div class="kpi-val" style="color:var(--positive);">' + symRep.symptomFreeDays + ' (' + symRep.symptomFreePct + '%)</div></div>' +
         '<div class="kpi-box"><div class="kpi-label">' + tr('Days logged in the period') + '</div><div class="kpi-val">' + symRep.compiledCount + '</div></div>' +
         '</div>' +
-        (symRep.breakdown.every(function (row) { return row.daysCount === 0; }) ? '' :
+        (shownRows.length === 0 ? '' :
         '<div style="overflow-x:auto;"><table class="data-table sym-table"><thead><tr><th>' + tr('Symptom') + '</th><th>' + tr('Trend') + '</th><th>' + tr('Days') + '</th><th>%</th><th>' + tr('Average intensity') + '</th></tr></thead><tbody>' +
-        symRep.breakdown.filter(function (row) { return row.daysCount > 0; }).map(function (row) {
+        shownRows.map(function (row) {
           var prefix = row.parent_id ? '↳ ' : '';
+          var wkTot = tr('{n}× this week', { n: row.weekCount }) +
+            (state.statsPeriod !== 'all' ? ' · ' + tr('{n} total', { n: row.totalCount }) : '');
           return (
-            '<tr><td>' + esc(prefix + row.name) + (isScale(row.item) ? '<small class="phone-only">' + tr('intensity') + ' ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name, Analytics.scaleMax(row.item)) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
+            '<tr><td>' + esc(prefix + row.name) +
+            '<small class="sym-meta-sub">' + esc(wkTot) + '</small>' +
+            (isScale(row.item) ? '<small class="phone-only">' + tr('intensity') + ' ' + formatIntensity(row) + '</small>' : '') + '</td><td>' + Charts.renderSymptomTrendSvg(row.series, row.name, Analytics.scaleMax(row.item)) + '</td><td>' + row.daysCount + '</td><td>' + row.pct + '%</td><td>' +
             formatIntensity(row) +
             '</td></tr>'
           );
@@ -773,22 +1024,34 @@
     );
   }
 
-  /** The notes of every day, not only of the chosen period: looking for one matters more than when it was. */
+  /** The notes and item text details of every day, newest first. */
   function renderNotesList() {
-    var found = Analytics.findNotes(state.dailyCore, state.noteQuery);
+    var notes = Analytics.findNotes(state.dailyCore, state.noteQuery).map(function (n) {
+      return { date: n.date, mood: n.mood, text: n.note, label: '' };
+    });
+    var details = Analytics.findItemDetails(state.dailyLog, state.configItems, state.coreMap, state.noteQuery).map(function (d) {
+      return { date: d.date, mood: d.mood, text: d.detail, label: d.name };
+    });
+    var found = notes.concat(details).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      if (Boolean(a.label) !== Boolean(b.label)) return a.label ? 1 : -1;
+      return a.label.localeCompare(b.label);
+    });
     if (found.length === 0) return '<div class="card-subtitle">' + tr('No note with these words.') + '</div>';
     return limitRows('notes', found.map(function (n) {
       var mood = Seed.MOOD_BY_VALUE[n.mood];
       return (
         '<button type="button" class="note-line" data-action="open-day" data-date="' + esc(n.date) + '">' +
-        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) + '</small>' +
-        '<span>' + esc(n.note) + '</span></button>'
+        '<small><i' + (mood ? ' style="background:' + mood.color + '"' : '') + '></i>' + esc(formatDisplayDate(n.date)) +
+        (n.label ? ' <span class="pill-badge accent">' + esc(n.label) + '</span>' : '') + '</small>' +
+        '<span>' + esc(n.text) + '</span></button>'
       );
     }), 8);
   }
 
   function renderNotesCard() {
-    var total = Analytics.findNotes(state.dailyCore, '').length;
+    var total = Analytics.findNotes(state.dailyCore, '').length +
+      Analytics.findItemDetails(state.dailyLog, state.configItems, state.coreMap, '').length;
     if (total === 0) return '';
     return (
       '<section class="card"><div class="card-header"><div><h3 class="card-title">' + tr('Notes') + '</h3>' +
