@@ -153,3 +153,80 @@ test('Habit text details ("What?"): live save, Stats Details log, and Notes sear
   await expect(page.locator('#note-list .note-line')).toHaveCount(1);
   await check(page, 'stats notes with item text details');
 });
+
+test('Month view edits habit/metric details inline, Export Notes toggle detects item details, and Apple Health imports cleanly', async ({ page }) => {
+  await start(page);
+  const d0 = await daysAgo(page, 0);
+  const d1 = await daysAgo(page, 1);
+  await restore(page, {
+    configItems: [
+      { item_id: 'hab_friends', name: 'Call friends', block: 'habits', input_type: 'boolean', active: true, order: 1, polarity: 'positive', detail_mode: 'both', detail_prompt: 'Who and what?' },
+      { item_id: 'hab_f1', name: 'Alex', block: 'habits', input_type: 'boolean', active: true, order: 2, polarity: 'positive', parent_id: 'hab_friends' },
+      { item_id: 'met_water', name: 'Water', block: 'metrics', input_type: 'number', active: true, order: 1, polarity: 'positive', detail_mode: 'note', detail_prompt: 'Brand?' }
+    ],
+    dailyCore: [
+      { date: d1, mood: 4, sleep_hours: 8 },
+      { date: d0, mood: 4 }
+    ],
+    dailyLog: []
+  });
+
+  // 1. Month view: edit habit with both named options and text detail on yesterday.
+  await go(page, 'month');
+  await page.locator('#grid-block-filter').selectOption('all');
+  await page.locator('.grid-cell-btn[data-id=hab_friends][data-date="' + d1 + '"]').click();
+  await expect(page.locator('.modal-card')).toContainText('Call friends');
+  await page.locator('.modal-card [data-action=cell-set-val][data-val="1"]').click();
+  await page.locator('.modal-card [data-action=toggle-subtheme][data-id=hab_f1]').click();
+  await page.locator('.modal-card [data-item-detail=hab_friends]').fill('Long catch-up');
+  await check(page, 'month cell detail modal');
+  await page.locator('.modal-card [data-action=close-modal]').first().click();
+  await expect(page.locator('.grid-cell-btn[data-id=hab_friends][data-date="' + d1 + '"]')).toHaveClass(/has-detail/);
+
+  // 2. Month view: edit number metric + text detail in #grid-number-form.
+  await page.locator('.grid-cell-btn[data-id=met_water][data-date="' + d1 + '"]').click();
+  await page.locator('#grid-number-input').fill('2.5');
+  await page.locator('#grid-number-detail').fill('Sparkling');
+  await page.locator('#grid-number-form [type=submit]').click();
+  await expect(page.locator('.grid-cell-btn[data-id=met_water][data-date="' + d1 + '"]')).toHaveClass(/has-detail/);
+
+  await page.reload();
+  const afterEdit = await saved(page);
+  expect(afterEdit.dailyLog.find((l) => l.date === d1 && l.item_id === 'hab_friends').detail).toBe('Long catch-up');
+  expect(afterEdit.dailyLog.find((l) => l.date === d1 && l.item_id === 'hab_f1').value).toBe(1);
+  expect(afterEdit.dailyLog.find((l) => l.date === d1 && l.item_id === 'met_water')).toMatchObject({ value: 2.5, detail: 'Sparkling' });
+
+  // 3. Export dialog shows Notes checkbox even with zero dailyCore notes (only item text details).
+  await go(page, 'settings');
+  await page.locator('[data-action=export-all]').click();
+  await expect(page.locator('#export-notes')).toBeVisible();
+  await expect(page.locator('#export-notes')).toBeChecked();
+  await page.locator('.modal-card [data-action=close-modal]').click();
+
+  // 4. Apple Health XML import: imports sleep/steps/heart and keeps manually typed sleep (8h) on d1.
+  await page.locator('[data-action=toggle-more][data-key=olderData]').click();
+  const prevDay = await daysAgo(page, 2);
+  const appleXml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<HealthData locale="en_US">',
+    `<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="${prevDay} 23:00:00 +0100" endDate="${d1} 05:30:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>`,
+    `<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Apple Watch" startDate="${d1} 23:00:00 +0100" endDate="${d0} 06:30:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>`,
+    `<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Apple Watch" device="name:Apple Watch" startDate="${d0} 10:00:00 +0100" endDate="${d0} 10:20:00 +0100" value="7200"/>`,
+    `<Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" device="name:iPhone" startDate="${d0} 10:05:00 +0100" endDate="${d0} 10:20:00 +0100" value="5000"/>`,
+    `<Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Apple Watch" startDate="${d0} 08:00:00 +0100" endDate="${d0} 08:00:00 +0100" value="61"/>`,
+    '</HealthData>'
+  ].join('\n');
+  await page.locator('#import-apple-input').setInputFiles({
+    name: 'export.xml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(appleXml, 'utf8')
+  });
+  await expect.poll(async () => {
+    const db = await saved(page);
+    return db.dailyLog.find((l) => l.date === d0 && l.item_id === 'met_steps')?.value;
+  }).toBe(7.2);
+  const afterApple = await saved(page);
+  expect(afterApple.dailyCore.find((c) => c.date === d1).sleep_hours).toBe(8);
+  expect(afterApple.dailyCore.find((c) => c.date === d0).sleep_hours).toBe(7.5);
+  expect(afterApple.dailyLog.find((l) => l.date === d0 && l.item_id === 'met_heart').value).toBe(61);
+});

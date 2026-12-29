@@ -159,6 +159,62 @@
     });
   }
 
+  /** Reads Apple Health export.xml in 2 MB chunks so large iPhone exports never exhaust memory. Typed values stay. */
+  function importAppleHealth(file) {
+    var CHUNK = 2 * 1024 * 1024;
+    var parser = Analytics.createAppleHealthParser();
+    var decoder = new TextDecoder('utf-8');
+    var offset = 0;
+
+    function nextChunk() {
+      if (offset >= file.size) {
+        var tail = decoder.decode();
+        if (tail) parser.feed(tail);
+        return Promise.resolve(parser.finish());
+      }
+      var end = Math.min(file.size, offset + CHUNK);
+      var slice = file.slice(offset, end);
+      offset = end;
+      return slice.arrayBuffer().then(function (buf) {
+        parser.feed(decoder.decode(buf, { stream: true }));
+        return nextChunk();
+      });
+    }
+
+    nextChunk().then(function (parsed) {
+      if (parsed.error) {
+        window.alert(tr(parsed.error));
+        return;
+      }
+      leaveDemo();
+      var summary = Analytics.countAppleHealthImport(parsed.byDate, state.configItems, state.coreMap, state.logMap, state.today);
+      if (summary.days === 0) {
+        window.alert(tr('No sleep, steps or resting heart rate found in the file.'));
+        return;
+      }
+      var parts = [];
+      if (summary.sleepDays > 0) parts.push(trn(summary.sleepDays, '{n} night', '{n} nights'));
+      if (summary.stepDays > 0) parts.push(trn(summary.stepDays, '{n} day of steps', '{n} days of steps'));
+      if (summary.heartDays > 0) parts.push(trn(summary.heartDays, '{n} day of heart rate', '{n} days of heart rate'));
+      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
+          (parts.length > 0 ? ' ' + parts.join(', ') + '.' : '') + ' ' +
+          tr('{n} will change.', { n: summary.changed }) +
+          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))) return;
+      if (summary.itemsToAdd.length > 0) {
+        summary.itemsToAdd.forEach(function (id) {
+          var v = Seed.itemOf(id);
+          setItemActive(v, true);
+          state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+        });
+        localizeItems(state.configItems);
+        adapter.saveConfigItems(state.configItems);
+      }
+      reloadFrom(adapter.queueAutoValues(summary.toQueue));
+    }).catch(function (err) {
+      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+    });
+  }
+
   /** Daily totals of the Online Time Diary extension, as PC screen time. Typed values stay. */
   function importTimeDiary(file, what) {
     leaveDemo();

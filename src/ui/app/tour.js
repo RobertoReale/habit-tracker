@@ -13,7 +13,7 @@
     { tab: 'stats', target: '.stats-head', title: 'What goes with your better days',
       text: 'The charts start after a few days. “Impacts” compares the days with and without each habit.' },
     { tab: 'list', target: '#list-habits', title: 'Your list',
-      text: 'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).' }
+      text: 'Add, rename or hide items whenever you like, or turn on details (names, options, or a short question) in Edit. Backup, sync and this tour are in Settings (⚙).' }
   ];
 
   function isFirstRun() {

@@ -219,11 +219,12 @@
     }
     adapter.saveConfigItems(state.configItems);
     state.quickDetailFor = parent.item_id;
-    var ymd = state.selectedDate;
+    var ymd = form.getAttribute('data-date') || state.selectedDate;
     var patch = {};
     patch[same.item_id] = 1;
     if (Number((state.logMap[ymd] && state.logMap[ymd][parent.item_id]) || 0) <= 0) patch[parent.item_id] = 1;
     setLogValues(ymd, patch, parent.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    if (state.cellEdit) renderModal();
     var again = document.getElementById('quick-detail-input-' + parent.item_id);
     if (again) {
       again.value = '';

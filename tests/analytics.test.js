@@ -1400,3 +1400,60 @@ test('Item summary and weekly allMetrics match Numbers on today automatic steps 
   assert.equal(counts2.find(function (c) { return c.item_id === 'met_steps'; }).weekCount, 2);
   assert.equal(weekly2.allMetrics.find(function (m) { return m.item_id === 'met_steps'; }).count, 2);
 });
+
+test('Apple Health XML: sleep stages, overlapping intervals, nap filter, Watch vs iPhone steps, resting HR, and chunk boundaries', function () {
+  var xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<HealthData locale="it_IT">',
+    // Night 2026-01-14 -> 2026-01-15: InBed & Awake ignored, overlapping stages merged, 30m awake gap merged into one night (23:00-03:00 = 4h, 03:30-07:00 = 3.5h => 7.5h)
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-14 22:30:00 +0100" endDate="2026-01-15 07:15:00 +0100" value="HKCategoryValueSleepAnalysisInBed"/>',
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-14 23:00:00 +0100" endDate="2026-01-15 01:30:00 +0100" value="HKCategoryValueSleepAnalysisAsleepCore"/>',
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-15 01:00:00 +0100" endDate="2026-01-15 03:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepDeep"/>',
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-15 03:00:00 +0100" endDate="2026-01-15 03:30:00 +0100" value="HKCategoryValueSleepAnalysisAwake"/>',
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-15 03:30:00 +0100" endDate="2026-01-15 07:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepREM"/>',
+    // Second sleep app reporting the same night (shorter 6h) -> max wins, NOT summed!
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="AutoSleep" startDate="2026-01-15 00:00:00 +0100" endDate="2026-01-15 06:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleepUnspecified"/>',
+    // Afternoon nap (14:00-15:00, 1h < 3h) on 2026-01-16 -> ignored!
+    '<Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-16 14:00:00 +0100" endDate="2026-01-16 15:00:00 +0100" value="HKCategoryValueSleepAnalysisAsleep"/>',
+    // Steps on 2026-01-15: hour 09 has BOTH Watch (2500+1500=4000) and iPhone (3200) -> Watch wins (4000). Hour 14 has ONLY iPhone (2150) -> iPhone counts! Total = 6150 -> 6.15
+    '<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Roberto&apos;s Apple Watch" device="&lt;&lt;HKDevice&gt;, name:Apple Watch&gt;" startDate="2026-01-15 09:05:00 +0100" endDate="2026-01-15 09:20:00 +0100" value="2500"/>',
+    '<Record type="HKQuantityTypeIdentifierStepCount" sourceName="Roberto&apos;s Apple Watch" device="&lt;&lt;HKDevice&gt;, name:Apple Watch&gt;" startDate="2026-01-15 09:30:00 +0100" endDate="2026-01-15 09:45:00 +0100" value="1500"/>',
+    '<Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" device="&lt;&lt;HKDevice&gt;, name:iPhone&gt;" startDate="2026-01-15 09:10:00 +0100" endDate="2026-01-15 09:40:00 +0100" value="3200"/>',
+    '<Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone" device="&lt;&lt;HKDevice&gt;, name:iPhone&gt;" startDate="2026-01-15 14:10:00 +0100" endDate="2026-01-15 14:35:00 +0100" value="2150"><MetadataEntry key="k" value="v"/></Record>',
+    // Resting HR on 2026-01-15: average of 57 and 60 -> 59 bpm
+    '<Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-15 08:00:00 +0100" endDate="2026-01-15 08:00:00 +0100" value="57"/>',
+    '<Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Roberto&apos;s Apple Watch" startDate="2026-01-15 18:00:00 +0100" endDate="2026-01-15 18:00:00 +0100" value="60"/>',
+    // Unrelated record type ignored
+    '<Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Apple Watch" startDate="2026-01-15 12:00:00 +0100" endDate="2026-01-15 12:00:00 +0100" value="140"/>',
+    '</HealthData>'
+  ].join('\n');
+
+  var whole = analytics.parseAppleHealthXml(xml);
+  assert.equal(whole.error, '');
+  assert.deepEqual(whole.dates, ['2026-01-15']);
+  assert.equal(whole.byDate['2026-01-15'].sleep_hours, 7.5);
+  assert.equal(whole.byDate['2026-01-15']['item:met_steps'], 6.15);
+  assert.equal(whole.byDate['2026-01-15']['item:met_heart'], 59);
+  assert.equal(whole.byDate['2026-01-16'], undefined, 'daytime nap excluded');
+
+  // Chunked streaming in tiny 37-char slices splitting mid-tag produces identical output.
+  var stream = analytics.createAppleHealthParser();
+  for (var i = 0; i < xml.length; i += 37) stream.feed(xml.slice(i, i + 37));
+  assert.deepEqual(stream.finish(), whole);
+
+  // Error handling for non-Apple-Health and empty files.
+  assert.match(analytics.parseAppleHealthXml('<html>not health</html>').error, /Apple Health/);
+  assert.match(analytics.parseAppleHealthXml('<HealthData locale="en_US"></HealthData>').error, /No sleep/);
+
+  // countAppleHealthImport respects hidden items, future dates, missing itemsToAdd, and preserves typed values.
+  var cfg = [{ item_id: 'met_heart', name: 'Resting heart rate', block: 'metrics', input_type: 'number', active: false, order: 1 }];
+  var coreMap = { '2026-01-15': { date: '2026-01-15', sleep_hours: 8 } };
+  var withFuture = Object.assign({ '2026-01-20': { sleep_hours: 7 } }, whole.byDate);
+  var preview = analytics.countAppleHealthImport(withFuture, cfg, coreMap, {}, '2026-01-16');
+  assert.deepEqual(preview.itemsToAdd, ['met_steps'], 'adds missing met_steps, respects hidden met_heart');
+  assert.equal(preview.days, 1);
+  assert.equal(preview.heartDays, 0);
+  assert.equal(preview.changed, 1, 'steps still change on 2026-01-15');
+  assert.equal(preview.kept, 1, 'manually typed sleep 8h is kept');
+  assert.equal(preview.toQueue['2026-01-20'], undefined, 'future date skipped');
+});

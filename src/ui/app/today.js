@@ -101,13 +101,13 @@
         kids.map(function (kid) {
           var kOn = Number(dayLog[kid.item_id] || 0) > 0;
           return (
-            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" aria-pressed="' + kOn + '">' +
+            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '" aria-pressed="' + kOn + '">' +
             (kOn ? '✓ ' : '') + esc(kid.name) +
             '</button>'
           );
         }).join('') +
         (adding
-          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '">' +
+          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '">' +
             '<input type="text" class="text-input quick-detail-input" id="quick-detail-input-' + esc(item.item_id) + '" maxlength="60" autocomplete="off" placeholder="' + tr('Add name or option') + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '" />' +
             '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
             (kids.length > 0 ? '<button type="button" class="btn btn-sm" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '">' + tr('Done') + '</button>' : '') +
@@ -117,7 +117,7 @@
     }
 
     var noteHtml = showNote
-      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
+      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
       : '';
 
     return (

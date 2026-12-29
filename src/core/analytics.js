@@ -2749,6 +2749,331 @@
     return t[0] === '[' || t[0] === '{' ? parseFitbitSleepJson(t) : parseFitbitSleepCsv(t);
   }
 
+  /* ================= APPLE HEALTH (export.xml) ================= */
+
+  var APPLE_ASLEEP = {
+    HKCategoryValueSleepAnalysisAsleep: true,
+    HKCategoryValueSleepAnalysisAsleepUnspecified: true,
+    HKCategoryValueSleepAnalysisAsleepCore: true,
+    HKCategoryValueSleepAnalysisAsleepDeep: true,
+    HKCategoryValueSleepAnalysisAsleepREM: true
+  };
+  var APPLE_MAX_GAP_MS = 90 * 60000;
+  var APPLE_NIGHT_MS = 3 * 3600000;
+  var RE_XML_RECORD = /<Record\b[^>]*>/g;
+  var RE_XML_TYPE = /\btype=["']([^"']*)["']/;
+  var RE_XML_START = /\bstartDate=["']([^"']*)["']/;
+  var RE_XML_END = /\bendDate=["']([^"']*)["']/;
+  var RE_XML_VAL = /\bvalue=["']([^"']*)["']/;
+  var RE_XML_SOURCE = /\bsourceName=["']([^"']*)["']/;
+  var RE_XML_DEVICE = /\bdevice=["']([^"']*)["']/;
+  var RE_APPLE_DATE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:\s*([+-])(\d{2}):?(\d{2})|Z)?/;
+
+  function decodeXmlText(raw) {
+    if (!raw || raw.indexOf('&') === -1) return raw || '';
+    return raw.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, function (ent) {
+      if (ent === '&amp;') return '&';
+      if (ent === '&lt;') return '<';
+      if (ent === '&gt;') return '>';
+      if (ent === '&quot;') return '"';
+      if (ent === '&apos;') return "'";
+      if (ent.indexOf('&#x') === 0 || ent.indexOf('&#X') === 0) return String.fromCharCode(parseInt(ent.slice(3, -1), 16));
+      return String.fromCharCode(parseInt(ent.slice(2, -1), 10));
+    });
+  }
+
+  /** Parses "2026-01-15 07:30:00 +0100" keeping both UTC ms and original local date/hour. */
+  function parseAppleDate(raw) {
+    var m = RE_APPLE_DATE.exec(String(raw || '').trim());
+    if (!m) return null;
+    var y = parseInt(m[1], 10);
+    var mo = parseInt(m[2], 10);
+    var d = parseInt(m[3], 10);
+    var hh = parseInt(m[4], 10);
+    var mm = parseInt(m[5], 10);
+    var ss = parseInt(m[6], 10);
+    var ymd = m[1] + '-' + m[2] + '-' + m[3];
+    if (!parseYMD(ymd) || hh > 23 || mm > 59 || ss > 59) return null;
+    var offMin = m[7] ? (m[7] === '+' ? 1 : -1) * (parseInt(m[8], 10) * 60 + parseInt(m[9], 10)) : 0;
+    return { ymd: ymd, hour: hh, ms: Date.UTC(y, mo - 1, d, hh, mm, ss) - offMin * 60000 };
+  }
+
+  function xmlAttr(tag, re) {
+    var m = re.exec(tag);
+    return m ? m[1] : '';
+  }
+
+  /**
+   * Streaming parser for Apple Health export.xml (handles huge files chunk by chunk in constant memory).
+   * Extracts sleep (merging overlapping stages, excluding InBed/Awake and daytime naps, matching NightMath),
+   * steps (deduplicating Watch vs iPhone per hour by source tier), and daily average resting heart rate.
+   */
+  function createAppleHealthParser() {
+    var carry = '';
+    var sawHealthData = false;
+    var sawRecord = false;
+    var sleepBySource = {};
+    var stepBuckets = {};
+    var heartBuckets = {};
+
+    function handleTag(tag) {
+      sawRecord = true;
+      var hasSleep = tag.indexOf('HKCategoryTypeIdentifierSleepAnalysis') !== -1;
+      var hasSteps = !hasSleep && tag.indexOf('HKQuantityTypeIdentifierStepCount') !== -1;
+      var hasHeart = !hasSleep && !hasSteps && tag.indexOf('HKQuantityTypeIdentifierRestingHeartRate') !== -1;
+      if (!hasSleep && !hasSteps && !hasHeart) return;
+
+      var type = xmlAttr(tag, RE_XML_TYPE);
+      if (type === 'HKCategoryTypeIdentifierSleepAnalysis') {
+        var val = xmlAttr(tag, RE_XML_VAL);
+        if (!APPLE_ASLEEP[val]) return;
+        var st = parseAppleDate(xmlAttr(tag, RE_XML_START));
+        var en = parseAppleDate(xmlAttr(tag, RE_XML_END));
+        if (!st || !en || !(en.ms > st.ms) || en.ms - st.ms > 24 * 3600000) return;
+        var src = decodeXmlText(xmlAttr(tag, RE_XML_SOURCE));
+        if (!sleepBySource[src]) sleepBySource[src] = [];
+        sleepBySource[src].push({ startMs: st.ms, endMs: en.ms, startHour: st.hour, endYmd: en.ymd });
+      } else if (type === 'HKQuantityTypeIdentifierStepCount') {
+        var count = Number(xmlAttr(tag, RE_XML_VAL));
+        if (!isFinite(count) || count <= 0 || count > 200000) return;
+        var sAt = parseAppleDate(xmlAttr(tag, RE_XML_START));
+        if (!sAt) return;
+        var sSrc = decodeXmlText(xmlAttr(tag, RE_XML_SOURCE));
+        var sDev = decodeXmlText(xmlAttr(tag, RE_XML_DEVICE));
+        var hint = (sDev + ' ' + sSrc).toLowerCase();
+        var tier = /watch|garmin|fitbit|whoop|oura|polar|suunto|coros|band/.test(hint) ? 2 : /iphone|phone/.test(hint) ? 1 : 0;
+        var dayB = stepBuckets[sAt.ymd] || (stepBuckets[sAt.ymd] = {});
+        var hrB = dayB[sAt.hour] || (dayB[sAt.hour] = {});
+        var key = tier + '|' + sSrc;
+        hrB[key] = (hrB[key] || 0) + count;
+      } else if (type === 'HKQuantityTypeIdentifierRestingHeartRate') {
+        var bpm = Number(xmlAttr(tag, RE_XML_VAL));
+        if (!isFinite(bpm) || bpm < 25 || bpm > 200) return;
+        var hAt = parseAppleDate(xmlAttr(tag, RE_XML_END)) || parseAppleDate(xmlAttr(tag, RE_XML_START));
+        if (!hAt) return;
+        var hb = heartBuckets[hAt.ymd] || (heartBuckets[hAt.ymd] = { sum: 0, count: 0 });
+        hb.sum += bpm;
+        hb.count += 1;
+      }
+    }
+
+    function scan(text) {
+      RE_XML_RECORD.lastIndex = 0;
+      var m;
+      while ((m = RE_XML_RECORD.exec(text)) !== null) {
+        handleTag(m[0]);
+      }
+    }
+
+    function feed(chunk) {
+      var buf = carry + String(chunk || '');
+      if (!sawHealthData && /<HealthData\b/i.test(buf)) sawHealthData = true;
+      var lastLt = buf.lastIndexOf('<');
+      if (lastLt !== -1 && buf.indexOf('>', lastLt) === -1 && buf.length - lastLt < 16384) {
+        carry = buf.slice(lastLt);
+        buf = buf.slice(0, lastLt);
+      } else {
+        carry = '';
+      }
+      scan(buf);
+    }
+
+    function finish() {
+      if (carry) {
+        scan(carry);
+        carry = '';
+      }
+      if (!sawHealthData && !sawRecord) {
+        return { byDate: {}, dates: [], sleepDays: 0, stepDays: 0, heartDays: 0, error: 'This does not look like an Apple Health export (export.xml).' };
+      }
+
+      var byDate = {};
+      var ensure = function (d) { return byDate[d] || (byDate[d] = {}); };
+
+      // 1. Sleep: exact interval union per source, merge gaps <= 90m, filter daytime naps, max across sources.
+      var sleepHours = {};
+      Object.keys(sleepBySource).forEach(function (src) {
+        var list = sleepBySource[src];
+        list.sort(function (a, b) { return a.startMs - b.startMs || b.endMs - a.endMs; });
+        var merged = [];
+        for (var i = 0; i < list.length; i++) {
+          var cur = list[i];
+          var prev = merged[merged.length - 1];
+          if (prev && cur.startMs <= prev.endMs) {
+            if (cur.endMs > prev.endMs) {
+              prev.endMs = cur.endMs;
+              prev.endYmd = cur.endYmd;
+            }
+          } else {
+            merged.push({ startMs: cur.startMs, endMs: cur.endMs, startHour: cur.startHour, endYmd: cur.endYmd });
+          }
+        }
+        var block = null;
+        var flushBlock = function () {
+          if (!block) return;
+          if (!(block.asleepMs < APPLE_NIGHT_MS && block.startHour >= 6 && block.startHour < 20)) {
+            var hrs = Math.min(24, block.asleepMs / 3600000);
+            sleepHours[block.endYmd] = Math.max(sleepHours[block.endYmd] || 0, hrs);
+          }
+          block = null;
+        };
+        for (var j = 0; j < merged.length; j++) {
+          var seg = merged[j];
+          if (block && seg.startMs - block.endMs <= APPLE_MAX_GAP_MS) {
+            block.asleepMs += seg.endMs - seg.startMs;
+            block.endMs = seg.endMs;
+            block.endYmd = seg.endYmd;
+          } else {
+            flushBlock();
+            block = { startHour: seg.startHour, endMs: seg.endMs, endYmd: seg.endYmd, asleepMs: seg.endMs - seg.startMs };
+          }
+        }
+        flushBlock();
+      });
+      var sleepDays = 0;
+      Object.keys(sleepHours).forEach(function (d) {
+        var rounded = Math.round(sleepHours[d] * 4) / 4;
+        if (rounded >= 0.25 && rounded <= 24) {
+          ensure(d).sleep_hours = rounded;
+          sleepDays++;
+        }
+      });
+
+      // 2. Steps: per-hour source-tier deduplication (Watch > iPhone > other) to prevent Watch+iPhone double counting.
+      var stepDays = 0;
+      Object.keys(stepBuckets).forEach(function (d) {
+        var hours = stepBuckets[d];
+        var dayTotal = 0;
+        Object.keys(hours).forEach(function (hr) {
+          var sources = hours[hr];
+          var maxTier = -1;
+          var best = 0;
+          Object.keys(sources).forEach(function (k) {
+            var tier = parseInt(k.charAt(0), 10);
+            var val = sources[k];
+            if (tier > maxTier) {
+              maxTier = tier;
+              best = val;
+            } else if (tier === maxTier && val > best) {
+              best = val;
+            }
+          });
+          dayTotal += best;
+        });
+        if (dayTotal >= 10 && dayTotal <= 200000) {
+          ensure(d)['item:met_steps'] = Math.round((dayTotal / 1000) * 100) / 100;
+          stepDays++;
+        }
+      });
+
+      // 3. Resting heart rate: daily average rounded to whole bpm.
+      var heartDays = 0;
+      Object.keys(heartBuckets).forEach(function (d) {
+        var avg = Math.round(heartBuckets[d].sum / heartBuckets[d].count);
+        if (avg >= 25 && avg <= 200) {
+          ensure(d)['item:met_heart'] = avg;
+          heartDays++;
+        }
+      });
+
+      var dates = Object.keys(byDate).sort();
+      return {
+        byDate: byDate,
+        dates: dates,
+        sleepDays: sleepDays,
+        stepDays: stepDays,
+        heartDays: heartDays,
+        error: dates.length === 0 ? 'No sleep, steps or resting heart rate found in the file.' : ''
+      };
+    }
+
+    return { feed: feed, finish: finish };
+  }
+
+  /** Convenience wrapper parsing a whole Apple Health XML string at once. */
+  function parseAppleHealthXml(xmlText) {
+    var parser = createAppleHealthParser();
+    parser.feed(xmlText);
+    return parser.finish();
+  }
+
+  /**
+   * Filters an Apple Health import against hidden items and future dates, and previews what will change vs stay typed.
+   */
+  function countAppleHealthImport(byDate, configItems, coreMap, logMap, today) {
+    var Tracker = Auto();
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    var allowSteps = !byId.met_steps || Boolean(byId.met_steps.active);
+    var allowHeart = !byId.met_heart || Boolean(byId.met_heart.active);
+    var toQueue = {};
+    var needSteps = false;
+    var needHeart = false;
+    var sleepDays = 0;
+    var stepDays = 0;
+    var heartDays = 0;
+
+    Object.keys(byDate || {}).sort().forEach(function (d) {
+      if (!parseYMD(d) || (today && d > today)) return;
+      var src = byDate[d];
+      var day = {};
+      if (hasValue(src.sleep_hours)) {
+        day.sleep_hours = src.sleep_hours;
+        sleepDays++;
+      }
+      if (allowSteps && hasValue(src['item:met_steps'])) {
+        day['item:met_steps'] = src['item:met_steps'];
+        stepDays++;
+        if (!byId.met_steps) needSteps = true;
+      }
+      if (allowHeart && hasValue(src['item:met_heart'])) {
+        day['item:met_heart'] = src['item:met_heart'];
+        heartDays++;
+        if (!byId.met_heart) needHeart = true;
+      }
+      if (Object.keys(day).length > 0) toQueue[d] = day;
+    });
+
+    var dates = Object.keys(toQueue).sort();
+    var itemsToAdd = [];
+    if (needSteps) itemsToAdd.push('met_steps');
+    if (needHeart) itemsToAdd.push('met_heart');
+    var changed = 0;
+    var kept = 0;
+    dates.forEach(function (d) {
+      var core = coreMap && coreMap[d];
+      var log = (logMap && logMap[d]) || {};
+      var incoming = toQueue[d];
+      var res = Tracker.merge(core, log, incoming);
+      var didChange = Object.prototype.hasOwnProperty.call(res.corePatch, 'sleep_hours') || Object.keys(res.logPatch).length > 0;
+      if (didChange) changed++;
+      var hadKept = Object.keys(incoming).some(function (key) {
+        var applied = key === 'sleep_hours'
+          ? Object.prototype.hasOwnProperty.call(res.corePatch, 'sleep_hours')
+          : Object.prototype.hasOwnProperty.call(res.logPatch, key.slice(5));
+        if (applied) return false;
+        var next = key === 'sleep_hours' ? Math.round(incoming[key] * 4) / 4 : Math.round(incoming[key] * 100) / 100;
+        var curRaw = key === 'sleep_hours' ? (core && core.sleep_hours) : log[key.slice(5)];
+        var cur = hasValue(curRaw) && !(key !== 'sleep_hours' && Number(curRaw) === 0) ? Math.round(Number(curRaw) * 100) / 100 : '';
+        return cur !== next;
+      });
+      if (hadKept) kept++;
+    });
+
+    return {
+      days: dates.length,
+      first: dates[0] || '',
+      last: dates[dates.length - 1] || '',
+      sleepDays: sleepDays,
+      stepDays: stepDays,
+      heartDays: heartDays,
+      changed: changed,
+      kept: kept,
+      itemsToAdd: itemsToAdd,
+      toQueue: toQueue
+    };
+  }
+
   var TIME_DIARY_FORMAT = 'diario-attivita-backup';
   var TIME_DIARY_VERSION = 1;
 
@@ -3278,6 +3603,9 @@
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,
     parseSleepFile: parseSleepFile,
+    createAppleHealthParser: createAppleHealthParser,
+    parseAppleHealthXml: parseAppleHealthXml,
+    countAppleHealthImport: countAppleHealthImport,
     parseTimeDiaryBackup: parseTimeDiaryBackup,
     countScreenImport: countScreenImport,
     scaleMax: scaleMax,

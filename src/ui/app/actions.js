@@ -25,6 +25,7 @@
       state.selectedDate = state.weekAnchorDate;
       render();
     } else if (action === 'open-day') {
+      if (isModalOpen()) closeModal();
       state.selectedDate = el.getAttribute('data-date');
       state.weekAnchorDate = state.selectedDate;
       state.activeTab = 'today';
@@ -144,22 +145,26 @@
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
+      var subDate = el.getAttribute('data-date') || ymd;
+      var subLog = state.logMap[subDate] || {};
       var pCfg = getItemById(pId);
       if (usesPad(getItemById(kId))) {
-        openScalePad(kId, ymd);
+        openScalePad(kId, subDate);
         return;
       }
-      var kCur = Number(dayLog[kId] || 0);
+      var kCur = Number(subLog[kId] || 0);
       var subPatch = {};
       subPatch[kId] = kCur > 0 ? 0 : 1;
-      if (kCur === 0 && Number(dayLog[pId] || 0) <= 0) {
+      if (kCur === 0 && Number(subLog[pId] || 0) <= 0) {
         subPatch[pId] = 1;
       }
-      setLogValues(ymd, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      setLogValues(subDate, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      if (state.cellEdit) renderModal();
     } else if (action === 'quick-detail-open') {
       var qId = el.getAttribute('data-id');
       state.quickDetailFor = state.quickDetailFor === qId ? '' : qId;
-      render();
+      if (state.cellEdit) renderModal();
+      else render();
       if (state.quickDetailFor) {
         var qInput = document.getElementById('quick-detail-input-' + state.quickDetailFor);
         if (qInput) qInput.focus();
@@ -198,6 +203,23 @@
       render();
     } else if (action === 'edit-grid-number') {
       openNumberPick(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'edit-grid-cell') {
+      openCellEdit(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'cell-set-val') {
+      var cEdit = state.cellEdit;
+      if (!cEdit) return;
+      var cItem = getItemById(cEdit.id);
+      if (!cItem) return;
+      var cNext = Number(el.getAttribute('data-val'));
+      var cPatch = {};
+      cPatch[cEdit.id] = cNext;
+      if (cNext <= 0) {
+        Object.assign(cPatch, clearChildrenPatch(cEdit.date, cEdit.id));
+        if (state.quickDetailFor === cEdit.id) state.quickDetailFor = '';
+      }
+      if (cNext > 0 && cItem.block === 'symptoms') state.symptomsExpandedOverride[cEdit.date] = true;
+      setLogValues(cEdit.date, cPatch, cItem.block === 'symptoms' && cNext > 0 ? { no_symptoms_confirmed: false } : null);
+      renderModal();
     } else if (action === 'step-grid-number') {
       var numPick = state.numberPick;
       if (!numPick) return;

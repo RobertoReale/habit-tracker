@@ -114,7 +114,14 @@
           if (detText) btnCls += ' has-detail';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
-          var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
+          var hasCellDetails = !item.parent_id && (
+            Boolean(item.detail_mode) ||
+            Boolean(detText) ||
+            (item.block === 'habits' && childItemsOf(item.item_id, false).length > 0)
+          );
+          var cellAction = item.block === 'metrics' && item.input_type === 'number'
+            ? 'edit-grid-number'
+            : hasCellDetails ? 'edit-grid-cell' : 'grid-toggle';
           var cellTitle = formatDisplayDate(d) + ' — ' + item.name + (detText ? ': ' + detText : '');
           return (
             '<td class="' + tdCls + '">' +

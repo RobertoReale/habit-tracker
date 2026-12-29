@@ -135,13 +135,15 @@
         : '') +
       (!hasAnyDay() ? '' : settingRow(tr('Export'), tr('A report to print, the charts as pictures, or every day in a spreadsheet.'),
         '<button type="button" class="btn btn-sm" data-action="export-all">' + tr('Choose') + '</button>')) +
-      settingRow(tr('Bring in older data'), tr('Nights from Fitbit, hours from Online Time Diary'),
+      settingRow(tr('Bring in older data'), tr('Fitbit, Apple Health, Online Time Diary'),
         '<button type="button" class="btn btn-sm" data-action="toggle-more" data-key="olderData" aria-expanded="' + older + '">' + (older ? tr('Close') : tr('Show')) + '</button>') +
       (!older ? '' : '<div class="card-subtitle">' + (phone || state.mode === 'gas'
         ? tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.')
-        : tr('Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
+        : tr('Fitbit, Apple Health and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
       '<div class="import-row"><div><strong>' + tr('Nights from Fitbit') + '</strong><small>' + tr('The sleep files of the export you can request from your Google account (Google Takeout)') + '</small></div>' +
       '<label class="btn btn-sm file-btn">' + tr('Choose the files') + '<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label></div>' +
+      '<div class="import-row"><div><strong>' + tr('Apple Health') + '</strong><small>' + tr('The export.xml file from the Health app on iPhone (sleep, steps and resting heart rate)') + '</small></div>' +
+      '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-apple-input" accept=".xml,text/xml,application/xml" /></label></div>' +
       '<div class="import-row"><div><strong>' + tr('Hours from Online Time Diary') + '</strong><small>' + tr('The backup of this browser extension for the computer') + '</small></div>' +
       '<div class="toolbar-group"><select class="select-input" id="import-diary-what" aria-label="' + tr('What to import as screen time') + '">' +
       options([['social', tr('Social media only')], ['youtube', tr('YouTube only')], ['all', tr('All online time')]], state.diaryWhat) + '</select>' +

@@ -319,14 +319,81 @@
     if (found.length === 0) return '';
     return table([tr('Date'), tr('Intensity'), tr('When'), tr('Sleep'), what.notes ? tr('Notes and details') : tr('Details')], found.slice(0, MOST_EPISODES).map(function (ep) {
       var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
+      var det = what.notes && what.detailMap && what.detailMap[ep.date] && what.detailMap[ep.date][what.focus.item_id]
+        ? String(what.detailMap[ep.date][what.focus.item_id]).trim() : '';
       return [
         '<span class="print-date">' + esc(Analytics.dayText(ep.date)) + '</span>', levelText(what.focus, ep.level), when ? esc(tr(when.label)) : '—',
         ep.sleepHours !== null ? I18n.duration(ep.sleepHours) : '—',
-        esc((what.notes ? [ep.context] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
+        esc((what.notes ? [ep.context, det] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
       ];
     })) + (found.length > MOST_EPISODES
       ? '<p class="print-note">' + tr('The latest {n} of {total}. All of them are in the spreadsheet.', { n: MOST_EPISODES, total: found.length }) + '</p>'
       : '');
+  }
+
+  /** Named details summary per item (counts, share of parent in period, last time). */
+  function detailsTables(what) {
+    var dates = what.dates;
+    var ref = dates.length > 0 && dates[dates.length - 1] < what.today ? dates[dates.length - 1] : what.today;
+    var isCurrent = ref === what.today;
+    var parents = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: false })
+      .filter(function (v) { return what.symptoms || v.block !== 'symptoms'; });
+    var allKids = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: true });
+    var html = [];
+    parents.forEach(function (parent) {
+      if (!allKids.some(function (k) { return k.parent_id === parent.item_id; })) return;
+      var rep = Analytics.computeItemDetailsReport(
+        parent.item_id, dates, ref, what.configItems, what.coreMap, what.logMap, what.detailMap, what.includeHidden
+      );
+      if (!rep || !rep.children.length) return;
+      var rows = rep.children.filter(function (c) { return c.periodCount > 0; }).sort(function (a, b) {
+        return b.periodCount - a.periodCount || (b.lastDate || '').localeCompare(a.lastDate || '') || a.name.localeCompare(b.name);
+      });
+      if (rows.length === 0) return;
+      html.push(
+        '<h3 class="print-subhead">' + esc(parent.name) + '</h3>' +
+        table([tr('Detail'), tr('Times'), '%', tr('Last time')], rows.map(function (c) {
+          var lastText = !c.lastDate ? '—'
+            : !isCurrent ? Analytics.dayText(c.lastDate)
+            : c.daysSince === 0 ? tr('Today')
+            : c.daysSince === 1 ? tr('Yesterday')
+            : trn(c.daysSince, '{n} day ago', '{n} days ago') + ' (' + Analytics.dayText(c.lastDate) + ')';
+          return [
+            esc(c.name),
+            c.periodCount,
+            c.shareOfParentPeriodPct !== null ? c.shareOfParentPeriodPct + '%' : '—',
+            '<span class="print-date">' + esc(lastText) + '</span>'
+          ];
+        }))
+      );
+    });
+    return html.join('');
+  }
+
+  /** Daily notes and per-item text details for the period, when `what.notes` is enabled. */
+  function notesHtml(what) {
+    if (!what.notes) return '';
+    var visibleItems = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: true })
+      .filter(function (v) { return what.symptoms || v.block !== 'symptoms'; });
+    var entries = [];
+    what.dates.forEach(function (d) {
+      var parts = [];
+      var core = what.coreMap[d];
+      if (core && core.note && String(core.note).trim()) parts.push(esc(core.note));
+      var dets = what.detailMap && what.detailMap[d];
+      if (dets) {
+        var dayLog = what.logMap[d] || {};
+        visibleItems.forEach(function (v) {
+          if (Number(dayLog[v.item_id] || 0) > 0 && dets[v.item_id] && String(dets[v.item_id]).trim()) {
+            parts.push('<strong>' + esc(v.name) + ':</strong> ' + esc(String(dets[v.item_id]).trim()));
+          }
+        });
+      }
+      if (parts.length > 0) {
+        entries.push('<div><dt>' + esc(Analytics.dayText(d)) + '</dt><dd>' + parts.join('\n') + '</dd></div>');
+      }
+    });
+    return entries.length === 0 ? '' : '<dl class="print-notes">' + entries.join('') + '</dl>';
   }
 
   /** The page to print. It reads without colors too, and on paper of any size. */
@@ -347,7 +414,6 @@
     }
 
     var numbers = list.filter(function (c) { return c.id.indexOf('num:') === 0; }).map(figure).join('');
-    var notes = !what.notes ? [] : dates.filter(function (d) { return what.coreMap[d] && what.coreMap[d].note; });
     return (
       '<header class="print-head"><h1>' + tr('Habits and mood') + '</h1>' +
       '<p>' + esc(what.period) + '</p></header>' +
@@ -369,13 +435,15 @@
               b.item.input_type === 'boolean' ? '—' : num(b.avgIntensity, 1) + ' / ' + Analytics.scaleMax(b.item)];
           }), 'with-bars') + pick(['focus']) + episodesTable(what))
         : '') +
+      section(tr('Details'), '', detailsTables(what)) +
       section(tr('Month by month'), tr('Average of the days that have a value'), monthsTable(what)) +
-      section(tr('Notes'), '', notes.length === 0 ? '' : '<dl class="print-notes">' + notes.map(function (d) {
-        return '<div><dt>' + esc(Analytics.dayText(d)) + '</dt><dd>' + esc(what.coreMap[d].note) + '</dd></div>';
-      }).join('') + '</dl>') +
+      section(tr('Notes'), '', notesHtml(what)) +
       '<p class="print-foot">Habit Tracker · ' + tr('Generated on {date}', { date: esc(Analytics.dayText(what.today)) }) + '</p>'
     );
   }
 
   root.TrackerExporter = { charts: charts, poster: poster, toPng: toPng, reportHtml: reportHtml };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = root.TrackerExporter;
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

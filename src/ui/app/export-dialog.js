@@ -110,12 +110,25 @@
     var isOne = x.format === 'picture' && x.chart !== 'all';
     var isYear = isOne && /^year:/.test(x.chart);
 
+    function hasWrittenNotes(includeHidden, includeSymptoms) {
+      if (Analytics.findNotes(state.dailyCore, '').length > 0) return true;
+      if (includeSymptoms && state.dailyCore.some(function (c) { return Boolean(c && c.symptom_context && String(c.symptom_context).trim()); })) return true;
+      return state.dailyLog.some(function (l) {
+        if (!l || !(Number(l.value) > 0) || !l.detail || String(l.detail).trim() === '') return false;
+        var item = getItemById(l.item_id);
+        if (!item) return false;
+        if (!includeHidden && !item.active) return false;
+        if (!includeSymptoms && item.block === 'symptoms') return false;
+        return true;
+      });
+    }
+
     function tick(name, label, note) {
       return '<label class="export-tick"><input type="checkbox" data-export="' + name + '" id="export-' + name + '"' + (x[name] ? ' checked' : '') + ' /><span>' + label + (note ? '<small>' + note + '</small>' : '') + '</span></label>';
     }
     var ticks = isOne ? '' :
       (state.configItems.some(function (v) { return v.block === 'symptoms' && (v.active || itemHasData(v.item_id)); }) ? tick('symptoms', tr('Symptoms')) : '') +
-      (x.format !== 'picture' && Analytics.findNotes(state.dailyCore, '').length > 0 ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
+      (x.format !== 'picture' && hasWrittenNotes(x.hidden, x.symptoms) ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
       (state.configItems.some(function (v) { return !v.active; }) ? tick('hidden', tr('Hidden items')) : '');
 
     var about = !hasDays ? tr('Nothing logged in this period.')

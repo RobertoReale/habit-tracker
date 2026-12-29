@@ -144,12 +144,20 @@
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
       } else if (e.target.hasAttribute('data-item-detail')) {
         var detItemId = e.target.getAttribute('data-item-detail');
-        setLogDetail(ymd, detItemId, e.target.value, true);
-        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(ymd) + '"]');
+        var detDate = e.target.getAttribute('data-date') || ymd;
+        setLogDetail(detDate, detItemId, e.target.value, true);
+        var detTextNow = (state.detailMap[detDate] && state.detailMap[detDate][detItemId]) || '';
+        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(detDate) + '"]');
         if (cellBtn) {
-          var hasAnyDet = Boolean(state.detailMap[ymd] && state.detailMap[ymd][detItemId]) ||
-            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, ymd) > 0; });
+          var hasAnyDet = Boolean(detTextNow) ||
+            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, detDate) > 0; });
           cellBtn.classList.toggle('has-detail', hasAnyDet);
+        }
+        var gridBtn = document.querySelector('.grid-cell-btn[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(detDate) + '"]');
+        if (gridBtn) {
+          gridBtn.classList.toggle('has-detail', Boolean(detTextNow));
+          var detCfg = getItemById(detItemId);
+          if (detCfg) gridBtn.title = formatDisplayDate(detDate) + ' — ' + detCfg.name + (detTextNow ? ': ' + detTextNow : '');
         }
       }
     });
@@ -326,6 +334,9 @@
         e.target.value = '';
       } else if (id === 'import-fitbit-input' && e.target.files && e.target.files[0]) {
         importSleep(Array.prototype.slice.call(e.target.files));
+        e.target.value = '';
+      } else if (id === 'import-apple-input' && e.target.files && e.target.files[0]) {
+        importAppleHealth(e.target.files[0]);
         e.target.value = '';
       } else if (id === 'import-diary-what') {
         state.diaryWhat = e.target.value;

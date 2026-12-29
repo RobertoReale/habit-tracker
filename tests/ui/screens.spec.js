@@ -5,13 +5,18 @@ const { test, expect, check, tooWide, go, openDemo, start, restore, lastDays } =
 const TABS = ['today', 'month', 'stats', 'list', 'settings'];
 const STATS = ['overview', 'numbers', 'impacts', 'symptoms', 'notes'];
 
-test('Every screen, with two months of days', async ({ page }) => {
+test('Main screens, with two months of days', async ({ page }) => {
   test.slow();
   await openDemo(page);
-  for (const tab of TABS) {
+  for (const tab of ['today', 'month', 'list', 'settings']) {
     await go(page, tab);
     await check(page, tab);
   }
+});
+
+test('Statistics screens, with two months of days', async ({ page }) => {
+  test.slow();
+  await openDemo(page);
   await go(page, 'stats');
   for (const part of STATS) {
     await page.locator('[data-subtab=' + part + ']').click();

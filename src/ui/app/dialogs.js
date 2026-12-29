@@ -79,6 +79,8 @@
     state.modalItem = null;
     state.scalePick = null;
     state.numberPick = null;
+    if (state.cellEdit) state.quickDetailFor = '';
+    state.cellEdit = null;
     state.itemMenu = '';
     state.pausing = '';
     state.restoring = null;
@@ -186,6 +188,80 @@
     renderModal();
   }
 
+  function openCellEdit(itemId, ymd) {
+    state.cellEdit = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  /** Compact modal opened from Month for items that carry text or named details. */
+  function renderCellEdit(rootEl) {
+    var item = getItemById(state.cellEdit.id);
+    if (!item) {
+      closeModal();
+      return;
+    }
+    var ymd = state.cellEdit.date;
+    var val = habitValue(item.item_id, ymd);
+    var isHabit = item.block === 'habits';
+    var controlsHtml = '';
+    if (usesPad(item)) {
+      var nums = [];
+      for (var n = 0; n <= 10; n++) {
+        var sel = n === 0 ? val < 0 : val === n;
+        nums.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit && !Analytics.isAvoid(item) ? ' positive' : '') +
+          (sel ? ' selected' : '') + '" data-action="cell-set-val" data-val="' + (n === 0 && isHabit ? -1 : n) + '" aria-pressed="' + sel + '">' + n + '</button>');
+      }
+      controlsHtml =
+        '<div class="scale-pad">' + nums.join('') + '</div>' +
+        '<div class="scale-pad-ends"><span>0 = ' + (Analytics.isAvoid(item) ? tr('avoided') : isHabit ? tr('not done') : tr('none')) + '</span><span>10 = ' + tr('maximum') + '</span></div>' +
+        (isHabit && val !== 0 ? '<button type="button" class="btn btn-sm" data-action="cell-set-val" data-val="0">' + tr('Clear answer') + '</button>' : '');
+    } else if (isHabit && item.input_type === 'scale_0_3') {
+      var hBtns = [1, 2, 3].map(function (v) {
+        return '<button type="button" class="btn' + habitClass(item, v, ymd) + '" data-action="cell-set-val" data-val="' + v + '" aria-pressed="' + (val === v) + '">' + v + '</button>';
+      });
+      hBtns.push('<button type="button" class="btn' + habitClass(item, -1, ymd) + '" data-action="cell-set-val" data-val="-1" aria-pressed="' + (val < 0) + '">✗ ' + capitalize(habitAnswerText(item, -1)) + '</button>');
+      hBtns.push('<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val === 0) + '">' + capitalize(habitAnswerText(item, 0)) + '</button>');
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' + hBtns.join('') + '</div></div>';
+    } else if (isHabit) {
+      var answers = Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0];
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' + answers.map(function (v) {
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v, ymd)) + '" data-action="cell-set-val" data-val="' + v + '" aria-pressed="' + (v === val) + '">' +
+          (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
+      }).join('') + '</div></div>';
+    } else if (item.block === 'symptoms' && item.input_type === 'scale_0_3') {
+      var sLabels = Seed.SCALE_0_3_LABELS.negative;
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' +
+        [1, 2, 3].map(function (lvl) {
+          return '<button type="button" class="btn' + (val === lvl ? ' btn-primary' : '') + '" data-action="cell-set-val" data-val="' + lvl + '" aria-pressed="' + (val === lvl) + '">' + esc(tr(sLabels[lvl])) + '</button>';
+        }).join('') +
+        '<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val === 0) + '">' + tr('None') + '</button>' +
+        '</div></div>';
+    } else {
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' +
+        '<button type="button" class="btn' + (val > 0 ? ' yes' : '') + '" data-action="cell-set-val" data-val="1" aria-pressed="' + (val > 0) + '">✓ ' + tr('Yes') + '</button>' +
+        '<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val <= 0) + '">' + tr('None') + '</button>' +
+        '</div></div>';
+    }
+
+    var active = document.activeElement;
+    var wasIn = active && rootEl.contains(active) ? (active.id ? '#' + CSS.escape(active.id) : active.getAttribute('data-action') ? '[data-action="' + CSS.escape(active.getAttribute('data-action')) + '"]' + (active.getAttribute('data-val') !== null ? '[data-val="' + CSS.escape(active.getAttribute('data-val')) + '"]' : active.getAttribute('data-id') ? '[data-id="' + CSS.escape(active.getAttribute('data-id')) + '"]' : '') : '') : '';
+    var detailBar = val > 0 ? renderItemDetailBar(item, ymd, isHabit) : '';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(ymd)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      controlsHtml +
+      (detailBar ? '<div class="cell-edit-details">' + detailBar + '</div>' : '') +
+      '<div class="toolbar-group modal-actions">' +
+      '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(ymd) + '">' + tr('Open day') + '</button>' +
+      '<button type="button" class="btn btn-primary" data-action="close-modal">' + tr('Done') + '</button>' +
+      '</div></div></div>';
+    var target = (wasIn && rootEl.querySelector(wasIn)) || rootEl.querySelector('[data-action="cell-set-val"][aria-pressed="true"]') || rootEl.querySelector('[data-action="cell-set-val"]');
+    if (target) target.focus({ preventScroll: true });
+  }
+
   function updateNumberPickChips(val) {
     var box = document.getElementById('grid-number-form');
     if (!box) return;
@@ -217,6 +293,9 @@
           return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="chip-grid-number" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
         }).join('') + '</div>'
       : '';
+    var detVal = !isScreen && state.detailMap[ymd] && state.detailMap[ymd][item.item_id] ? state.detailMap[ymd][item.item_id] : '';
+    var showDetField = !isScreen && (item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(detVal));
+    var detPrompt = item.detail_prompt || tr('Detail');
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
@@ -236,6 +315,10 @@
       '</div>' +
       chips +
       '</div>' +
+      (showDetField
+        ? '<div class="form-field"><label for="grid-number-detail">' + esc(detPrompt) + '</label>' +
+          '<input type="text" class="text-input" id="grid-number-detail" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" /></div>'
+        : '') +
       '<div class="lock-problem" id="grid-number-error" role="alert"></div>' +
       '<div class="toolbar-group modal-actions">' +
       (displayVal !== '' ? '<button type="button" class="btn" data-action="clear-grid-number">' + tr('Clear') + '</button>' : '') +
@@ -255,6 +338,8 @@
     var isScreen = pick.id === 'met_screen';
     var max = isScreen ? 24 : 100000;
     var input = document.getElementById('grid-number-input');
+    var detInput = document.getElementById('grid-number-detail');
+    var detText = detInput ? detInput.value : null;
     var errEl = document.getElementById('grid-number-error');
     var val = Analytics.parseHours(input.value);
     if (Number.isNaN(val) || val > max) {
@@ -272,6 +357,9 @@
       var patch = {};
       patch[pick.id] = Analytics.numberToLog(val);
       setLogValues(pick.date, patch, null);
+      if (detText !== null && val !== '' && Number(val) > 0) {
+        setLogDetail(pick.date, pick.id, detText);
+      }
     }
   }
 
@@ -356,6 +444,10 @@
     }
     if (state.numberPick) {
       renderNumberPick(rootEl);
+      return;
+    }
+    if (state.cellEdit) {
+      renderCellEdit(rootEl);
       return;
     }
     if (state.itemMenu) {

@@ -183,3 +183,48 @@ test('Per-item text details export only when notes are included', function () {
   assert.ok(exporter.toCsv(base).indexOf('Great news') !== -1);
   assert.ok(exporter.toCsv(Object.assign({}, base, { notes: false })).indexOf('Great news') === -1);
 });
+
+test('PDF report HTML includes named details summary and per-item text details, respecting notes/symptoms flags and escaping HTML', function () {
+  require('../src/core/i18n.js');
+  require('../src/ui/charts.js');
+  var reportExporter = require('../src/ui/exporter.js');
+  var items = [
+    item('hab_friends', 'habits', 'boolean', { name: 'Call friends', detail_mode: 'tags' }),
+    item('hab_f1', 'habits', 'boolean', { name: 'Alex', parent_id: 'hab_friends', order: 2 }),
+    item('hab_happy', 'habits', 'boolean', { name: 'Happy', detail_mode: 'note', detail_prompt: 'What?', order: 3 }),
+    item('sym_head', 'symptoms', 'scale_0_3', { name: 'Headache', detail_mode: 'note', order: 1 }),
+    item('sym_t1', 'symptoms', 'boolean', { name: 'Screen glare', parent_id: 'sym_head', order: 2 })
+  ];
+  var core = [
+    { date: '2026-01-01', mood: 5, sleep_hours: 8, note: '' },
+    { date: '2026-01-02', mood: 3, sleep_hours: 6.5, note: 'Long day' }
+  ];
+  var log = [
+    { date: '2026-01-01', item_id: 'hab_friends', value: 1 },
+    { date: '2026-01-01', item_id: 'hab_f1', value: 1 },
+    { date: '2026-01-01', item_id: 'hab_happy', value: 1, detail: 'Won <b>prize</b>' },
+    { date: '2026-01-02', item_id: 'sym_head', value: 2, detail: 'Bright sun' },
+    { date: '2026-01-02', item_id: 'sym_t1', value: 1 }
+  ];
+  var maps = analytics.buildMaps(core, log);
+  var what = {
+    dates: ['2026-01-01', '2026-01-02'], period: '1 Jan 2026 – 2 Jan 2026', today: '2026-01-02',
+    configItems: items, coreMap: maps.coreMap, logMap: maps.logMap, detailMap: maps.detailMap,
+    includeHidden: false, symptoms: true, notes: true, compact: false, mode: 'line', highlight: null, focus: items[3], wholeYears: false
+  };
+  var fullHtml = reportExporter.reportHtml(what);
+  assert.ok(fullHtml.indexOf('Call friends') !== -1 && fullHtml.indexOf('Alex') !== -1, 'named habit details appear in PDF');
+  assert.ok(fullHtml.indexOf('Won &lt;b&gt;prize&lt;/b&gt;') !== -1, 'text detail escaped and shown in Notes');
+  assert.ok(fullHtml.indexOf('<b>prize</b>') === -1, 'no raw HTML injection');
+  assert.ok(fullHtml.indexOf('Bright sun') !== -1, 'symptom text detail included when notes & symptoms are on');
+
+  var noNotes = reportExporter.reportHtml(Object.assign({}, what, { notes: false }));
+  assert.ok(noNotes.indexOf('Alex') !== -1, 'structured named details remain when notes are excluded');
+  assert.ok(noNotes.indexOf('Won &lt;b&gt;prize&lt;/b&gt;') === -1, 'item text detail excluded when notes=false');
+  assert.ok(noNotes.indexOf('Bright sun') === -1, 'symptom text detail excluded when notes=false');
+  assert.ok(noNotes.indexOf('Long day') === -1, 'daily note excluded when notes=false');
+
+  var noSymptoms = reportExporter.reportHtml(Object.assign({}, what, { symptoms: false }));
+  assert.ok(noSymptoms.indexOf('Screen glare') === -1, 'symptom named details excluded when symptoms=false');
+  assert.ok(noSymptoms.indexOf('Bright sun') === -1, 'symptom text details excluded when symptoms=false');
+});

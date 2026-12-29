@@ -468,6 +468,19 @@ a {
   gap: 8px;
 }
 
+.ios-share-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  margin: 0 2px;
+  color: var(--accent);
+}
+
+.cell-edit-details {
+  margin: 10px 0 4px;
+}
+
 @media (min-width: 1160px) {
   .app-main.wide,
   .header-inner {
@@ -2016,6 +2029,12 @@ a {
   }
   .print-date {
     white-space: nowrap;
+  }
+  .print-subhead {
+    margin: 10px 0 4px;
+    font-size: 12.5px;
+    font-weight: 700;
+    break-after: avoid;
   }
   .print-notes {
     margin: 0;
@@ -5054,7 +5073,7 @@ globalThis.TRACKER_SYNC = true;
     'What goes with your better days': 'Cosa accompagna i giorni migliori',
     'The charts start after a few days. “Impacts” compares the days with and without each habit.': 'I grafici partono dopo qualche giorno. “Legami” confronta i giorni con e senza ogni abitudine.',
     'Your list': 'La tua lista',
-    'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).': 'Aggiungi, rinomina o nascondi le voci quando vuoi. Backup, sincronizzazione e questo giro sono in Impostazioni (⚙).',
+    'Add, rename or hide items whenever you like, or turn on details (names, options, or a short question) in Edit. Backup, sync and this tour are in Settings (⚙).': 'Aggiungi, rinomina o nascondi le voci quando vuoi, oppure attiva i dettagli (nomi, opzioni o una domanda breve) in Modifica. Backup, sincronizzazione e questo giro sono in Impostazioni (⚙).',
     'I have a backup': 'Ho un backup',
     'The basics': 'Le basi',
     'Sleep and calm': 'Sonno e calma',
@@ -5180,12 +5199,14 @@ globalThis.TRACKER_SYNC = true;
     'Restore backup': 'Ripristina backup',
     'Your data': 'I tuoi dati',
     'Bring in older data': 'Recupera dati vecchi',
-    'Nights from Fitbit, hours from Online Time Diary': 'Notti da Fitbit, ore da Online Time Diary',
+    'Fitbit, Apple Health, Online Time Diary': 'Fitbit, Apple Salute, Online Time Diary',
     'A symptom can have details, for example what it was about: tap ⋯, then “+ Detail”. In Today they appear when you tap the symptom.': 'Un sintomo può avere dei dettagli, per esempio a cosa era dovuto: tocca ⋯, poi “+ Dettaglio”. In Oggi compaiono quando tocchi il sintomo.',
-    'Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.': 'Notti da Fitbit e ore dal computer. Per farle arrivare da sole da un orologio o bracciale serve l’app Android.',
+    'Fitbit, Apple Health and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.': 'Fitbit, Apple Salute e ore dal computer. Per farle arrivare da sole da un orologio o bracciale serve l’app Android.',
     'Only for what happened before you started here: new nights arrive by themselves from the watch or band.': 'Solo per quello che è successo prima di iniziare qui: le nuove notti arrivano da sole dall’orologio o dal bracciale.',
     'Nights from Fitbit': 'Notti da Fitbit',
     'The sleep files of the export you can request from your Google account (Google Takeout)': 'I file del sonno dell’archivio che puoi chiedere al tuo account Google (Google Takeout)',
+    'Apple Health': 'Apple Salute',
+    'The export.xml file from the Health app on iPhone (sleep, steps and resting heart rate)': 'Il file export.xml dall’app Salute su iPhone (sonno, passi e battito a riposo)',
     'Choose the files': 'Scegli i file',
     'Choose the file': 'Scegli il file',
     'Hours from Online Time Diary': 'Ore da Online Time Diary',
@@ -5321,7 +5342,7 @@ globalThis.TRACKER_SYNC = true;
     'A report to print, the charts as pictures, or every day in a spreadsheet.': 'Un resoconto da stampare, i grafici come immagini, oppure tutti i giorni in un foglio di calcolo.',
     'Tap a face in Today for a couple of days: its charts appear here.': 'Tocca una faccina in Oggi per un paio di giorni: i grafici compaiono qui.',
     'On iPhone and iPad, first add this page to the Home Screen.': 'Su iPhone e iPad, aggiungi prima questa pagina alla schermata Home.',
-    'Tap Share (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.': 'Tocca Condividi (può essere dentro il menu •••), poi “Aggiungi alla schermata Home”, e aprila da lì. In Safari i tuoi giorni potrebbero essere cancellati dopo una settimana senza aprire la pagina.',
+    'Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.': 'Tocca Condividi {icon} (può essere dentro il menu •••), poi “Aggiungi alla schermata Home”, e aprila da lì. In Safari i tuoi giorni potrebbero essere cancellati dopo una settimana senza aprire la pagina.',
     'Format': 'Formato',
     'Report': 'Resoconto',
     'Charts and tables, to print or show to someone': 'Grafici e tabelle, da stampare o mostrare a qualcuno',
@@ -5422,7 +5443,16 @@ globalThis.TRACKER_SYNC = true;
     'All ({n})': 'Tutti ({n})',
     'Period ({n})': 'Periodo ({n})',
     'Search details': 'Cerca nei dettagli',
-    'Details: {name}': 'Dettagli: {name}'
+    'Details: {name}': 'Dettagli: {name}',
+    'Open day': 'Apri il giorno',
+    'This does not look like an Apple Health export (export.xml).': 'Questo file non sembra un’esportazione di Apple Salute (export.xml).',
+    'No sleep, steps or resting heart rate found in the file.': 'Nessun dato di sonno, passi o battito a riposo trovato nel file.',
+    '{n} night': '{n} notte',
+    '{n} nights': '{n} notti',
+    '{n} day of steps': '{n} giorno di passi',
+    '{n} days of steps': '{n} giorni di passi',
+    '{n} day of heart rate': '{n} giorno di battito',
+    '{n} days of heart rate': '{n} giorni di battito'
   };
 
   root.TrackerItalian = TEXTS;
@@ -9082,6 +9112,331 @@ globalThis.TRACKER_SYNC = true;
     return t[0] === '[' || t[0] === '{' ? parseFitbitSleepJson(t) : parseFitbitSleepCsv(t);
   }
 
+  /* ================= APPLE HEALTH (export.xml) ================= */
+
+  var APPLE_ASLEEP = {
+    HKCategoryValueSleepAnalysisAsleep: true,
+    HKCategoryValueSleepAnalysisAsleepUnspecified: true,
+    HKCategoryValueSleepAnalysisAsleepCore: true,
+    HKCategoryValueSleepAnalysisAsleepDeep: true,
+    HKCategoryValueSleepAnalysisAsleepREM: true
+  };
+  var APPLE_MAX_GAP_MS = 90 * 60000;
+  var APPLE_NIGHT_MS = 3 * 3600000;
+  var RE_XML_RECORD = /<Record\b[^>]*>/g;
+  var RE_XML_TYPE = /\btype=["']([^"']*)["']/;
+  var RE_XML_START = /\bstartDate=["']([^"']*)["']/;
+  var RE_XML_END = /\bendDate=["']([^"']*)["']/;
+  var RE_XML_VAL = /\bvalue=["']([^"']*)["']/;
+  var RE_XML_SOURCE = /\bsourceName=["']([^"']*)["']/;
+  var RE_XML_DEVICE = /\bdevice=["']([^"']*)["']/;
+  var RE_APPLE_DATE = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:\s*([+-])(\d{2}):?(\d{2})|Z)?/;
+
+  function decodeXmlText(raw) {
+    if (!raw || raw.indexOf('&') === -1) return raw || '';
+    return raw.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, function (ent) {
+      if (ent === '&amp;') return '&';
+      if (ent === '&lt;') return '<';
+      if (ent === '&gt;') return '>';
+      if (ent === '&quot;') return '"';
+      if (ent === '&apos;') return "'";
+      if (ent.indexOf('&#x') === 0 || ent.indexOf('&#X') === 0) return String.fromCharCode(parseInt(ent.slice(3, -1), 16));
+      return String.fromCharCode(parseInt(ent.slice(2, -1), 10));
+    });
+  }
+
+  /** Parses "2026-01-15 07:30:00 +0100" keeping both UTC ms and original local date/hour. */
+  function parseAppleDate(raw) {
+    var m = RE_APPLE_DATE.exec(String(raw || '').trim());
+    if (!m) return null;
+    var y = parseInt(m[1], 10);
+    var mo = parseInt(m[2], 10);
+    var d = parseInt(m[3], 10);
+    var hh = parseInt(m[4], 10);
+    var mm = parseInt(m[5], 10);
+    var ss = parseInt(m[6], 10);
+    var ymd = m[1] + '-' + m[2] + '-' + m[3];
+    if (!parseYMD(ymd) || hh > 23 || mm > 59 || ss > 59) return null;
+    var offMin = m[7] ? (m[7] === '+' ? 1 : -1) * (parseInt(m[8], 10) * 60 + parseInt(m[9], 10)) : 0;
+    return { ymd: ymd, hour: hh, ms: Date.UTC(y, mo - 1, d, hh, mm, ss) - offMin * 60000 };
+  }
+
+  function xmlAttr(tag, re) {
+    var m = re.exec(tag);
+    return m ? m[1] : '';
+  }
+
+  /**
+   * Streaming parser for Apple Health export.xml (handles huge files chunk by chunk in constant memory).
+   * Extracts sleep (merging overlapping stages, excluding InBed/Awake and daytime naps, matching NightMath),
+   * steps (deduplicating Watch vs iPhone per hour by source tier), and daily average resting heart rate.
+   */
+  function createAppleHealthParser() {
+    var carry = '';
+    var sawHealthData = false;
+    var sawRecord = false;
+    var sleepBySource = {};
+    var stepBuckets = {};
+    var heartBuckets = {};
+
+    function handleTag(tag) {
+      sawRecord = true;
+      var hasSleep = tag.indexOf('HKCategoryTypeIdentifierSleepAnalysis') !== -1;
+      var hasSteps = !hasSleep && tag.indexOf('HKQuantityTypeIdentifierStepCount') !== -1;
+      var hasHeart = !hasSleep && !hasSteps && tag.indexOf('HKQuantityTypeIdentifierRestingHeartRate') !== -1;
+      if (!hasSleep && !hasSteps && !hasHeart) return;
+
+      var type = xmlAttr(tag, RE_XML_TYPE);
+      if (type === 'HKCategoryTypeIdentifierSleepAnalysis') {
+        var val = xmlAttr(tag, RE_XML_VAL);
+        if (!APPLE_ASLEEP[val]) return;
+        var st = parseAppleDate(xmlAttr(tag, RE_XML_START));
+        var en = parseAppleDate(xmlAttr(tag, RE_XML_END));
+        if (!st || !en || !(en.ms > st.ms) || en.ms - st.ms > 24 * 3600000) return;
+        var src = decodeXmlText(xmlAttr(tag, RE_XML_SOURCE));
+        if (!sleepBySource[src]) sleepBySource[src] = [];
+        sleepBySource[src].push({ startMs: st.ms, endMs: en.ms, startHour: st.hour, endYmd: en.ymd });
+      } else if (type === 'HKQuantityTypeIdentifierStepCount') {
+        var count = Number(xmlAttr(tag, RE_XML_VAL));
+        if (!isFinite(count) || count <= 0 || count > 200000) return;
+        var sAt = parseAppleDate(xmlAttr(tag, RE_XML_START));
+        if (!sAt) return;
+        var sSrc = decodeXmlText(xmlAttr(tag, RE_XML_SOURCE));
+        var sDev = decodeXmlText(xmlAttr(tag, RE_XML_DEVICE));
+        var hint = (sDev + ' ' + sSrc).toLowerCase();
+        var tier = /watch|garmin|fitbit|whoop|oura|polar|suunto|coros|band/.test(hint) ? 2 : /iphone|phone/.test(hint) ? 1 : 0;
+        var dayB = stepBuckets[sAt.ymd] || (stepBuckets[sAt.ymd] = {});
+        var hrB = dayB[sAt.hour] || (dayB[sAt.hour] = {});
+        var key = tier + '|' + sSrc;
+        hrB[key] = (hrB[key] || 0) + count;
+      } else if (type === 'HKQuantityTypeIdentifierRestingHeartRate') {
+        var bpm = Number(xmlAttr(tag, RE_XML_VAL));
+        if (!isFinite(bpm) || bpm < 25 || bpm > 200) return;
+        var hAt = parseAppleDate(xmlAttr(tag, RE_XML_END)) || parseAppleDate(xmlAttr(tag, RE_XML_START));
+        if (!hAt) return;
+        var hb = heartBuckets[hAt.ymd] || (heartBuckets[hAt.ymd] = { sum: 0, count: 0 });
+        hb.sum += bpm;
+        hb.count += 1;
+      }
+    }
+
+    function scan(text) {
+      RE_XML_RECORD.lastIndex = 0;
+      var m;
+      while ((m = RE_XML_RECORD.exec(text)) !== null) {
+        handleTag(m[0]);
+      }
+    }
+
+    function feed(chunk) {
+      var buf = carry + String(chunk || '');
+      if (!sawHealthData && /<HealthData\b/i.test(buf)) sawHealthData = true;
+      var lastLt = buf.lastIndexOf('<');
+      if (lastLt !== -1 && buf.indexOf('>', lastLt) === -1 && buf.length - lastLt < 16384) {
+        carry = buf.slice(lastLt);
+        buf = buf.slice(0, lastLt);
+      } else {
+        carry = '';
+      }
+      scan(buf);
+    }
+
+    function finish() {
+      if (carry) {
+        scan(carry);
+        carry = '';
+      }
+      if (!sawHealthData && !sawRecord) {
+        return { byDate: {}, dates: [], sleepDays: 0, stepDays: 0, heartDays: 0, error: 'This does not look like an Apple Health export (export.xml).' };
+      }
+
+      var byDate = {};
+      var ensure = function (d) { return byDate[d] || (byDate[d] = {}); };
+
+      // 1. Sleep: exact interval union per source, merge gaps <= 90m, filter daytime naps, max across sources.
+      var sleepHours = {};
+      Object.keys(sleepBySource).forEach(function (src) {
+        var list = sleepBySource[src];
+        list.sort(function (a, b) { return a.startMs - b.startMs || b.endMs - a.endMs; });
+        var merged = [];
+        for (var i = 0; i < list.length; i++) {
+          var cur = list[i];
+          var prev = merged[merged.length - 1];
+          if (prev && cur.startMs <= prev.endMs) {
+            if (cur.endMs > prev.endMs) {
+              prev.endMs = cur.endMs;
+              prev.endYmd = cur.endYmd;
+            }
+          } else {
+            merged.push({ startMs: cur.startMs, endMs: cur.endMs, startHour: cur.startHour, endYmd: cur.endYmd });
+          }
+        }
+        var block = null;
+        var flushBlock = function () {
+          if (!block) return;
+          if (!(block.asleepMs < APPLE_NIGHT_MS && block.startHour >= 6 && block.startHour < 20)) {
+            var hrs = Math.min(24, block.asleepMs / 3600000);
+            sleepHours[block.endYmd] = Math.max(sleepHours[block.endYmd] || 0, hrs);
+          }
+          block = null;
+        };
+        for (var j = 0; j < merged.length; j++) {
+          var seg = merged[j];
+          if (block && seg.startMs - block.endMs <= APPLE_MAX_GAP_MS) {
+            block.asleepMs += seg.endMs - seg.startMs;
+            block.endMs = seg.endMs;
+            block.endYmd = seg.endYmd;
+          } else {
+            flushBlock();
+            block = { startHour: seg.startHour, endMs: seg.endMs, endYmd: seg.endYmd, asleepMs: seg.endMs - seg.startMs };
+          }
+        }
+        flushBlock();
+      });
+      var sleepDays = 0;
+      Object.keys(sleepHours).forEach(function (d) {
+        var rounded = Math.round(sleepHours[d] * 4) / 4;
+        if (rounded >= 0.25 && rounded <= 24) {
+          ensure(d).sleep_hours = rounded;
+          sleepDays++;
+        }
+      });
+
+      // 2. Steps: per-hour source-tier deduplication (Watch > iPhone > other) to prevent Watch+iPhone double counting.
+      var stepDays = 0;
+      Object.keys(stepBuckets).forEach(function (d) {
+        var hours = stepBuckets[d];
+        var dayTotal = 0;
+        Object.keys(hours).forEach(function (hr) {
+          var sources = hours[hr];
+          var maxTier = -1;
+          var best = 0;
+          Object.keys(sources).forEach(function (k) {
+            var tier = parseInt(k.charAt(0), 10);
+            var val = sources[k];
+            if (tier > maxTier) {
+              maxTier = tier;
+              best = val;
+            } else if (tier === maxTier && val > best) {
+              best = val;
+            }
+          });
+          dayTotal += best;
+        });
+        if (dayTotal >= 10 && dayTotal <= 200000) {
+          ensure(d)['item:met_steps'] = Math.round((dayTotal / 1000) * 100) / 100;
+          stepDays++;
+        }
+      });
+
+      // 3. Resting heart rate: daily average rounded to whole bpm.
+      var heartDays = 0;
+      Object.keys(heartBuckets).forEach(function (d) {
+        var avg = Math.round(heartBuckets[d].sum / heartBuckets[d].count);
+        if (avg >= 25 && avg <= 200) {
+          ensure(d)['item:met_heart'] = avg;
+          heartDays++;
+        }
+      });
+
+      var dates = Object.keys(byDate).sort();
+      return {
+        byDate: byDate,
+        dates: dates,
+        sleepDays: sleepDays,
+        stepDays: stepDays,
+        heartDays: heartDays,
+        error: dates.length === 0 ? 'No sleep, steps or resting heart rate found in the file.' : ''
+      };
+    }
+
+    return { feed: feed, finish: finish };
+  }
+
+  /** Convenience wrapper parsing a whole Apple Health XML string at once. */
+  function parseAppleHealthXml(xmlText) {
+    var parser = createAppleHealthParser();
+    parser.feed(xmlText);
+    return parser.finish();
+  }
+
+  /**
+   * Filters an Apple Health import against hidden items and future dates, and previews what will change vs stay typed.
+   */
+  function countAppleHealthImport(byDate, configItems, coreMap, logMap, today) {
+    var Tracker = Auto();
+    var byId = {};
+    (configItems || []).forEach(function (v) { byId[v.item_id] = v; });
+    var allowSteps = !byId.met_steps || Boolean(byId.met_steps.active);
+    var allowHeart = !byId.met_heart || Boolean(byId.met_heart.active);
+    var toQueue = {};
+    var needSteps = false;
+    var needHeart = false;
+    var sleepDays = 0;
+    var stepDays = 0;
+    var heartDays = 0;
+
+    Object.keys(byDate || {}).sort().forEach(function (d) {
+      if (!parseYMD(d) || (today && d > today)) return;
+      var src = byDate[d];
+      var day = {};
+      if (hasValue(src.sleep_hours)) {
+        day.sleep_hours = src.sleep_hours;
+        sleepDays++;
+      }
+      if (allowSteps && hasValue(src['item:met_steps'])) {
+        day['item:met_steps'] = src['item:met_steps'];
+        stepDays++;
+        if (!byId.met_steps) needSteps = true;
+      }
+      if (allowHeart && hasValue(src['item:met_heart'])) {
+        day['item:met_heart'] = src['item:met_heart'];
+        heartDays++;
+        if (!byId.met_heart) needHeart = true;
+      }
+      if (Object.keys(day).length > 0) toQueue[d] = day;
+    });
+
+    var dates = Object.keys(toQueue).sort();
+    var itemsToAdd = [];
+    if (needSteps) itemsToAdd.push('met_steps');
+    if (needHeart) itemsToAdd.push('met_heart');
+    var changed = 0;
+    var kept = 0;
+    dates.forEach(function (d) {
+      var core = coreMap && coreMap[d];
+      var log = (logMap && logMap[d]) || {};
+      var incoming = toQueue[d];
+      var res = Tracker.merge(core, log, incoming);
+      var didChange = Object.prototype.hasOwnProperty.call(res.corePatch, 'sleep_hours') || Object.keys(res.logPatch).length > 0;
+      if (didChange) changed++;
+      var hadKept = Object.keys(incoming).some(function (key) {
+        var applied = key === 'sleep_hours'
+          ? Object.prototype.hasOwnProperty.call(res.corePatch, 'sleep_hours')
+          : Object.prototype.hasOwnProperty.call(res.logPatch, key.slice(5));
+        if (applied) return false;
+        var next = key === 'sleep_hours' ? Math.round(incoming[key] * 4) / 4 : Math.round(incoming[key] * 100) / 100;
+        var curRaw = key === 'sleep_hours' ? (core && core.sleep_hours) : log[key.slice(5)];
+        var cur = hasValue(curRaw) && !(key !== 'sleep_hours' && Number(curRaw) === 0) ? Math.round(Number(curRaw) * 100) / 100 : '';
+        return cur !== next;
+      });
+      if (hadKept) kept++;
+    });
+
+    return {
+      days: dates.length,
+      first: dates[0] || '',
+      last: dates[dates.length - 1] || '',
+      sleepDays: sleepDays,
+      stepDays: stepDays,
+      heartDays: heartDays,
+      changed: changed,
+      kept: kept,
+      itemsToAdd: itemsToAdd,
+      toQueue: toQueue
+    };
+  }
+
   var TIME_DIARY_FORMAT = 'diario-attivita-backup';
   var TIME_DIARY_VERSION = 1;
 
@@ -9611,6 +9966,9 @@ globalThis.TRACKER_SYNC = true;
     normalizeBackup: normalizeBackup,
     mergeBackups: mergeBackups,
     parseSleepFile: parseSleepFile,
+    createAppleHealthParser: createAppleHealthParser,
+    parseAppleHealthXml: parseAppleHealthXml,
+    countAppleHealthImport: countAppleHealthImport,
     parseTimeDiaryBackup: parseTimeDiaryBackup,
     countScreenImport: countScreenImport,
     scaleMax: scaleMax,
@@ -11210,14 +11568,81 @@ globalThis.TRACKER_SYNC = true;
     if (found.length === 0) return '';
     return table([tr('Date'), tr('Intensity'), tr('When'), tr('Sleep'), what.notes ? tr('Notes and details') : tr('Details')], found.slice(0, MOST_EPISODES).map(function (ep) {
       var when = Seed.TIMES_OF_DAY.filter(function (t) { return t.key === ep.time; })[0];
+      var det = what.notes && what.detailMap && what.detailMap[ep.date] && what.detailMap[ep.date][what.focus.item_id]
+        ? String(what.detailMap[ep.date][what.focus.item_id]).trim() : '';
       return [
         '<span class="print-date">' + esc(Analytics.dayText(ep.date)) + '</span>', levelText(what.focus, ep.level), when ? esc(tr(when.label)) : '—',
         ep.sleepHours !== null ? I18n.duration(ep.sleepHours) : '—',
-        esc((what.notes ? [ep.context] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
+        esc((what.notes ? [ep.context, det] : []).concat(ep.themes, what.notes ? [ep.note] : []).filter(Boolean).join(' · '))
       ];
     })) + (found.length > MOST_EPISODES
       ? '<p class="print-note">' + tr('The latest {n} of {total}. All of them are in the spreadsheet.', { n: MOST_EPISODES, total: found.length }) + '</p>'
       : '');
+  }
+
+  /** Named details summary per item (counts, share of parent in period, last time). */
+  function detailsTables(what) {
+    var dates = what.dates;
+    var ref = dates.length > 0 && dates[dates.length - 1] < what.today ? dates[dates.length - 1] : what.today;
+    var isCurrent = ref === what.today;
+    var parents = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: false })
+      .filter(function (v) { return what.symptoms || v.block !== 'symptoms'; });
+    var allKids = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: true });
+    var html = [];
+    parents.forEach(function (parent) {
+      if (!allKids.some(function (k) { return k.parent_id === parent.item_id; })) return;
+      var rep = Analytics.computeItemDetailsReport(
+        parent.item_id, dates, ref, what.configItems, what.coreMap, what.logMap, what.detailMap, what.includeHidden
+      );
+      if (!rep || !rep.children.length) return;
+      var rows = rep.children.filter(function (c) { return c.periodCount > 0; }).sort(function (a, b) {
+        return b.periodCount - a.periodCount || (b.lastDate || '').localeCompare(a.lastDate || '') || a.name.localeCompare(b.name);
+      });
+      if (rows.length === 0) return;
+      html.push(
+        '<h3 class="print-subhead">' + esc(parent.name) + '</h3>' +
+        table([tr('Detail'), tr('Times'), '%', tr('Last time')], rows.map(function (c) {
+          var lastText = !c.lastDate ? '—'
+            : !isCurrent ? Analytics.dayText(c.lastDate)
+            : c.daysSince === 0 ? tr('Today')
+            : c.daysSince === 1 ? tr('Yesterday')
+            : trn(c.daysSince, '{n} day ago', '{n} days ago') + ' (' + Analytics.dayText(c.lastDate) + ')';
+          return [
+            esc(c.name),
+            c.periodCount,
+            c.shareOfParentPeriodPct !== null ? c.shareOfParentPeriodPct + '%' : '—',
+            '<span class="print-date">' + esc(lastText) + '</span>'
+          ];
+        }))
+      );
+    });
+    return html.join('');
+  }
+
+  /** Daily notes and per-item text details for the period, when `what.notes` is enabled. */
+  function notesHtml(what) {
+    if (!what.notes) return '';
+    var visibleItems = Analytics.getFilteredItems(what.configItems, { includeHidden: what.includeHidden, includeChildren: true })
+      .filter(function (v) { return what.symptoms || v.block !== 'symptoms'; });
+    var entries = [];
+    what.dates.forEach(function (d) {
+      var parts = [];
+      var core = what.coreMap[d];
+      if (core && core.note && String(core.note).trim()) parts.push(esc(core.note));
+      var dets = what.detailMap && what.detailMap[d];
+      if (dets) {
+        var dayLog = what.logMap[d] || {};
+        visibleItems.forEach(function (v) {
+          if (Number(dayLog[v.item_id] || 0) > 0 && dets[v.item_id] && String(dets[v.item_id]).trim()) {
+            parts.push('<strong>' + esc(v.name) + ':</strong> ' + esc(String(dets[v.item_id]).trim()));
+          }
+        });
+      }
+      if (parts.length > 0) {
+        entries.push('<div><dt>' + esc(Analytics.dayText(d)) + '</dt><dd>' + parts.join('\n') + '</dd></div>');
+      }
+    });
+    return entries.length === 0 ? '' : '<dl class="print-notes">' + entries.join('') + '</dl>';
   }
 
   /** The page to print. It reads without colors too, and on paper of any size. */
@@ -11238,7 +11663,6 @@ globalThis.TRACKER_SYNC = true;
     }
 
     var numbers = list.filter(function (c) { return c.id.indexOf('num:') === 0; }).map(figure).join('');
-    var notes = !what.notes ? [] : dates.filter(function (d) { return what.coreMap[d] && what.coreMap[d].note; });
     return (
       '<header class="print-head"><h1>' + tr('Habits and mood') + '</h1>' +
       '<p>' + esc(what.period) + '</p></header>' +
@@ -11260,15 +11684,17 @@ globalThis.TRACKER_SYNC = true;
               b.item.input_type === 'boolean' ? '—' : num(b.avgIntensity, 1) + ' / ' + Analytics.scaleMax(b.item)];
           }), 'with-bars') + pick(['focus']) + episodesTable(what))
         : '') +
+      section(tr('Details'), '', detailsTables(what)) +
       section(tr('Month by month'), tr('Average of the days that have a value'), monthsTable(what)) +
-      section(tr('Notes'), '', notes.length === 0 ? '' : '<dl class="print-notes">' + notes.map(function (d) {
-        return '<div><dt>' + esc(Analytics.dayText(d)) + '</dt><dd>' + esc(what.coreMap[d].note) + '</dd></div>';
-      }).join('') + '</dl>') +
+      section(tr('Notes'), '', notesHtml(what)) +
       '<p class="print-foot">Habit Tracker · ' + tr('Generated on {date}', { date: esc(Analytics.dayText(what.today)) }) + '</p>'
     );
   }
 
   root.TrackerExporter = { charts: charts, poster: poster, toPng: toPng, reportHtml: reportHtml };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = root.TrackerExporter;
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
   </script>
@@ -13180,6 +13606,7 @@ globalThis.TRACKER_SYNC = true;
     modalItem: null,
     scalePick: null,
     numberPick: null,
+    cellEdit: null,
     itemMenu: '',
     pausing: '',
     restoring: null,
@@ -14286,13 +14713,13 @@ globalThis.TRACKER_SYNC = true;
         kids.map(function (kid) {
           var kOn = Number(dayLog[kid.item_id] || 0) > 0;
           return (
-            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" aria-pressed="' + kOn + '">' +
+            '<button type="button" class="subtheme-chip' + (isHabit ? ' habit-tag-chip' : '') + (kOn ? ' active' : '') + '" data-action="toggle-subtheme" data-id="' + esc(kid.item_id) + '" data-parent="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '" aria-pressed="' + kOn + '">' +
             (kOn ? '✓ ' : '') + esc(kid.name) +
             '</button>'
           );
         }).join('') +
         (adding
-          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '">' +
+          ? '<form class="quick-detail-form" data-quick-detail-form="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '">' +
             '<input type="text" class="text-input quick-detail-input" id="quick-detail-input-' + esc(item.item_id) + '" maxlength="60" autocomplete="off" placeholder="' + tr('Add name or option') + '" aria-label="' + tr('Add a detail to {name}', { name: esc(item.name) }) + '" />' +
             '<button type="submit" class="btn btn-sm btn-primary">' + tr('Add') + '</button>' +
             (kids.length > 0 ? '<button type="button" class="btn btn-sm" data-action="quick-detail-open" data-id="' + esc(item.item_id) + '">' + tr('Done') + '</button>' : '') +
@@ -14302,7 +14729,7 @@ globalThis.TRACKER_SYNC = true;
     }
 
     var noteHtml = showNote
-      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
+      ? '<input type="text" class="text-input habit-detail-input" id="item-detail-' + esc(item.item_id) + '" data-item-detail="' + esc(item.item_id) + '" data-date="' + esc(ymd) + '" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" aria-label="' + esc(item.name + ': ' + promptText) + '" />'
       : '';
 
     return (
@@ -14783,7 +15210,14 @@ globalThis.TRACKER_SYNC = true;
           if (detText) btnCls += ' has-detail';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
-          var cellAction = item.block === 'metrics' && item.input_type === 'number' ? 'edit-grid-number' : 'grid-toggle';
+          var hasCellDetails = !item.parent_id && (
+            Boolean(item.detail_mode) ||
+            Boolean(detText) ||
+            (item.block === 'habits' && childItemsOf(item.item_id, false).length > 0)
+          );
+          var cellAction = item.block === 'metrics' && item.input_type === 'number'
+            ? 'edit-grid-number'
+            : hasCellDetails ? 'edit-grid-cell' : 'grid-toggle';
           var cellTitle = formatDisplayDate(d) + ' — ' + item.name + (detText ? ': ' + detText : '');
           return (
             '<td class="' + tdCls + '">' +
@@ -16522,13 +16956,15 @@ globalThis.TRACKER_SYNC = true;
         : '') +
       (!hasAnyDay() ? '' : settingRow(tr('Export'), tr('A report to print, the charts as pictures, or every day in a spreadsheet.'),
         '<button type="button" class="btn btn-sm" data-action="export-all">' + tr('Choose') + '</button>')) +
-      settingRow(tr('Bring in older data'), tr('Nights from Fitbit, hours from Online Time Diary'),
+      settingRow(tr('Bring in older data'), tr('Fitbit, Apple Health, Online Time Diary'),
         '<button type="button" class="btn btn-sm" data-action="toggle-more" data-key="olderData" aria-expanded="' + older + '">' + (older ? tr('Close') : tr('Show')) + '</button>') +
       (!older ? '' : '<div class="card-subtitle">' + (phone || state.mode === 'gas'
         ? tr('Only for what happened before you started here: new nights arrive by themselves from the watch or band.')
-        : tr('Nights from Fitbit and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
+        : tr('Fitbit, Apple Health and hours from the computer. To have them arrive by themselves from a watch or band you need the Android app.')) + '</div>' +
       '<div class="import-row"><div><strong>' + tr('Nights from Fitbit') + '</strong><small>' + tr('The sleep files of the export you can request from your Google account (Google Takeout)') + '</small></div>' +
       '<label class="btn btn-sm file-btn">' + tr('Choose the files') + '<input type="file" id="import-fitbit-input" accept=".csv,.json,text/csv,application/json" multiple /></label></div>' +
+      '<div class="import-row"><div><strong>' + tr('Apple Health') + '</strong><small>' + tr('The export.xml file from the Health app on iPhone (sleep, steps and resting heart rate)') + '</small></div>' +
+      '<label class="btn btn-sm file-btn">' + tr('Choose the file') + '<input type="file" id="import-apple-input" accept=".xml,text/xml,application/xml" /></label></div>' +
       '<div class="import-row"><div><strong>' + tr('Hours from Online Time Diary') + '</strong><small>' + tr('The backup of this browser extension for the computer') + '</small></div>' +
       '<div class="toolbar-group"><select class="select-input" id="import-diary-what" aria-label="' + tr('What to import as screen time') + '">' +
       options([['social', tr('Social media only')], ['youtube', tr('YouTube only')], ['all', tr('All online time')]], state.diaryWhat) + '</select>' +
@@ -16864,9 +17300,11 @@ globalThis.TRACKER_SYNC = true;
       (cloud && !cloudIsOn() ? '<button type="button" class="btn btn-sm" data-action="cloud-connect">' + tr('I already use it on another device') + '</button>' : '');
   }
 
+  var IOS_SHARE_ICON = '<svg class="ios-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
+
   function renderHomeScreenTip() {
     return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-      tr('Tap Share (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.') + '</div></div>' : '';
+      tr('Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.', { icon: IOS_SHARE_ICON }) + '</div></div>' : '';
   }
 
   /** The very first screen: a short tour, or straight to the choice of what to track. */
@@ -16904,7 +17342,7 @@ globalThis.TRACKER_SYNC = true;
     { tab: 'stats', target: '.stats-head', title: 'What goes with your better days',
       text: 'The charts start after a few days. “Impacts” compares the days with and without each habit.' },
     { tab: 'list', target: '#list-habits', title: 'Your list',
-      text: 'Add, rename or hide items whenever you like. Backup, sync and this tour are in Settings (⚙).' }
+      text: 'Add, rename or hide items whenever you like, or turn on details (names, options, or a short question) in Edit. Backup, sync and this tour are in Settings (⚙).' }
   ];
 
   function isFirstRun() {
@@ -17209,11 +17647,12 @@ globalThis.TRACKER_SYNC = true;
     }
     adapter.saveConfigItems(state.configItems);
     state.quickDetailFor = parent.item_id;
-    var ymd = state.selectedDate;
+    var ymd = form.getAttribute('data-date') || state.selectedDate;
     var patch = {};
     patch[same.item_id] = 1;
     if (Number((state.logMap[ymd] && state.logMap[ymd][parent.item_id]) || 0) <= 0) patch[parent.item_id] = 1;
     setLogValues(ymd, patch, parent.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+    if (state.cellEdit) renderModal();
     var again = document.getElementById('quick-detail-input-' + parent.item_id);
     if (again) {
       again.value = '';
@@ -17344,6 +17783,8 @@ globalThis.TRACKER_SYNC = true;
     state.modalItem = null;
     state.scalePick = null;
     state.numberPick = null;
+    if (state.cellEdit) state.quickDetailFor = '';
+    state.cellEdit = null;
     state.itemMenu = '';
     state.pausing = '';
     state.restoring = null;
@@ -17451,6 +17892,80 @@ globalThis.TRACKER_SYNC = true;
     renderModal();
   }
 
+  function openCellEdit(itemId, ymd) {
+    state.cellEdit = { id: itemId, date: ymd };
+    renderModal();
+  }
+
+  /** Compact modal opened from Month for items that carry text or named details. */
+  function renderCellEdit(rootEl) {
+    var item = getItemById(state.cellEdit.id);
+    if (!item) {
+      closeModal();
+      return;
+    }
+    var ymd = state.cellEdit.date;
+    var val = habitValue(item.item_id, ymd);
+    var isHabit = item.block === 'habits';
+    var controlsHtml = '';
+    if (usesPad(item)) {
+      var nums = [];
+      for (var n = 0; n <= 10; n++) {
+        var sel = n === 0 ? val < 0 : val === n;
+        nums.push('<button type="button" class="pad-btn' + (n > 0 ? ' pad-lvl-' + Analytics.scaleLevel(item, n) : '') + (isHabit && !Analytics.isAvoid(item) ? ' positive' : '') +
+          (sel ? ' selected' : '') + '" data-action="cell-set-val" data-val="' + (n === 0 && isHabit ? -1 : n) + '" aria-pressed="' + sel + '">' + n + '</button>');
+      }
+      controlsHtml =
+        '<div class="scale-pad">' + nums.join('') + '</div>' +
+        '<div class="scale-pad-ends"><span>0 = ' + (Analytics.isAvoid(item) ? tr('avoided') : isHabit ? tr('not done') : tr('none')) + '</span><span>10 = ' + tr('maximum') + '</span></div>' +
+        (isHabit && val !== 0 ? '<button type="button" class="btn btn-sm" data-action="cell-set-val" data-val="0">' + tr('Clear answer') + '</button>' : '');
+    } else if (isHabit && item.input_type === 'scale_0_3') {
+      var hBtns = [1, 2, 3].map(function (v) {
+        return '<button type="button" class="btn' + habitClass(item, v, ymd) + '" data-action="cell-set-val" data-val="' + v + '" aria-pressed="' + (val === v) + '">' + v + '</button>';
+      });
+      hBtns.push('<button type="button" class="btn' + habitClass(item, -1, ymd) + '" data-action="cell-set-val" data-val="-1" aria-pressed="' + (val < 0) + '">✗ ' + capitalize(habitAnswerText(item, -1)) + '</button>');
+      hBtns.push('<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val === 0) + '">' + capitalize(habitAnswerText(item, 0)) + '</button>');
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' + hBtns.join('') + '</div></div>';
+    } else if (isHabit) {
+      var answers = Analytics.isAvoid(item) ? [-1, 1, 0] : [1, -1, 0];
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' + answers.map(function (v) {
+        return '<button type="button" class="btn' + (v === 0 ? '' : habitClass(item, v, ymd)) + '" data-action="cell-set-val" data-val="' + v + '" aria-pressed="' + (v === val) + '">' +
+          (v > 0 ? '✓ ' : v < 0 ? '✗ ' : '') + capitalize(habitAnswerText(item, v)) + '</button>';
+      }).join('') + '</div></div>';
+    } else if (item.block === 'symptoms' && item.input_type === 'scale_0_3') {
+      var sLabels = Seed.SCALE_0_3_LABELS.negative;
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' +
+        [1, 2, 3].map(function (lvl) {
+          return '<button type="button" class="btn' + (val === lvl ? ' btn-primary' : '') + '" data-action="cell-set-val" data-val="' + lvl + '" aria-pressed="' + (val === lvl) + '">' + esc(tr(sLabels[lvl])) + '</button>';
+        }).join('') +
+        '<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val === 0) + '">' + tr('None') + '</button>' +
+        '</div></div>';
+    } else {
+      controlsHtml = '<div class="answers" role="group" aria-label="' + tr('Answer') + '"><div>' +
+        '<button type="button" class="btn' + (val > 0 ? ' yes' : '') + '" data-action="cell-set-val" data-val="1" aria-pressed="' + (val > 0) + '">✓ ' + tr('Yes') + '</button>' +
+        '<button type="button" class="btn" data-action="cell-set-val" data-val="0" aria-pressed="' + (val <= 0) + '">' + tr('None') + '</button>' +
+        '</div></div>';
+    }
+
+    var active = document.activeElement;
+    var wasIn = active && rootEl.contains(active) ? (active.id ? '#' + CSS.escape(active.id) : active.getAttribute('data-action') ? '[data-action="' + CSS.escape(active.getAttribute('data-action')) + '"]' + (active.getAttribute('data-val') !== null ? '[data-val="' + CSS.escape(active.getAttribute('data-val')) + '"]' : active.getAttribute('data-id') ? '[data-id="' + CSS.escape(active.getAttribute('data-id')) + '"]' : '') : '') : '';
+    var detailBar = val > 0 ? renderItemDetailBar(item, ymd, isHabit) : '';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><div><h3 class="card-title" id="modal-title">' + esc(item.name) + '</h3>' +
+      '<div class="card-subtitle">' + esc(formatDisplayDate(ymd)) + '</div></div>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      controlsHtml +
+      (detailBar ? '<div class="cell-edit-details">' + detailBar + '</div>' : '') +
+      '<div class="toolbar-group modal-actions">' +
+      '<button type="button" class="btn btn-sm" data-action="open-day" data-date="' + esc(ymd) + '">' + tr('Open day') + '</button>' +
+      '<button type="button" class="btn btn-primary" data-action="close-modal">' + tr('Done') + '</button>' +
+      '</div></div></div>';
+    var target = (wasIn && rootEl.querySelector(wasIn)) || rootEl.querySelector('[data-action="cell-set-val"][aria-pressed="true"]') || rootEl.querySelector('[data-action="cell-set-val"]');
+    if (target) target.focus({ preventScroll: true });
+  }
+
   function updateNumberPickChips(val) {
     var box = document.getElementById('grid-number-form');
     if (!box) return;
@@ -17482,6 +17997,9 @@ globalThis.TRACKER_SYNC = true;
           return '<button type="button" class="qchip' + (act ? ' active' : '') + '" data-action="chip-grid-number" data-val="' + h + '" aria-pressed="' + act + '">' + formatDuration(h) + '</button>';
         }).join('') + '</div>'
       : '';
+    var detVal = !isScreen && state.detailMap[ymd] && state.detailMap[ymd][item.item_id] ? state.detailMap[ymd][item.item_id] : '';
+    var showDetField = !isScreen && (item.detail_mode === 'note' || item.detail_mode === 'both' || Boolean(detVal));
+    var detPrompt = item.detail_prompt || tr('Detail');
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
@@ -17501,6 +18019,10 @@ globalThis.TRACKER_SYNC = true;
       '</div>' +
       chips +
       '</div>' +
+      (showDetField
+        ? '<div class="form-field"><label for="grid-number-detail">' + esc(detPrompt) + '</label>' +
+          '<input type="text" class="text-input" id="grid-number-detail" value="' + esc(detVal) + '" maxlength="200" placeholder="' + esc(item.detail_prompt || tr('Write a detail…')) + '" /></div>'
+        : '') +
       '<div class="lock-problem" id="grid-number-error" role="alert"></div>' +
       '<div class="toolbar-group modal-actions">' +
       (displayVal !== '' ? '<button type="button" class="btn" data-action="clear-grid-number">' + tr('Clear') + '</button>' : '') +
@@ -17520,6 +18042,8 @@ globalThis.TRACKER_SYNC = true;
     var isScreen = pick.id === 'met_screen';
     var max = isScreen ? 24 : 100000;
     var input = document.getElementById('grid-number-input');
+    var detInput = document.getElementById('grid-number-detail');
+    var detText = detInput ? detInput.value : null;
     var errEl = document.getElementById('grid-number-error');
     var val = Analytics.parseHours(input.value);
     if (Number.isNaN(val) || val > max) {
@@ -17537,6 +18061,9 @@ globalThis.TRACKER_SYNC = true;
       var patch = {};
       patch[pick.id] = Analytics.numberToLog(val);
       setLogValues(pick.date, patch, null);
+      if (detText !== null && val !== '' && Number(val) > 0) {
+        setLogDetail(pick.date, pick.id, detText);
+      }
     }
   }
 
@@ -17621,6 +18148,10 @@ globalThis.TRACKER_SYNC = true;
     }
     if (state.numberPick) {
       renderNumberPick(rootEl);
+      return;
+    }
+    if (state.cellEdit) {
+      renderCellEdit(rootEl);
       return;
     }
     if (state.itemMenu) {
@@ -17801,12 +18332,25 @@ globalThis.TRACKER_SYNC = true;
     var isOne = x.format === 'picture' && x.chart !== 'all';
     var isYear = isOne && /^year:/.test(x.chart);
 
+    function hasWrittenNotes(includeHidden, includeSymptoms) {
+      if (Analytics.findNotes(state.dailyCore, '').length > 0) return true;
+      if (includeSymptoms && state.dailyCore.some(function (c) { return Boolean(c && c.symptom_context && String(c.symptom_context).trim()); })) return true;
+      return state.dailyLog.some(function (l) {
+        if (!l || !(Number(l.value) > 0) || !l.detail || String(l.detail).trim() === '') return false;
+        var item = getItemById(l.item_id);
+        if (!item) return false;
+        if (!includeHidden && !item.active) return false;
+        if (!includeSymptoms && item.block === 'symptoms') return false;
+        return true;
+      });
+    }
+
     function tick(name, label, note) {
       return '<label class="export-tick"><input type="checkbox" data-export="' + name + '" id="export-' + name + '"' + (x[name] ? ' checked' : '') + ' /><span>' + label + (note ? '<small>' + note + '</small>' : '') + '</span></label>';
     }
     var ticks = isOne ? '' :
       (state.configItems.some(function (v) { return v.block === 'symptoms' && (v.active || itemHasData(v.item_id)); }) ? tick('symptoms', tr('Symptoms')) : '') +
-      (x.format !== 'picture' && Analytics.findNotes(state.dailyCore, '').length > 0 ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
+      (x.format !== 'picture' && hasWrittenNotes(x.hidden, x.symptoms) ? tick('notes', tr('Notes'), tr('What you wrote, word for word')) : '') +
       (state.configItems.some(function (v) { return !v.active; }) ? tick('hidden', tr('Hidden items')) : '');
 
     var about = !hasDays ? tr('Nothing logged in this period.')
@@ -18037,7 +18581,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.cellEdit || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
@@ -18088,6 +18632,7 @@ globalThis.TRACKER_SYNC = true;
       state.selectedDate = state.weekAnchorDate;
       render();
     } else if (action === 'open-day') {
+      if (isModalOpen()) closeModal();
       state.selectedDate = el.getAttribute('data-date');
       state.weekAnchorDate = state.selectedDate;
       state.activeTab = 'today';
@@ -18207,22 +18752,26 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
+      var subDate = el.getAttribute('data-date') || ymd;
+      var subLog = state.logMap[subDate] || {};
       var pCfg = getItemById(pId);
       if (usesPad(getItemById(kId))) {
-        openScalePad(kId, ymd);
+        openScalePad(kId, subDate);
         return;
       }
-      var kCur = Number(dayLog[kId] || 0);
+      var kCur = Number(subLog[kId] || 0);
       var subPatch = {};
       subPatch[kId] = kCur > 0 ? 0 : 1;
-      if (kCur === 0 && Number(dayLog[pId] || 0) <= 0) {
+      if (kCur === 0 && Number(subLog[pId] || 0) <= 0) {
         subPatch[pId] = 1;
       }
-      setLogValues(ymd, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      setLogValues(subDate, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      if (state.cellEdit) renderModal();
     } else if (action === 'quick-detail-open') {
       var qId = el.getAttribute('data-id');
       state.quickDetailFor = state.quickDetailFor === qId ? '' : qId;
-      render();
+      if (state.cellEdit) renderModal();
+      else render();
       if (state.quickDetailFor) {
         var qInput = document.getElementById('quick-detail-input-' + state.quickDetailFor);
         if (qInput) qInput.focus();
@@ -18261,6 +18810,23 @@ globalThis.TRACKER_SYNC = true;
       render();
     } else if (action === 'edit-grid-number') {
       openNumberPick(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'edit-grid-cell') {
+      openCellEdit(el.getAttribute('data-id'), el.getAttribute('data-date'));
+    } else if (action === 'cell-set-val') {
+      var cEdit = state.cellEdit;
+      if (!cEdit) return;
+      var cItem = getItemById(cEdit.id);
+      if (!cItem) return;
+      var cNext = Number(el.getAttribute('data-val'));
+      var cPatch = {};
+      cPatch[cEdit.id] = cNext;
+      if (cNext <= 0) {
+        Object.assign(cPatch, clearChildrenPatch(cEdit.date, cEdit.id));
+        if (state.quickDetailFor === cEdit.id) state.quickDetailFor = '';
+      }
+      if (cNext > 0 && cItem.block === 'symptoms') state.symptomsExpandedOverride[cEdit.date] = true;
+      setLogValues(cEdit.date, cPatch, cItem.block === 'symptoms' && cNext > 0 ? { no_symptoms_confirmed: false } : null);
+      renderModal();
     } else if (action === 'step-grid-number') {
       var numPick = state.numberPick;
       if (!numPick) return;
@@ -18757,12 +19323,20 @@ globalThis.TRACKER_SYNC = true;
         setCoreFields(ymd, { symptom_context: e.target.value }, true);
       } else if (e.target.hasAttribute('data-item-detail')) {
         var detItemId = e.target.getAttribute('data-item-detail');
-        setLogDetail(ymd, detItemId, e.target.value, true);
-        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(ymd) + '"]');
+        var detDate = e.target.getAttribute('data-date') || ymd;
+        setLogDetail(detDate, detItemId, e.target.value, true);
+        var detTextNow = (state.detailMap[detDate] && state.detailMap[detDate][detItemId]) || '';
+        var cellBtn = document.querySelector('.day-cell[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(detDate) + '"]');
         if (cellBtn) {
-          var hasAnyDet = Boolean(state.detailMap[ymd] && state.detailMap[ymd][detItemId]) ||
-            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, ymd) > 0; });
+          var hasAnyDet = Boolean(detTextNow) ||
+            childItemsOf(detItemId, false).some(function (k) { return habitValue(k.item_id, detDate) > 0; });
           cellBtn.classList.toggle('has-detail', hasAnyDet);
+        }
+        var gridBtn = document.querySelector('.grid-cell-btn[data-id="' + CSS.escape(detItemId) + '"][data-date="' + CSS.escape(detDate) + '"]');
+        if (gridBtn) {
+          gridBtn.classList.toggle('has-detail', Boolean(detTextNow));
+          var detCfg = getItemById(detItemId);
+          if (detCfg) gridBtn.title = formatDisplayDate(detDate) + ' — ' + detCfg.name + (detTextNow ? ': ' + detTextNow : '');
         }
       }
     });
@@ -18939,6 +19513,9 @@ globalThis.TRACKER_SYNC = true;
         e.target.value = '';
       } else if (id === 'import-fitbit-input' && e.target.files && e.target.files[0]) {
         importSleep(Array.prototype.slice.call(e.target.files));
+        e.target.value = '';
+      } else if (id === 'import-apple-input' && e.target.files && e.target.files[0]) {
+        importAppleHealth(e.target.files[0]);
         e.target.value = '';
       } else if (id === 'import-diary-what') {
         state.diaryWhat = e.target.value;
@@ -19213,6 +19790,62 @@ globalThis.TRACKER_SYNC = true;
       if (!window.confirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
           (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))) return;
       reloadFrom(adapter.importSleepEntries(entries));
+    }).catch(function (err) {
+      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+    });
+  }
+
+  /** Reads Apple Health export.xml in 2 MB chunks so large iPhone exports never exhaust memory. Typed values stay. */
+  function importAppleHealth(file) {
+    var CHUNK = 2 * 1024 * 1024;
+    var parser = Analytics.createAppleHealthParser();
+    var decoder = new TextDecoder('utf-8');
+    var offset = 0;
+
+    function nextChunk() {
+      if (offset >= file.size) {
+        var tail = decoder.decode();
+        if (tail) parser.feed(tail);
+        return Promise.resolve(parser.finish());
+      }
+      var end = Math.min(file.size, offset + CHUNK);
+      var slice = file.slice(offset, end);
+      offset = end;
+      return slice.arrayBuffer().then(function (buf) {
+        parser.feed(decoder.decode(buf, { stream: true }));
+        return nextChunk();
+      });
+    }
+
+    nextChunk().then(function (parsed) {
+      if (parsed.error) {
+        window.alert(tr(parsed.error));
+        return;
+      }
+      leaveDemo();
+      var summary = Analytics.countAppleHealthImport(parsed.byDate, state.configItems, state.coreMap, state.logMap, state.today);
+      if (summary.days === 0) {
+        window.alert(tr('No sleep, steps or resting heart rate found in the file.'));
+        return;
+      }
+      var parts = [];
+      if (summary.sleepDays > 0) parts.push(trn(summary.sleepDays, '{n} night', '{n} nights'));
+      if (summary.stepDays > 0) parts.push(trn(summary.stepDays, '{n} day of steps', '{n} days of steps'));
+      if (summary.heartDays > 0) parts.push(trn(summary.heartDays, '{n} day of heart rate', '{n} days of heart rate'));
+      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
+          (parts.length > 0 ? ' ' + parts.join(', ') + '.' : '') + ' ' +
+          tr('{n} will change.', { n: summary.changed }) +
+          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))) return;
+      if (summary.itemsToAdd.length > 0) {
+        summary.itemsToAdd.forEach(function (id) {
+          var v = Seed.itemOf(id);
+          setItemActive(v, true);
+          state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+        });
+        localizeItems(state.configItems);
+        adapter.saveConfigItems(state.configItems);
+      }
+      reloadFrom(adapter.queueAutoValues(summary.toQueue));
     }).catch(function (err) {
       window.alert(tr('Import failed:') + ' ' + tr(err.message));
     });

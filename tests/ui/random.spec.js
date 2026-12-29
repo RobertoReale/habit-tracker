@@ -21,34 +21,43 @@ function dice(seed) {
   };
 }
 
-/** Taps or fills in one of the things on the screen. What leaves the page, or deletes everything, is left out. */
-function step(numbers) {
+/** Taps or fills in one of the things on the screen, then checks for broken words. What leaves the page, or deletes everything, is left out. */
+function step(args) {
   const NOT = /^(export-(save|share|json)|lock-open|cloud-|reset-|update-|damaged-|load-demo|tour-|restore-|stop-demo|set-language)/;
-  const [which, what, how] = numbers;
+  const [tab, which, what, how] = args;
+  if (tab) {
+    const close = document.querySelector('.modal-card [data-action=close-modal]') || document.querySelector('[data-action=cancel-picker]');
+    if (close) close.click();
+    document.querySelector('[data-nav=' + tab + ']').click();
+  }
   const box = document.querySelector('#modal-root .modal-card') || document.body;
   const seen = [...box.querySelectorAll('button, select, input, textarea')].filter((el) => {
     const action = el.getAttribute('data-action') || '';
     return !el.disabled && el.offsetParent !== null && !NOT.test(action) && el.type !== 'file' && el.id !== 'pref-language' && el.id !== 'sync-status-btn';
   });
   const el = seen[Math.floor(which * seen.length)];
-  if (!el) return 'nothing';
-  const name = (el.getAttribute('data-action') || el.id || el.name || el.className) + ' ' + (el.getAttribute('data-id') || el.getAttribute('data-date') || el.value || '');
-  if (el.tagName === 'SELECT') {
-    el.value = el.options[Math.floor(what * el.options.length)].value;
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-  } else if (el.tagName === 'BUTTON' || /checkbox|radio/.test(el.type)) {
-    el.click();
-  } else {
-    const texts = el.type === 'date' ? ['', '0002-01-01', '0202-12-28', TrackerAnalytics.addDays(TrackerAnalytics.todayYMD(), -Math.floor(how * 90)), '2999-01-01']
-      : el.type === 'time' ? ['08:15', ''] : ['', '0', '7:30', '3', '2.2', '12', '-4', 'abc', '99999', 'A note & <b>more</b>', '   '];
-    el.focus();
-    el.value = texts[Math.floor(what * texts.length)];
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    if (el.form && how > 0.5 && el.form.requestSubmit) el.form.requestSubmit();
-    else el.blur();
+  let name = 'nothing';
+  if (el) {
+    name = (el.getAttribute('data-action') || el.id || el.name || el.className) + ' ' + (el.getAttribute('data-id') || el.getAttribute('data-date') || el.value || '');
+    if (el.tagName === 'SELECT') {
+      el.value = el.options[Math.floor(what * el.options.length)].value;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (el.tagName === 'BUTTON' || /checkbox|radio/.test(el.type)) {
+      el.click();
+    } else {
+      const texts = el.type === 'date' ? ['', '0002-01-01', '0202-12-28', TrackerAnalytics.addDays(TrackerAnalytics.todayYMD(), -Math.floor(how * 90)), '2999-01-01']
+        : el.type === 'time' ? ['08:15', ''] : ['', '0', '7:30', '3', '2.2', '12', '-4', 'abc', '99999', 'A note & <b>more</b>', '   '];
+      el.focus();
+      el.value = texts[Math.floor(what * texts.length)];
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (el.form && how > 0.5 && el.form.requestSubmit) el.form.requestSubmit();
+      else el.blur();
+    }
   }
-  return name;
+  const text = document.body.innerText + [...document.querySelectorAll('[aria-label], title')].map((node) => node.getAttribute('aria-label') || node.textContent).join('\n');
+  const broken = /.{0,40}(undefined|NaN|\[object|Infinity|\bnull\b|\{\w+\}).{0,40}/.exec(text);
+  return { name, broken: broken ? broken[0] : null };
 }
 
 /** Some of everything, on some of the last days. */
@@ -94,17 +103,9 @@ for (let user = FIRST; user < FIRST + USERS; user++) {
     page.on('pageerror', (e) => wrong.push(String(e.stack || e)));
     for (let i = 0; i < STEPS; i++) {
       const tab = i % 12 === 0 ? ['today', 'month', 'stats', 'list', 'today', 'stats'][Math.floor(random() * 6)] : '';
-      if (tab) {
-        await page.evaluate((t) => {
-          const close = document.querySelector('.modal-card [data-action=close-modal]') || document.querySelector('[data-action=cancel-picker]');
-          if (close) close.click();
-          document.querySelector('[data-nav=' + t + ']').click();
-        }, tab);
-      }
-      done.push(tab + ' ' + await page.evaluate(step, [random(), random(), random()]));
-      const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label], title')].map((el) => el.getAttribute('aria-label') || el.textContent).join('\n'));
-      const broken = /.{0,40}(undefined|NaN|\[object|Infinity|\bnull\b|\{\w+\}).{0,40}/.exec(text);
-      expect([broken && broken[0], wrong], done.slice(-8).join(' > ')).toEqual([null, []]);
+      const res = await page.evaluate(step, [tab, random(), random(), random()]);
+      done.push(tab + ' ' + res.name);
+      expect([res.broken, wrong], done.slice(-8).join(' > ')).toEqual([null, []]);
     }
 
     // What is kept is clean, and opened again it is what was on the screen.

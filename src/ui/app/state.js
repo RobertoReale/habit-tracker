@@ -68,6 +68,7 @@
     modalItem: null,
     scalePick: null,
     numberPick: null,
+    cellEdit: null,
     itemMenu: '',
     pausing: '',
     restoring: null,

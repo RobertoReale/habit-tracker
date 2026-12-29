@@ -33,7 +33,8 @@ Start from a ready-made list or pick single items, then change them whenever you
 - **Pause**: ill or on holiday? Those days count neither for nor against, and do not break your days in a row. You can also set it afterwards, for one habit or for all.
 - **Up late**: the day ends at 3 in the night, or when you choose, so what you log after midnight goes on the right day.
 - **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
-- **Goals**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen.
+- **Goals and counts**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen. Even without a goal, you see how many times you did each item this week, in total and when it last happened.
+- **Details on any item**: for a habit or symptom you can ask a short question (such as *"What?"*) or keep a reusable list of names or options (such as which friends you spoke with), then see counts and how many days it has been since each one.
 - **Light or dark**, like your device or as you choose.
 - **Symptoms**: a plain tick or an intensity, each with its time of day and, if you like, what it was about.
 
@@ -41,7 +42,7 @@ Start from a ready-made list or pick single items, then change them whenever you
 
 <img src="docs/month.png" alt="A month of habits, with sleep and mood lined up with the days" width="100%">
 
-Every habit and every day, with sleep and mood lined up below, so a bad week is easy to spot. Click any cell to correct it.
+Every habit and every day, with sleep and mood lined up below, so a bad week is easy to spot. Click any cell to correct it, set a number or edit its details.
 
 ## See what your better days have in common
 
@@ -51,7 +52,7 @@ Every habit and every day, with sleep and mood lined up below, so a bad week is 
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
 - **Impacts**: how your days go with and without each habit, symptom or amount of sleep. With many comparisons some would always look like a link by chance, so the bar rises with their number, and what does not pass it is kept apart.
 - **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
-- **Weekly summary** and all your **notes** in one list, with search.
+- **Weekly summary**, counts for every item even without a goal, **per-item details** (recency and frequency of each name or option), and all your **notes and text details** in one searchable list.
 
 ## Take your data anywhere
 
@@ -68,7 +69,7 @@ Press **Export** in Stats, choose the period and what to include.
 
 On the phone, **Send** hands the file straight to another app. The small arrow under a chart exports only that one. To move or keep safe everything, there is a separate **backup** you can restore on any device, with a password if you like.
 
-Data can come in too: older nights from Fitbit, and the hours of the Online Time Diary browser extension (**⚙**).
+Data can come in too: older nights from Fitbit, **Apple Health** (`export.xml`: sleep, steps and resting heart rate), and the hours of the Online Time Diary browser extension (**⚙**).
 
 ## On Android
 
