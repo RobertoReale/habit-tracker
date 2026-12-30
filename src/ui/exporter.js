@@ -365,7 +365,7 @@
           return [
             esc(c.name),
             c.periodCount,
-            c.shareOfParentPeriodPct !== null ? c.shareOfParentPeriodPct + '%' : '—',
+            c.shareOfParentPct !== null ? c.shareOfParentPct + '%' : '—',
             '<span class="print-date">' + esc(lastText) + '</span>'
           ];
         }))
