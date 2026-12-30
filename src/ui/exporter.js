@@ -121,6 +121,10 @@
     return activity.isAvoid ? tr('{name} (avoided)', { name: activity.name }) : activity.name;
   }
 
+  function longestRowText(activity) {
+    return activity.streakUnit === 'weeks' ? trn(activity.maxStreak, '{n} week', '{n} weeks') : trn(activity.maxStreak, '{n} day', '{n} days');
+  }
+
   function habits(what) {
     return Analytics.computeActivitiesGoalsAndStreaks(what.dates, what.today, what.configItems, what.coreMap, what.logMap, what.includeHidden).activities
       .slice().sort(function (a, b) { return b.pct - a.pct || b.count - a.count; });
@@ -407,6 +411,7 @@
     var mood = Analytics.computeMoodCounts(dates, what.coreMap);
     var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
     var done = habits(what);
+    var hasWeeks = done.some(function (a) { return a.streakUnit === 'weeks'; });
     var sym = what.symptoms ? symptoms(what) : null;
     var found = sym ? sym.breakdown.filter(function (b) { return b.daysCount > 0; }) : [];
     function box(label, value) {
@@ -424,8 +429,8 @@
       (found.length > 0 ? box(tr('Symptom-free days'), sym.symptomFreeDays + ' <small>(' + sym.symptomFreePct + '%)</small>') : '') +
       '</div>' +
       section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +
-      section(tr('Habits'), '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Most days in a row')], done.map(function (a) {
-        return [esc(habitName(a)), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', a.maxStreak];
+      section(tr('Habits'), hasWeeks ? tr('With a goal for the week, the longest row is in weeks, all counted with the goal it has now.') : '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Longest row')], done.map(function (a) {
+        return [esc(habitName(a)), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', longestRowText(a)];
       }), 'with-bars')) +
       section(tr('Sleep and other numbers'), '', numbers) +
       section(tr('What goes with better or worse days'), tr('Average mood on days with and without each one. It shows what goes together, not what causes what.'), linksTable(what)) +

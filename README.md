@@ -50,6 +50,7 @@ Every habit and every day, with sleep and mood lined up below, so a bad week is 
 
 - **Your year in color**: one square for each day.
 - **Habit strength**: a 0–100 score that grows each time and drops only a little when you miss a day, so a broken streak is not starting over.
+- **In a row**: the days without a miss or, with a goal of some days a week, the weeks in which you kept it. This week never breaks the row before it is over, nor does a week that a pause left too short.
 - **Impacts**: how your days go with and without each habit, symptom or amount of sleep. With many comparisons some would always look like a link by chance, so the bar rises with their number, and what does not pass it is kept apart.
 - **Numbers**: sleep, resting heart rate, steps, screen time and your own numbers, with a chart and the averages of each month and year.
 - **Weekly summary**, counts for every item even without a goal, **per-item details** (recency and frequency of each name or option), and all your **notes and text details** in one searchable list.
@@ -167,6 +168,8 @@ npm run build:apk   # Android app; needs a JDK and the Android SDK
 **Suggestions.** The items offered on the first run are in [`src/data/seed.js`](src/data/seed.js): `DEFAULT_CONFIG_ITEMS` and `SUGGESTED_ITEMS` are the list, `STARTER_SETS` the ready-made lists, `GROUPS` the headings they are offered under.
 
 **Things to avoid and goals.** A habit to avoid is an item of the `habits` block with `polarity: 'negative'`. Its values mean the same as for the others (1 it happened, -1 it did not), only the good one changes: `isAvoid` and `isGood` in [`src/core/analytics.js`](src/core/analytics.js) say which, and `weekly_goal` becomes a limit. A day without an answer never counts as avoided. `daily_goal` is the goal of a number, to reach with `polarity: 'positive'`, not to go over with `'negative'`.
+
+**In a row.** With a `weekly_goal` from 1 to 6 the row is in weeks, from Monday to Sunday, otherwise in days: `streakUnit` goes with `currentStreak` and `maxStreak` and says which. `weeksInARow` adds a week when the days done reach the goal and lets one pass when the days it could not count (on pause, or before the item was there or after it was hidden) could have made the difference. Older goals are not stored, so every week is held to the present one.
 
 **Languages.** The texts are in English in the code, inside `tr()`. A translation is a file like [`src/i18n/it.js`](src/i18n/it.js), added to `LANGUAGES` in [`src/core/i18n.js`](src/core/i18n.js) and to the build, plus `android/res/values-xx/`. A test finds missing texts.
 

@@ -452,10 +452,51 @@
     return best;
   }
 
-  /** A goal of some times a week, which leaves days of rest. Every day is not one of these. */
+  /** A goal of some days a week, which leaves days of rest. Every day is not one of these. */
   function hasRestDays(item) {
     var goal = Number(item.weekly_goal) || 0;
     return item.block === 'habits' && !isAvoid(item) && goal > 0 && goal < 7;
+  }
+
+  /**
+   * The week of a goal that begins on that Monday. `done`: the days it was done. `excused`: those not done in a pause, or
+   * when the item was not there. `open`: those that still have no answer, from today on.
+   */
+  function goalWeek(item, monday, today, logMap, wasTracked) {
+    var week = { done: 0, excused: 0, open: 0 };
+    listDatesBetween(monday, addDays(monday, 6)).forEach(function (d) {
+      var value = Number((logMap[d] && logMap[d][item.item_id]) || 0);
+      if (value > 0) week.done++;
+      else if (!wasTracked(item.item_id, d)) week.excused++;
+      else if (value === 0 && d >= today) week.open++;
+    });
+    return week;
+  }
+
+  /**
+   * Weeks in a row, from Monday to Sunday, in which a goal of some days a week was kept. The week of today counts once it
+   * is reached, and until then breaks nothing; neither does a week whose excused days could have made the difference.
+   * The older goals are not stored, so every week is held to the present one. `dates`: those of the log, in order.
+   */
+  function weeksInARow(item, dates, today, logMap, wasTracked) {
+    var goal = Number(item.weekly_goal);
+    var row = { current: 0, best: 0 };
+    var first = dates.filter(function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0; })[0];
+    if (!first) return row;
+    var thisMonday = getWeekMonday(today);
+    for (var monday = getWeekMonday(first); monday <= thisMonday; monday = addDays(monday, 7)) {
+      var week = goalWeek(item, monday, today, logMap, wasTracked);
+      if (week.done >= goal) row.current++;
+      else if (monday < thisMonday && week.done + week.excused < goal) row.current = 0;
+      row.best = Math.max(row.best, row.current);
+    }
+    return row;
+  }
+
+  /** The row of a habit to do. `unit` says what it counts: weeks with a goal that leaves days of rest, otherwise days. */
+  function habitRow(item, dates, today, logMap, wasTracked) {
+    if (hasRestDays(item)) return Object.assign({ unit: 'weeks' }, weeksInARow(item, dates, today, logMap, wasTracked));
+    return { unit: 'days', current: daysInARow(item, today, logMap), best: longestRow(item, dates, logMap) };
   }
 
   /**
@@ -765,6 +806,7 @@
 
     var currentStreak = 0;
     var maxStreak = 0;
+    var streakUnit = 'days';
     if (item.block === 'habits') {
       if (avoid) {
         currentStreak = daysWithout(item.item_id, ref, logMap);
@@ -776,8 +818,10 @@
           if (run > maxStreak) maxStreak = run;
         });
       } else {
-        currentStreak = daysInARow(item, ref, logMap);
-        maxStreak = longestRow(item, allHistDates, logMap);
+        var row = habitRow(item, allHistDates, ref, logMap, trackedFn);
+        currentStreak = row.current;
+        maxStreak = row.best;
+        streakUnit = row.unit;
       }
     }
 
@@ -812,7 +856,8 @@
       daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
       avgGapDays: averageGapDays(tot.eventDates),
       currentStreak: currentStreak,
-      maxStreak: maxStreak
+      maxStreak: maxStreak,
+      streakUnit: streakUnit
     };
   }
 
@@ -1487,6 +1532,7 @@
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
         maxStreak: best,
+        streakUnit: 'days',
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     }
@@ -1517,6 +1563,7 @@
       var trackedCount = compiledDates.filter(function (d) {
         return wasTracked(item.item_id, d);
       }).length;
+      var row = habitRow(item, allHistDates, ref, logMap, wasTracked);
 
       return {
         item: item,
@@ -1530,8 +1577,9 @@
         avgGapDays: averageGapDays(doneDates),
         pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
-        currentStreak: daysInARow(item, ref, logMap),
-        maxStreak: longestRow(item, allHistDates, logMap),
+        currentStreak: row.current,
+        maxStreak: row.best,
+        streakUnit: row.unit,
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
@@ -3765,6 +3813,7 @@
     endPause: endPause,
     daysInARow: daysInARow,
     hasRestDays: hasRestDays,
+    weeksInARow: weeksInARow,
     reachedPct: reachedPct,
     addDays: addDays,
     listDatesBetween: listDatesBetween,

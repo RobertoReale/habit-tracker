@@ -4846,7 +4846,11 @@ globalThis.TRACKER_SYNC = true;
     'It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.': 'È passata la mezzanotte, ma fino alle {time} stai ancora segnando il {day}. Puoi cambiare l’ora nelle impostazioni.',
     'goal {n}× a week': 'obiettivo {n}× a settimana',
     'With a goal for the week, ✗ is grey and the percentage is how much of the goal you reached': 'Con un obiettivo settimanale la ✗ è grigia e la percentuale dice quanto dell’obiettivo hai raggiunto',
-    'With a goal for the week, the percentage is how much of it you reached': 'Con un obiettivo settimanale la percentuale dice quanto ne hai raggiunto',
+    'With a goal for the week, the percentage is how much of it you reached, and the weeks in a row are all counted with the goal it has now': 'Con un obiettivo settimanale la percentuale dice quanto ne hai raggiunto, e le settimane di fila sono tutte contate con l’obiettivo di adesso',
+    '{n} week in a row': '{n} settimana di fila',
+    '{n} weeks in a row': '{n} settimane di fila',
+    'best {n} week': 'record {n} settimana',
+    'best {n} weeks': 'record {n} settimane',
     'This week': 'Questa settimana',
     'Last week': 'La settimana scorsa',
     'avoided': 'non è successo',
@@ -5697,7 +5701,10 @@ globalThis.TRACKER_SYNC = true;
     'Mood with it': 'Umore quando c’è',
     'Mood without it': 'Umore quando non c’è',
     'Difference': 'Differenza',
-    'Most days in a row': 'Giorni di fila, al massimo',
+    'Longest row': 'Di fila, al massimo',
+    'With a goal for the week, the longest row is in weeks, all counted with the goal it has now.': 'Con un obiettivo settimanale la serie più lunga è in settimane, tutte contate con l’obiettivo di adesso.',
+    '{n} week': '{n} settimana',
+    '{n} weeks': '{n} settimane',
     'Sleep and other numbers': 'Sonno e altri numeri',
     'What goes with better or worse days': 'Cosa va insieme ai giorni migliori o peggiori',
     'Average mood on days with and without each one. It shows what goes together, not what causes what.': 'Umore medio nei giorni con e senza ognuna. Mostra cosa va insieme, non cosa causa cosa.',
@@ -7212,10 +7219,51 @@ globalThis.TRACKER_SYNC = true;
     return best;
   }
 
-  /** A goal of some times a week, which leaves days of rest. Every day is not one of these. */
+  /** A goal of some days a week, which leaves days of rest. Every day is not one of these. */
   function hasRestDays(item) {
     var goal = Number(item.weekly_goal) || 0;
     return item.block === 'habits' && !isAvoid(item) && goal > 0 && goal < 7;
+  }
+
+  /**
+   * The week of a goal that begins on that Monday. `done`: the days it was done. `excused`: those not done in a pause, or
+   * when the item was not there. `open`: those that still have no answer, from today on.
+   */
+  function goalWeek(item, monday, today, logMap, wasTracked) {
+    var week = { done: 0, excused: 0, open: 0 };
+    listDatesBetween(monday, addDays(monday, 6)).forEach(function (d) {
+      var value = Number((logMap[d] && logMap[d][item.item_id]) || 0);
+      if (value > 0) week.done++;
+      else if (!wasTracked(item.item_id, d)) week.excused++;
+      else if (value === 0 && d >= today) week.open++;
+    });
+    return week;
+  }
+
+  /**
+   * Weeks in a row, from Monday to Sunday, in which a goal of some days a week was kept. The week of today counts once it
+   * is reached, and until then breaks nothing; neither does a week whose excused days could have made the difference.
+   * The older goals are not stored, so every week is held to the present one. `dates`: those of the log, in order.
+   */
+  function weeksInARow(item, dates, today, logMap, wasTracked) {
+    var goal = Number(item.weekly_goal);
+    var row = { current: 0, best: 0 };
+    var first = dates.filter(function (d) { return Number((logMap[d] && logMap[d][item.item_id]) || 0) > 0; })[0];
+    if (!first) return row;
+    var thisMonday = getWeekMonday(today);
+    for (var monday = getWeekMonday(first); monday <= thisMonday; monday = addDays(monday, 7)) {
+      var week = goalWeek(item, monday, today, logMap, wasTracked);
+      if (week.done >= goal) row.current++;
+      else if (monday < thisMonday && week.done + week.excused < goal) row.current = 0;
+      row.best = Math.max(row.best, row.current);
+    }
+    return row;
+  }
+
+  /** The row of a habit to do. `unit` says what it counts: weeks with a goal that leaves days of rest, otherwise days. */
+  function habitRow(item, dates, today, logMap, wasTracked) {
+    if (hasRestDays(item)) return Object.assign({ unit: 'weeks' }, weeksInARow(item, dates, today, logMap, wasTracked));
+    return { unit: 'days', current: daysInARow(item, today, logMap), best: longestRow(item, dates, logMap) };
   }
 
   /**
@@ -7525,6 +7573,7 @@ globalThis.TRACKER_SYNC = true;
 
     var currentStreak = 0;
     var maxStreak = 0;
+    var streakUnit = 'days';
     if (item.block === 'habits') {
       if (avoid) {
         currentStreak = daysWithout(item.item_id, ref, logMap);
@@ -7536,8 +7585,10 @@ globalThis.TRACKER_SYNC = true;
           if (run > maxStreak) maxStreak = run;
         });
       } else {
-        currentStreak = daysInARow(item, ref, logMap);
-        maxStreak = longestRow(item, allHistDates, logMap);
+        var row = habitRow(item, allHistDates, ref, logMap, trackedFn);
+        currentStreak = row.current;
+        maxStreak = row.best;
+        streakUnit = row.unit;
       }
     }
 
@@ -7572,7 +7623,8 @@ globalThis.TRACKER_SYNC = true;
       daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
       avgGapDays: averageGapDays(tot.eventDates),
       currentStreak: currentStreak,
-      maxStreak: maxStreak
+      maxStreak: maxStreak,
+      streakUnit: streakUnit
     };
   }
 
@@ -8247,6 +8299,7 @@ globalThis.TRACKER_SYNC = true;
         avgIntensity: slips.length > 0 ? slips.reduce(function (sum, d) { return sum + valueOn(d); }, 0) / slips.length : 0,
         currentStreak: daysWithout(item.item_id, ref, logMap),
         maxStreak: best,
+        streakUnit: 'days',
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     }
@@ -8277,6 +8330,7 @@ globalThis.TRACKER_SYNC = true;
       var trackedCount = compiledDates.filter(function (d) {
         return wasTracked(item.item_id, d);
       }).length;
+      var row = habitRow(item, allHistDates, ref, logMap, wasTracked);
 
       return {
         item: item,
@@ -8290,8 +8344,9 @@ globalThis.TRACKER_SYNC = true;
         avgGapDays: averageGapDays(doneDates),
         pct: reachedPct(item, count, trackedCount),
         avgIntensity: count > 0 ? valSum / count : 0,
-        currentStreak: daysInARow(item, ref, logMap),
-        maxStreak: longestRow(item, allHistDates, logMap),
+        currentStreak: row.current,
+        maxStreak: row.best,
+        streakUnit: row.unit,
         strength: habitStrength(item, allHistDates, ref, coreMap, logMap, wasTracked)
       };
     });
@@ -10525,6 +10580,7 @@ globalThis.TRACKER_SYNC = true;
     endPause: endPause,
     daysInARow: daysInARow,
     hasRestDays: hasRestDays,
+    weeksInARow: weeksInARow,
     reachedPct: reachedPct,
     addDays: addDays,
     listDatesBetween: listDatesBetween,
@@ -11967,6 +12023,10 @@ globalThis.TRACKER_SYNC = true;
     return activity.isAvoid ? tr('{name} (avoided)', { name: activity.name }) : activity.name;
   }
 
+  function longestRowText(activity) {
+    return activity.streakUnit === 'weeks' ? trn(activity.maxStreak, '{n} week', '{n} weeks') : trn(activity.maxStreak, '{n} day', '{n} days');
+  }
+
   function habits(what) {
     return Analytics.computeActivitiesGoalsAndStreaks(what.dates, what.today, what.configItems, what.coreMap, what.logMap, what.includeHidden).activities
       .slice().sort(function (a, b) { return b.pct - a.pct || b.count - a.count; });
@@ -12253,6 +12313,7 @@ globalThis.TRACKER_SYNC = true;
     var mood = Analytics.computeMoodCounts(dates, what.coreMap);
     var sleep = Analytics.computeSleepReport(dates, what.configItems, what.coreMap, what.logMap, what.includeHidden);
     var done = habits(what);
+    var hasWeeks = done.some(function (a) { return a.streakUnit === 'weeks'; });
     var sym = what.symptoms ? symptoms(what) : null;
     var found = sym ? sym.breakdown.filter(function (b) { return b.daysCount > 0; }) : [];
     function box(label, value) {
@@ -12270,8 +12331,8 @@ globalThis.TRACKER_SYNC = true;
       (found.length > 0 ? box(tr('Symptom-free days'), sym.symptomFreeDays + ' <small>(' + sym.symptomFreePct + '%)</small>') : '') +
       '</div>' +
       section(tr('Mood'), '', pick(['mood']) + '<div class="print-pair">' + pick(['count', 'weekday']) + '</div>' + list.filter(function (c) { return c.id.indexOf('year:') === 0; }).map(figure).join('')) +
-      section(tr('Habits'), '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Most days in a row')], done.map(function (a) {
-        return [esc(habitName(a)), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', a.maxStreak];
+      section(tr('Habits'), hasWeeks ? tr('With a goal for the week, the longest row is in weeks, all counted with the goal it has now.') : '', done.length === 0 ? '' : table([tr('Item'), tr('Days'), '%', '', tr('Longest row')], done.map(function (a) {
+        return [esc(habitName(a)), a.count, a.pct + '%', '<i class="print-bar"><i style="width:' + a.pct + '%"></i></i>', longestRowText(a)];
       }), 'with-bars')) +
       section(tr('Sleep and other numbers'), '', numbers) +
       section(tr('What goes with better or worse days'), tr('Average mood on days with and without each one. It shows what goes together, not what causes what.'), linksTable(what)) +
@@ -17138,6 +17199,15 @@ globalThis.TRACKER_SYNC = true;
     });
     var goalsHtml = goalLines.join('');
 
+    /** The goal of some days a week and the weeks in a row it was kept. Alone, the best says its unit: "best 7" would look like days. */
+    function goalRow(a) {
+      return [
+        tr('goal {n}× a week', { n: esc(a.item.weekly_goal) }),
+        a.currentStreak > 0 ? trn(a.currentStreak, '{n} week in a row', '{n} weeks in a row') : '',
+        a.maxStreak === 0 ? '' : a.currentStreak > 0 ? tr('best {n}', { n: a.maxStreak }) : trn(a.maxStreak, 'best {n} week', 'best {n} weeks')
+      ].filter(Boolean).join(' · ');
+    }
+
     var activitiesHtml = limitRows('activities', actRes.activities.map(function (a) {
       var hasDet = itemHasAnyDetails(a.item, state.statsIncludeHidden);
       var countSub = a.isAvoid
@@ -17146,7 +17216,7 @@ globalThis.TRACKER_SYNC = true;
           (a.daysSince !== null && a.daysSince >= 2 ? ' · ' + tr('last: {when}', { when: formatDaysAgo(a.daysSince) }) : '');
       var mainSub = a.isAvoid
         ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-        : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+        : a.streakUnit === 'weeks' ? goalRow(a)
         : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak });
       return (
         '<div class="activity-line">' +
@@ -17195,7 +17265,7 @@ globalThis.TRACKER_SYNC = true;
       '<div class="stats-grid-2">' +
       '<section class="card"><h3 class="card-title">' + tr('Your habits') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
       (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') +
-      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached, and the weeks in a row are all counted with the goal it has now') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';

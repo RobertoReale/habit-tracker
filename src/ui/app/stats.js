@@ -563,6 +563,15 @@
     });
     var goalsHtml = goalLines.join('');
 
+    /** The goal of some days a week and the weeks in a row it was kept. Alone, the best says its unit: "best 7" would look like days. */
+    function goalRow(a) {
+      return [
+        tr('goal {n}× a week', { n: esc(a.item.weekly_goal) }),
+        a.currentStreak > 0 ? trn(a.currentStreak, '{n} week in a row', '{n} weeks in a row') : '',
+        a.maxStreak === 0 ? '' : a.currentStreak > 0 ? tr('best {n}', { n: a.maxStreak }) : trn(a.maxStreak, 'best {n} week', 'best {n} weeks')
+      ].filter(Boolean).join(' · ');
+    }
+
     var activitiesHtml = limitRows('activities', actRes.activities.map(function (a) {
       var hasDet = itemHasAnyDetails(a.item, state.statsIncludeHidden);
       var countSub = a.isAvoid
@@ -571,7 +580,7 @@
           (a.daysSince !== null && a.daysSince >= 2 ? ' · ' + tr('last: {when}', { when: formatDaysAgo(a.daysSince) }) : '');
       var mainSub = a.isAvoid
         ? (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day without', '{n} days without') + ' · ' : '') + tr('best {n}', { n: a.maxStreak }) + ' · ' + trn(a.slips, 'happened {n} time', 'happened {n} times')
-        : Analytics.hasRestDays(a.item) ? tr('goal {n}× a week', { n: esc(a.item.weekly_goal) })
+        : a.streakUnit === 'weeks' ? goalRow(a)
         : (a.currentStreak > 0 ? trn(a.currentStreak, '{n} day in a row', '{n} days in a row') + ' · ' : '') + tr('best {n}', { n: a.maxStreak });
       return (
         '<div class="activity-line">' +
@@ -620,7 +629,7 @@
       '<div class="stats-grid-2">' +
       '<section class="card"><h3 class="card-title">' + tr('Your habits') + '</h3><div class="card-subtitle" style="margin-bottom:8px;">' + tr('The bar is the strength of the habit, 0–100: it grows each time and drops only a little when you miss a day') +
       (actRes.activities.some(function (a) { return a.isAvoid; }) ? '. ' + tr('For the things to avoid the days without count') : '') +
-      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
+      (actRes.activities.some(function (a) { return Analytics.hasRestDays(a.item); }) ? '. ' + tr('With a goal for the week, the percentage is how much of it you reached, and the weeks in a row are all counted with the goal it has now') : '') + '</div>' + (activitiesHtml ? '<div class="activity-line activity-head"><div></div><small>' + tr('Strength') + '</small><small>' + tr('Times') + '</small></div>' + activitiesHtml : '<div class="card-subtitle">' + tr('No activity in this period.') + '</div>') + '</section>' +
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';
