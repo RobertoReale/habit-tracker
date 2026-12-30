@@ -116,6 +116,48 @@ test('Options: the report on a symptom looks at its own details, not at those of
   assert.ok(head.triggerFactors.some(function (f) { return f.id === 'glare' && f.isDetail && f.isClear; }));
 });
 
+/** The columns of the CSV by their title. */
+function csvOf(d, more) {
+  var rows = exporter.toCsv(whatOf(d, more)).slice(1).trim().split('\r\n').map(function (r) { return r.split(','); });
+  return rows[0].reduce(function (all, title, i) {
+    all[title] = rows.slice(1).map(function (r) { return r[i]; });
+    return all;
+  }, {});
+}
+
+test('Options: they follow the pause of what they belong to', function () {
+  var d = days(exercise(['Running'], { paused: '2026-02-02/2026-02-03' }), [{ mood: 3, ex: 1, running: 1 }, { mood: 3 }, { mood: 3, ex: 1, running: 1 }, { mood: 3, ex: 1 }]);
+  var wasTracked = analytics.buildTrackedTest(d.configItems, d.logMap);
+  assert.deepEqual(d.dates.map(function (x) { return wasTracked('running', x); }), [true, false, true, true]);
+});
+
+test('Options: in the files 1 is chosen, 0 is another one or a text, and empty is a day that says nothing about them', function () {
+  var entries = [
+    { mood: 3, ex: 1, weights: 1 }, { mood: 3, ex: 1, running: 1 }, { mood: 3, ex: 1, text: 'In the park' }, { mood: 3, ex: 1 },
+    { mood: 3, ex: -1 }, { mood: 3 }, { mood: 3 }
+  ];
+  // Something to avoid is the same: its options are not to be avoided, they say what it was.
+  [{}, { polarity: 'negative' }].forEach(function (more) {
+    var items = exercise(['Running', 'Weights'], Object.assign({ paused: '2026-02-07/2026-02-07' }, more));
+    items.slice(1).forEach(function (v) { if (more.polarity) v.polarity = more.polarity; }); // as they were saved until now
+    var d = days(items, entries);
+    assert.deepEqual(csvOf(d)['Weights (Exercise)'], ['1', '0', '0', '', '', '', '']);
+    assert.deepEqual(csvOf(d)['Running (Exercise)'], ['0', '1', '0', '', '', '', '']);
+    // Without the notes nothing says that there was one.
+    assert.deepEqual(csvOf(d, { notes: false })['Weights (Exercise)'], ['1', '0', '', '', '', '', '']);
+  });
+
+  // One that was not in the list yet was not left out.
+  var late = exercise(['Running', 'Weights']);
+  late[2].created_at = '2026-02-02T12:00:00.000Z';
+  assert.deepEqual(csvOf(days(late, [{ ex: 1, running: 1 }, { ex: 1, running: 1 }, { ex: 1, weights: 1 }]))['Weights (Exercise)'], ['', '0', '1']);
+
+  // Hidden options are not in the file, but a day with one of them says that the others were not chosen.
+  var hidden = exercise(['Running', 'Weights']);
+  hidden[1].active = false;
+  assert.deepEqual(csvOf(days(hidden, [{ ex: 1, running: 1 }]))['Weights (Exercise)'], ['0']);
+});
+
 test('Options: putting two backups together does not bring one to a day on which its habit was not done', function () {
   var items = exercise(['Running']);
   function backup(log) {

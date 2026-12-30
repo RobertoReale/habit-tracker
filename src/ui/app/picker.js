@@ -182,6 +182,20 @@
     window.scrollTo(0, 0);
   }
 
+  /** What an option has in place of a polarity: that of its block. One of a habit to avoid says what it was, it is not to avoid. */
+  function optionPolarity(block) {
+    return block === 'habits' ? 'positive' : 'negative';
+  }
+
+  function newOption(parent, name) {
+    return Object.assign(newItem(parent.block, name), {
+      parent_id: parent.item_id,
+      group: parent.group,
+      polarity: optionPolarity(parent.block),
+      input_type: 'boolean'
+    });
+  }
+
   /** Adds a detail to a habit or symptom, or brings back the one with the same name. */
   function addDetail(form) {
     var input = form.querySelector('input');
@@ -192,12 +206,7 @@
       return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
     })[0];
     if (same) setItemActive(same, true);
-    else state.configItems.push(Object.assign(newItem(parent.block, name), {
-      parent_id: parent.item_id,
-      group: parent.group,
-      polarity: parent.polarity,
-      input_type: 'boolean'
-    }));
+    else state.configItems.push(newOption(parent, name));
     adapter.saveConfigItems(state.configItems);
     render();
     var again = document.getElementById('detail-name');
@@ -219,12 +228,7 @@
     if (same) {
       setItemActive(same, true);
     } else {
-      same = Object.assign(newItem(parent.block, name), {
-        parent_id: parent.item_id,
-        group: parent.group,
-        polarity: parent.polarity,
-        input_type: 'boolean'
-      });
+      same = newOption(parent, name);
       state.configItems.push(same);
     }
     adapter.saveConfigItems(state.configItems);

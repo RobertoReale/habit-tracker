@@ -5721,6 +5721,7 @@ globalThis.TRACKER_SYNC = true;
     'Guide': 'Guida',
     'Exported on': 'Esportato il',
     '1 = done, 0 = not done, empty = day not logged': '1 = fatta, 0 = non fatta, vuoto = giorno non segnato',
+    '1 = chosen, 0 = not chosen on a day when something else was noted, empty = nothing noted, or a day without what they belong to': '1 = scelto, 0 = non scelto in un giorno in cui è stato segnato altro, vuoto = niente di segnato, o un giorno senza la voce a cui appartiene',
     'Scale 0–3': 'Scala 0–3',
     'Scale 0–10': 'Scala 0–10',
     '0 = none, 10 = the strongest': '0 = niente, 10 = il più forte',
@@ -7824,7 +7825,7 @@ globalThis.TRACKER_SYNC = true;
         if (w.to && d > w.to) w.to = d;
       });
     });
-    return function (itemId, ymd) {
+    function isTracked(itemId, ymd) {
       var w = windows[itemId];
       if (!w) return false;
       if (w.pauses.length > 0 && isInPause(w.pauses, ymd)) {
@@ -7832,6 +7833,11 @@ globalThis.TRACKER_SYNC = true;
         if (!(w.takesNo ? value : value > 0)) return false;
       }
       return !(w.from && ymd < w.from) && !(w.to && ymd > w.to);
+    }
+    var parents = parentsOf(configItems);
+    return function (itemId, ymd) {
+      // An option is asked about only together with its habit or symptom, so it has the same pauses.
+      return isTracked(itemId, ymd) && (!parents[itemId] || isTracked(parents[itemId], ymd));
     };
   }
 
@@ -11518,11 +11524,25 @@ globalThis.TRACKER_SYNC = true;
     }
     if (what.notes) columns.push({ key: 'note', label: tr('Note'), kind: 'text', read: function (d, core) { return core.note || ''; } });
 
+    var optionsOf = {};
+    what.configItems.forEach(function (v) { if (v.parent_id) (optionsOf[v.parent_id] = optionsOf[v.parent_id] || []).push(v.item_id); });
+
+    /** 1 = chosen, 0 = something else was noted about its habit or symptom, empty = that was not there, or nothing was noted. */
+    function readOption(v, d, log) {
+      if (!(log[v.parent_id] > 0)) return '';
+      if (log[v.item_id] > 0) return Number(log[v.item_id]);
+      // A text counts only in a file with the notes: without them not even that there was one.
+      var isNoted = optionsOf[v.parent_id].some(function (id) { return log[id] > 0; }) ||
+        Boolean(what.notes && what.detailMap && what.detailMap[d] && what.detailMap[d][v.parent_id]);
+      return isNoted && wasTracked(v.item_id, d) ? 0 : '';
+    }
+
     items.forEach(function (v) {
       var parent = v.parent_id && byId[v.parent_id];
       columns.push({
-        key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v,
+        key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v, isOption: Boolean(parent),
         read: function (d, core, log) {
+          if (parent) return readOption(v, d, log);
           if (log[v.item_id]) return Math.max(0, Number(log[v.item_id]));
           if (v.input_type === 'number' || Analytics.isAvoid(v)) return ''; // no reading is not a zero
           // Empty = day not logged or item not tracked yet; 0 = no.
@@ -11620,7 +11640,7 @@ globalThis.TRACKER_SYNC = true;
       if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
-    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.item.name : c.key); })].concat(table.rows);
+    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.label : c.key); })].concat(table.rows);
     return '\uFEFF' + lines.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -11755,7 +11775,7 @@ globalThis.TRACKER_SYNC = true;
       var isCounted = c.item && c.item.input_type !== 'number';
       var some = isCounted ? values.filter(function (v) { return v > 0; }) : values;
       rows.push([
-        c.label, Analytics.isAvoid(c.item) ? tr('Habit to avoid') : c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
+        c.label, c.isOption ? tr('Detail') : Analytics.isAvoid(c.item) ? tr('Habit to avoid') : c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
         isCounted ? { v: Math.round(some.length / values.length * 1000) / 1000, s: STYLE.percent } : '',
         isTick ? '' : average(some),
         isTick || some.length === 0 ? '' : Math.min.apply(null, some),
@@ -11811,8 +11831,10 @@ globalThis.TRACKER_SYNC = true;
         [],
         line(tr('Mood'), moods),
         line(tr('Habits'), tr('1 = done, 0 = not done, empty = day not logged')),
-        table.columns.some(function (c) { return Analytics.isAvoid(c.item); })
+        table.columns.some(function (c) { return !c.isOption && Analytics.isAvoid(c.item); })
           ? line(tr('Habit to avoid'), tr('Written in the same way: 1 = it happened, 0 = avoided. The days counted are those it happened.')) : null,
+        table.columns.some(function (c) { return c.isOption; })
+          ? line(tr('Details'), tr('1 = chosen, 0 = not chosen on a day when something else was noted, empty = nothing noted, or a day without what they belong to')) : null,
         kinds.scale_0_3 ? line(tr('Scale 0–3'), levels) : null,
         kinds.scale_0_10 ? line(tr('Scale 0–10'), tr('0 = none, 10 = the strongest')) : null,
         line(tr('Days logged'), tr('In “Items”, the days that say something about that item. The percentage is worked out on these.')),
@@ -17308,7 +17330,8 @@ globalThis.TRACKER_SYNC = true;
       ? '<div class="card-subtitle" style="margin-top:10px;">' + tr('No activity or symptom logged on these days.') + '</div>'
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
         often.items.slice(0, 8).map(function (it) {
-          var cls = it.block === 'habits' && !Analytics.isAvoid(it.item) ? 'positive' : 'warn';
+          // One of the options of something to avoid is as welcome as that.
+          var cls = it.block === 'habits' && !Analytics.isAvoid(getItemById(it.item.parent_id) || it.item) ? 'positive' : 'warn';
           var lbl = it.parentName ? it.name + ' (' + it.parentName + ')' : it.name;
           return '<span class="pill-badge ' + cls + '">' + esc(lbl) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
         }).join('') +
@@ -19071,6 +19094,20 @@ globalThis.TRACKER_SYNC = true;
     window.scrollTo(0, 0);
   }
 
+  /** What an option has in place of a polarity: that of its block. One of a habit to avoid says what it was, it is not to avoid. */
+  function optionPolarity(block) {
+    return block === 'habits' ? 'positive' : 'negative';
+  }
+
+  function newOption(parent, name) {
+    return Object.assign(newItem(parent.block, name), {
+      parent_id: parent.item_id,
+      group: parent.group,
+      polarity: optionPolarity(parent.block),
+      input_type: 'boolean'
+    });
+  }
+
   /** Adds a detail to a habit or symptom, or brings back the one with the same name. */
   function addDetail(form) {
     var input = form.querySelector('input');
@@ -19081,12 +19118,7 @@ globalThis.TRACKER_SYNC = true;
       return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
     })[0];
     if (same) setItemActive(same, true);
-    else state.configItems.push(Object.assign(newItem(parent.block, name), {
-      parent_id: parent.item_id,
-      group: parent.group,
-      polarity: parent.polarity,
-      input_type: 'boolean'
-    }));
+    else state.configItems.push(newOption(parent, name));
     adapter.saveConfigItems(state.configItems);
     render();
     var again = document.getElementById('detail-name');
@@ -19108,12 +19140,7 @@ globalThis.TRACKER_SYNC = true;
     if (same) {
       setItemActive(same, true);
     } else {
-      same = Object.assign(newItem(parent.block, name), {
-        parent_id: parent.item_id,
-        group: parent.group,
-        polarity: parent.polarity,
-        input_type: 'boolean'
-      });
+      same = newOption(parent, name);
       state.configItems.push(same);
     }
     adapter.saveConfigItems(state.configItems);
@@ -21709,8 +21736,8 @@ globalThis.TRACKER_SYNC = true;
       var parentRaw = (block === 'habits' || block === 'symptoms') ? document.getElementById('m-parent').value : '';
       var parentItem = parentRaw ? getItemById(parentRaw) : null;
       var parentId = parentItem && parentItem.block === block && !parentItem.parent_id ? parentItem.item_id : '';
-      // For a habit: something to do or to avoid. For a child detail: inherits its parent's polarity.
-      var polarity = parentId ? parentItem.polarity
+      // For a habit: something to do or to avoid.
+      var polarity = parentId ? optionPolarity(block)
         : block === 'habits' ? (modalAvoid() ? 'negative' : 'positive')
         : limit === 'least' ? 'positive' : 'negative';
       var obRaw = block === 'habits' && !parentId ? document.getElementById('m-goal').value : '';

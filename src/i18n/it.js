@@ -915,6 +915,7 @@
     'Guide': 'Guida',
     'Exported on': 'Esportato il',
     '1 = done, 0 = not done, empty = day not logged': '1 = fatta, 0 = non fatta, vuoto = giorno non segnato',
+    '1 = chosen, 0 = not chosen on a day when something else was noted, empty = nothing noted, or a day without what they belong to': '1 = scelto, 0 = non scelto in un giorno in cui è stato segnato altro, vuoto = niente di segnato, o un giorno senza la voce a cui appartiene',
     'Scale 0–3': 'Scala 0–3',
     'Scale 0–10': 'Scala 0–10',
     '0 = none, 10 = the strongest': '0 = niente, 10 = il più forte',

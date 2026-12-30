@@ -1052,7 +1052,7 @@
         if (w.to && d > w.to) w.to = d;
       });
     });
-    return function (itemId, ymd) {
+    function isTracked(itemId, ymd) {
       var w = windows[itemId];
       if (!w) return false;
       if (w.pauses.length > 0 && isInPause(w.pauses, ymd)) {
@@ -1060,6 +1060,11 @@
         if (!(w.takesNo ? value : value > 0)) return false;
       }
       return !(w.from && ymd < w.from) && !(w.to && ymd > w.to);
+    }
+    var parents = parentsOf(configItems);
+    return function (itemId, ymd) {
+      // An option is asked about only together with its habit or symptom, so it has the same pauses.
+      return isTracked(itemId, ymd) && (!parents[itemId] || isTracked(parents[itemId], ymd));
     };
   }
 

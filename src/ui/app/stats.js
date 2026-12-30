@@ -613,7 +613,8 @@
       ? '<div class="card-subtitle" style="margin-top:10px;">' + tr('No activity or symptom logged on these days.') + '</div>'
       : '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;">' +
         often.items.slice(0, 8).map(function (it) {
-          var cls = it.block === 'habits' && !Analytics.isAvoid(it.item) ? 'positive' : 'warn';
+          // One of the options of something to avoid is as welcome as that.
+          var cls = it.block === 'habits' && !Analytics.isAvoid(getItemById(it.item.parent_id) || it.item) ? 'positive' : 'warn';
           var lbl = it.parentName ? it.name + ' (' + it.parentName + ')' : it.name;
           return '<span class="pill-badge ' + cls + '">' + esc(lbl) + ' · ' + it.count + '× (' + it.pct + '%)</span>';
         }).join('') +

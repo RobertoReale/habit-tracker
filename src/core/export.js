@@ -74,11 +74,25 @@
     }
     if (what.notes) columns.push({ key: 'note', label: tr('Note'), kind: 'text', read: function (d, core) { return core.note || ''; } });
 
+    var optionsOf = {};
+    what.configItems.forEach(function (v) { if (v.parent_id) (optionsOf[v.parent_id] = optionsOf[v.parent_id] || []).push(v.item_id); });
+
+    /** 1 = chosen, 0 = something else was noted about its habit or symptom, empty = that was not there, or nothing was noted. */
+    function readOption(v, d, log) {
+      if (!(log[v.parent_id] > 0)) return '';
+      if (log[v.item_id] > 0) return Number(log[v.item_id]);
+      // A text counts only in a file with the notes: without them not even that there was one.
+      var isNoted = optionsOf[v.parent_id].some(function (id) { return log[id] > 0; }) ||
+        Boolean(what.notes && what.detailMap && what.detailMap[d] && what.detailMap[d][v.parent_id]);
+      return isNoted && wasTracked(v.item_id, d) ? 0 : '';
+    }
+
     items.forEach(function (v) {
       var parent = v.parent_id && byId[v.parent_id];
       columns.push({
-        key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v,
+        key: v.item_id, label: parent ? v.name + ' (' + parent.name + ')' : v.name, kind: 'number', item: v, isOption: Boolean(parent),
         read: function (d, core, log) {
+          if (parent) return readOption(v, d, log);
           if (log[v.item_id]) return Math.max(0, Number(log[v.item_id]));
           if (v.input_type === 'number' || Analytics.isAvoid(v)) return ''; // no reading is not a zero
           // Empty = day not logged or item not tracked yet; 0 = no.
@@ -176,7 +190,7 @@
       if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }
-    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.item.name : c.key); })].concat(table.rows);
+    var lines = [table.columns.map(function (c) { return c.csvLabel || (c.item ? c.label : c.key); })].concat(table.rows);
     return '\uFEFF' + lines.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
   }
 
@@ -311,7 +325,7 @@
       var isCounted = c.item && c.item.input_type !== 'number';
       var some = isCounted ? values.filter(function (v) { return v > 0; }) : values;
       rows.push([
-        c.label, Analytics.isAvoid(c.item) ? tr('Habit to avoid') : c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
+        c.label, c.isOption ? tr('Detail') : Analytics.isAvoid(c.item) ? tr('Habit to avoid') : c.item ? kinds[c.item.block] : tr('Number'), some.length, values.length,
         isCounted ? { v: Math.round(some.length / values.length * 1000) / 1000, s: STYLE.percent } : '',
         isTick ? '' : average(some),
         isTick || some.length === 0 ? '' : Math.min.apply(null, some),
@@ -367,8 +381,10 @@
         [],
         line(tr('Mood'), moods),
         line(tr('Habits'), tr('1 = done, 0 = not done, empty = day not logged')),
-        table.columns.some(function (c) { return Analytics.isAvoid(c.item); })
+        table.columns.some(function (c) { return !c.isOption && Analytics.isAvoid(c.item); })
           ? line(tr('Habit to avoid'), tr('Written in the same way: 1 = it happened, 0 = avoided. The days counted are those it happened.')) : null,
+        table.columns.some(function (c) { return c.isOption; })
+          ? line(tr('Details'), tr('1 = chosen, 0 = not chosen on a day when something else was noted, empty = nothing noted, or a day without what they belong to')) : null,
         kinds.scale_0_3 ? line(tr('Scale 0–3'), levels) : null,
         kinds.scale_0_10 ? line(tr('Scale 0–10'), tr('0 = none, 10 = the strongest')) : null,
         line(tr('Days logged'), tr('In “Items”, the days that say something about that item. The percentage is worked out on these.')),

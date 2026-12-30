@@ -454,8 +454,8 @@
       var parentRaw = (block === 'habits' || block === 'symptoms') ? document.getElementById('m-parent').value : '';
       var parentItem = parentRaw ? getItemById(parentRaw) : null;
       var parentId = parentItem && parentItem.block === block && !parentItem.parent_id ? parentItem.item_id : '';
-      // For a habit: something to do or to avoid. For a child detail: inherits its parent's polarity.
-      var polarity = parentId ? parentItem.polarity
+      // For a habit: something to do or to avoid.
+      var polarity = parentId ? optionPolarity(block)
         : block === 'habits' ? (modalAvoid() ? 'negative' : 'positive')
         : limit === 'least' ? 'positive' : 'negative';
       var obRaw = block === 'habits' && !parentId ? document.getElementById('m-goal').value : '';
