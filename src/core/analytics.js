@@ -493,6 +493,18 @@
     return row;
   }
 
+  /**
+   * The days a goal of some days a week still needs, 1 to 3, when they are all those left in the week of today and missing
+   * one would break the row. Otherwise 0: there is still room, it is reached, it is too late, or it is on pause.
+   */
+  function goalDaysLeft(item, today, logMap, wasTracked) {
+    if (!hasRestDays(item) || isPaused(item, today)) return 0;
+    var goal = Number(item.weekly_goal);
+    var week = goalWeek(item, getWeekMonday(today), today, logMap, wasTracked);
+    var need = goal - week.done;
+    return need > 0 && need <= 3 && need === week.open && week.done + week.excused < goal ? need : 0;
+  }
+
   /** The row of a habit to do. `unit` says what it counts: weeks with a goal that leaves days of rest, otherwise days. */
   function habitRow(item, dates, today, logMap, wasTracked) {
     if (hasRestDays(item)) return Object.assign({ unit: 'weeks' }, weeksInARow(item, dates, today, logMap, wasTracked));
@@ -3814,6 +3826,7 @@
     daysInARow: daysInARow,
     hasRestDays: hasRestDays,
     weeksInARow: weeksInARow,
+    goalDaysLeft: goalDaysLeft,
     reachedPct: reachedPct,
     addDays: addDays,
     listDatesBetween: listDatesBetween,

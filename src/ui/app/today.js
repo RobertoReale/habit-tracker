@@ -64,7 +64,7 @@
   }
 
   /** Small line under the name: weekly goal, current streak, or times this week. */
-  function habitHint(item, ymd) {
+  function habitHint(item, ymd, wasTracked) {
     if (Analytics.isPaused(item, ymd)) return tr('on pause');
     var target = Number(item.weekly_goal);
     var monday = Analytics.getWeekMonday(ymd);
@@ -72,7 +72,10 @@
       return habitValue(item.item_id, d) > 0;
     }).length;
     if (target > 0) {
-      return Analytics.isAvoid(item) ? tr('{done} this week, at most {target}', { done: done, target: target }) : tr('{done}/{target} this week', { done: done, target: target });
+      if (Analytics.isAvoid(item)) return tr('{done} this week, at most {target}', { done: done, target: target });
+      // A day of the past says how it went, not what is left to do.
+      var left = ymd === state.today ? Analytics.goalDaysLeft(item, ymd, state.logMap, wasTracked) : 0;
+      return tr('{done}/{target} this week', { done: done, target: target }) + (left > 0 ? ' · <span class="days-left">' + trn(left, '{n} day left', '{n} days left') + '</span>' : '');
     }
     if (Analytics.isAvoid(item)) {
       var without = Analytics.daysWithout(item.item_id, ymd, state.logMap);
@@ -216,8 +219,9 @@
       );
     }).join('');
 
+    var wasTracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
     var rows = habits.map(function (h) {
-      var hint = habitHint(h, ymd);
+      var hint = habitHint(h, ymd, wasTracked);
       var kids = childItemsOf(h.item_id, false);
       var rowHtml =
         '<div class="habit-row"><button type="button" class="habit-name" data-action="item-menu" data-id="' + esc(h.item_id) + '" aria-haspopup="dialog" aria-label="' + tr('Options for {name}', { name: esc(h.name) }) + '">' +

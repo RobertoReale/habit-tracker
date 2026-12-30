@@ -150,3 +150,56 @@ test('the report to print says weeks or days for each row', () => {
   I18n.setLanguage('it');
   assert.deepEqual(rows(html(items)), [['Read', '3 giorni'], ['Run', '2 settimane']]);
 });
+
+/** The days left said in Today, for the week of `text` (as in logOf) seen from that day of it, 0 for Monday. */
+function leftOf(item, text, day) {
+  const log = logOf([text]);
+  return A.goalDaysLeft(item, A.addDays(MONDAY, day), log, A.buildTrackedTest([item], log));
+}
+
+test('the days left are said when they are all needed, for every goal and every day', () => {
+  for (let goal = 1; goal <= 6; goal++) {
+    for (let day = 0; day < 7; day++) {
+      for (let before = 0; before <= day; before++) {
+        for (const answer of ['-', 'v', 'x']) {
+          const done = before + (answer === 'v' ? 1 : 0);
+          const usable = 6 - day + (answer === '-' ? 1 : 0);
+          const need = goal - done;
+          const text = 'v'.repeat(before).padEnd(day, 'x') + answer;
+          assert.equal(leftOf(habit(goal), text, day), need === usable && need >= 1 && need <= 3 ? need : 0, goal + ' ' + text);
+        }
+      }
+    }
+  }
+});
+
+test('the days left, one case at a time', () => {
+  assert.equal(leftOf(habit(3), 'v----', 5), 2, 'Saturday, both days are needed');
+  assert.equal(leftOf(habit(3), 'v----', 4), 0, 'on Friday there is still one to skip');
+  assert.equal(leftOf(habit(3), 'v----v', 5), 1);
+  assert.equal(leftOf(habit(3), 'v----x', 5), 0, 'too late');
+  assert.equal(leftOf(habit(6), 'xv', 1), 0, 'five are too many to say');
+  assert.equal(leftOf(habit(3), 'vvv', 6), 0, 'reached');
+  for (const goal of ['', 0, 7]) assert.equal(leftOf(habit(goal), '------', 6), 0, 'goal ' + goal);
+  assert.equal(leftOf(habit(1, { polarity: 'negative' }), '------', 6), 0, 'to avoid');
+});
+
+test('the days left at two in the night of Monday, and across the end of the year', () => {
+  const log = logOf(['v---v--'], '2026-12-28');
+  const at = (date) => A.goalDaysLeft(habit(3), A.dayOf(date), log, A.buildTrackedTest([habit(3)], log));
+  assert.equal(at(new Date(2027, 0, 3, 12, 0)), 1);
+  assert.equal(at(new Date(2027, 0, 4, 2, 0)), 1, 'still Sunday');
+  assert.equal(at(new Date(2027, 0, 4, 3, 0)), 0, 'a new week');
+});
+
+test('the days left with a pause, in the week it was created in and when it is hidden', () => {
+  const day = (n) => A.addDays(MONDAY, n);
+  assert.equal(leftOf(habit(3, { paused: day(5) + '/' }), 'v', 5), 0, 'on pause today');
+  assert.equal(leftOf(habit(3, { paused: day(6) + '/' + day(6) }), 'v', 4), 2, 'on Friday, with Sunday on pause, two are all those left');
+  assert.equal(leftOf(habit(4, { paused: day(6) + '/' + day(6) }), 'v', 4), 0, 'too late already');
+  assert.equal(leftOf(habit(5, { paused: day(1) + '/' + day(1) }), 'v-v--', 4), 3, 'a day of pause is not enough to save this week');
+  assert.equal(leftOf(habit(3, { paused: day(1) + '/' + day(3) }), 'v', 5), 0, 'three are');
+  assert.equal(leftOf(habit(3, { created_at: day(4) + 'T10:00:00.000Z' }), '', 4), 0, 'created on Friday');
+  assert.equal(leftOf(habit(5, { created_at: day(1) + 'T10:00:00.000Z' }), '-vv', 4), 3, 'on Tuesday');
+  assert.equal(leftOf(habit(3, { active: false, archived_at: day(3) + 'T10:00:00.000Z' }), 'v', 5), 0, 'hidden');
+});

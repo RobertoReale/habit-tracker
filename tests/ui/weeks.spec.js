@@ -28,3 +28,42 @@ test('Stats counts the weeks in which the goal was kept, and leaves out what is 
   await expect(line('e')).toHaveText('2 days in a row · best 2');
   await check(page, 'stats, weeks in a row');
 });
+
+const hint = (page, id) => page.locator('.habit-name[data-id=' + id + '] small');
+const cell = (page, id, date) => page.locator('.day-cell[data-id=' + id + '][data-date="' + date + '"]');
+
+test('Today says the days left when all of them are needed, and only today', async ({ page }) => {
+  await open(page, '2026-12-19T20:00:00', [item('a', 3), item('b', 1, { order: 2 }), item('c', 2, { order: 3, paused: '2026-12-19/' })], done('a', ['2026-12-14']).concat(done('c', ['2026-12-14'])));
+  await go(page, 'today');
+  await expect(hint(page, 'a')).toHaveText('1/3 this week · 2 days left');
+  await expect(hint(page, 'b')).toHaveText('0/1 this week');
+  await expect(hint(page, 'c')).toHaveText('on pause');
+  await check(page, 'today, days left');
+  await cell(page, 'a', '2026-12-19').click();
+  await expect(hint(page, 'a')).toHaveText('2/3 this week · 1 day left');
+  await cell(page, 'a', '2026-12-19').click();
+  await expect(hint(page, 'a')).toHaveText('1/3 this week');
+  await cell(page, 'a', '2026-12-19').click();
+  await page.locator('.day-head[data-date="2026-12-18"]').click();
+  await expect(hint(page, 'a')).toHaveText('1/3 this week');
+});
+
+test('At two in the night of Monday the days left are those of the week before', async ({ page }) => {
+  await open(page, '2026-12-21T02:00:00', [item('a', 3)], done('a', ['2026-12-14', '2026-12-15']));
+  await go(page, 'today');
+  await expect(hint(page, 'a')).toHaveText('2/3 this week · 1 day left');
+  await page.clock.fastForward('01:01:00');
+  await expect(hint(page, 'a')).toHaveText('0/3 this week');
+});
+
+test('The days left fit in a narrow screen, in Italian too', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, '2026-12-19T20:00:00', [item('a', 3, { name: 'Exercise' })], done('a', ['2026-12-14']));
+  await go(page, 'settings');
+  await page.locator('#pref-language').selectOption('it');
+  await go(page, 'today');
+  await expect(hint(page, 'a')).toHaveText('1/3 questa settimana · mancano 2 giorni');
+  const fits = await page.locator('.habit-name[data-id=a]').evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight);
+  expect(fits).toBe(true);
+  await check(page, 'today at 320');
+});

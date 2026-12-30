@@ -2551,6 +2551,11 @@ button.habit-name:hover i {
   color: var(--text-muted);
 }
 
+/* On a phone it goes on a line of its own, whole */
+.days-left {
+  white-space: nowrap;
+}
+
 .day-head {
   display: flex;
   flex-direction: column;
