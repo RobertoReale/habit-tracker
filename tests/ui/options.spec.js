@@ -23,6 +23,27 @@ test('An option left behind is not shown, and does not come back when the habit 
   expect(await values(page)).toEqual([d1 + ' ex=1']);
 });
 
+test('Giving an option the name of another one asks to put them together, with the days of both', async ({ page }) => {
+  await start(page);
+  const [d1, d2] = await Promise.all([1, 2].map((n) => daysAgo(page, n)));
+  await restore(page, { configItems: EXERCISE.concat(item('run2', 'Jogging', { parent_id: 'ex', order: 4 })), dailyCore: [], dailyLog: day(d1, 'ex=1 run=1 run2=1').concat(day(d2, 'ex=1 run=1')) });
+  const rename = async () => {
+    await page.locator('#item-modal-form #m-name').fill('running');
+    await page.locator('#item-modal-form [type=submit]').click();
+  };
+  await go(page, 'list');
+  await page.locator('[data-action=open-edit-item][data-id=run2]').first().click();
+  await rename();
+  // Not wanted: nothing changes, and the name can be corrected.
+  await page.locator('[data-action=dialog-cancel]').click();
+  await expect(page.locator('#m-name')).toHaveValue('running');
+  expect((await saved(page)).configItems.map((v) => v.name)).toEqual(['Exercise', 'Running', 'Weights', 'Jogging']);
+  await rename();
+  expect(await acceptDialog(page)).toContain('“Running” is already here');
+  await expect.poll(async () => (await saved(page)).configItems.map((v) => v.name)).toEqual(['Exercise', 'Weights', 'running']);
+  expect(await values(page)).toEqual([d1 + ' ex=1', d1 + ' run2=1', d2 + ' ex=1', d2 + ' run2=1'].sort());
+});
+
 test('A habit that becomes an option of another keeps its days', async ({ page }) => {
   await start(page);
   const [d1, d2, d3] = await Promise.all([1, 2, 3].map((n) => daysAgo(page, n)));

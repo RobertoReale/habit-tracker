@@ -102,7 +102,8 @@ function createWorld(seed) {
 function item(id) {
   return {
     item_id: id, name: id, block: 'habits', group: '', input_type: 'boolean', active: true, order: 1,
-    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: ''
+    weekly_goal: '', polarity: 'positive', parent_id: '', created_at: '', archived_at: '', daily_goal: '', paused: '',
+    detail_mode: '', detail_prompt: ''
   };
 }
 
@@ -255,7 +256,13 @@ async function live(seed) {
     await world.pass(1100 + rnd.below(rnd.chance(0.2) ? 120000 : 6000));
   }
 
-  // The network is back, and nobody touches anything.
+  await settle(world, devices, seed);
+  if (isWrongClock) return;
+  Object.keys(last).forEach(function (what) { assert.equal(devices[0].read(what), last[what], 'seed ' + seed + ': ' + what); });
+}
+
+/** The network is back, and nobody touches anything: they end up the same, and then stop writing. */
+async function settle(world, devices, seed) {
   world.trouble = 0;
   devices.forEach(function (x) { x.full = false; });
   await world.pass(300000);
@@ -264,20 +271,126 @@ async function live(seed) {
   assert.equal(world.writes, writes, 'seed ' + seed + ': they go on writing');
   devices.slice(1).forEach(function (x) { assert.deepEqual(content(x), content(devices[0]), 'seed ' + seed + ': not the same days'); });
   devices.forEach(function (x) { assert.equal(x.cloud.status().problem, null, 'seed ' + seed); });
-  if (isWrongClock) return;
-  Object.keys(last).forEach(function (what) { assert.equal(devices[0].read(what), last[what], 'seed ' + seed + ': ' + what); });
 }
 
-test('Whatever happens to the network, the devices and the files, the days end up the same and nothing is lost', async function () {
+var NAMES = ['Anna', 'anna', 'ANNA ', 'Bob', 'bob', 'Carl'];
+function sameName(name) { return name.trim().toLowerCase(); }
+
+/**
+ * The same for the options of a habit: added on more devices with the same name, ticked, renamed, and their habit deleted
+ * meanwhile. On each device the changes are those the page makes.
+ */
+async function liveWithOptions(seed) {
+  var world = createWorld(seed);
+  var rnd = world.rnd;
+  var isWrongClock = seed % 4 === 3;
+  var devices = [0, 1, 2].map(function (n) {
+    return createDevice(world, isWrongClock ? (rnd.below(3) - 1) * rnd.below(86400000) : 0, n === 0 ? SOURCES_NOW : SOURCES);
+  });
+  var ticked = {}; // "habit|name|date" → ticked, and nothing after that took it away
+  var called = {}; // "id|name" → the option had that name, on some device: one may have it still, and another not
+  devices.forEach(function (d) { d.open(); });
+  for (var i = 0; i < devices.length; i++) {
+    devices[i].cloud.connect();
+    await world.pass(rnd.below(2) * 5000 + 10);
+  }
+  await world.pass(5000);
+  world.trouble = [0.05, 0.3, 0.6][rnd.below(3)];
+
+  for (var step = 0; step < 40; step++) {
+    var d = devices[rnd.below(devices.length)];
+    var date = DATES[rnd.below(DATES.length)];
+    var habit = rnd.chance(0.7) ? 'a' : 'b';
+    var choice = rnd.below(20);
+    if (!d.db) { // its file was lost with no days in it, so there was nothing to take back: they come from the others
+      await world.pass(5000);
+      continue;
+    }
+    var set = function (id, value) {
+      d.db.dailyLog = d.db.dailyLog.filter(function (l) { return l.date !== date || l.item_id !== id; });
+      if (value) d.db.dailyLog.push({ date: date, item_id: id, value: value, updated_at: d.stamp() });
+    };
+    var options = d.db.configItems.filter(function (v) { return v.parent_id === habit; });
+    var one = options[rnd.below(Math.max(1, options.length))];
+    var isThere = d.db.configItems.some(function (v) { return v.item_id === habit; });
+    if (choice < 11 && isThere) {
+      var name = NAMES[rnd.below(NAMES.length)];
+      var known = options.filter(function (v) { return sameName(v.name) === sameName(name); })[0];
+      if (!known) {
+        known = Object.assign(item(String.fromCharCode(99 + rnd.below(20)) + step), { name: name, parent_id: habit, order: 9 });
+        d.db.configItems.push(known);
+      }
+      if (d.read('log|' + date + '|' + known.item_id) === 1) continue; // nothing changes for the user
+      set(known.item_id, 1);
+      if (d.read('log|' + date + '|' + habit) !== 1) set(habit, 1);
+      ticked[habit + '|' + sameName(name) + '|' + date] = true;
+      called[known.item_id + '|' + sameName(name)] = true;
+    } else if (choice < 14 && one) {
+      set(one.item_id, 0);
+      Object.keys(ticked).forEach(function (what) {
+        if (what.slice(-10) === date && called[one.item_id + '|' + what.split('|')[1]]) delete ticked[what];
+      });
+    } else if (choice === 14 && one) {
+      // To a name that is not there: with another the page puts the two together. Its days follow it, or the one it was.
+      one.name = 'Name ' + step;
+      ticked = {};
+    } else if (choice === 15 && isThere) {
+      d.db.dailyLog = d.db.dailyLog.filter(function (l) { return l.item_id !== habit && !options.some(function (v) { return v.item_id === l.item_id; }); });
+      d.db.configItems = d.db.configItems.filter(function (v) { return v.item_id !== habit && v.parent_id !== habit; });
+      ticked = {};
+    } else if (choice === 16) {
+      d.db.configItems.reverse();
+      d.db.configItems.forEach(function (v, idx) { v.order = idx + 1; });
+    } else if (choice > 16) {
+      if (choice === 19 && !d.full && d.cloud.status().last) d.db = null; // the file of the days can no longer be read
+      d.open();
+    }
+    if (process.env.TRACE) {
+      console.log(new Date(world.now).toISOString().slice(11, 23), devices.indexOf(d), choice, habit, date, d.full ? 'full' : '', JSON.stringify(d.cloud.status().problem),
+        ((d.db || {}).dailyLog || []).map(function (l) { return l.item_id + l.date.slice(-2); }).sort().join(' '), ((d.db || {}).configItems || []).map(function (v) { return v.item_id + ':' + v.name; }).join(','));
+    }
+    if (choice <= 16) d.cloud.changed();
+    if (rnd.chance(0.05)) d.full = !d.full;
+    await world.pass(1100 + rnd.below(rnd.chance(0.3) ? 120000 : 6000));
+  }
+
+  await settle(world, devices, seed);
+  var db = devices[0].db;
+  var ids = db.configItems.map(function (v) { return v.item_id; });
+  var kept = db.configItems.filter(function (v) { return v.parent_id; });
+  kept.forEach(function (v) { assert.ok(ids.indexOf(v.parent_id) !== -1, 'seed ' + seed + ': ' + v.name + ' without its habit'); });
+  var names = kept.map(function (v) { return v.parent_id + '|' + sameName(v.name); });
+  assert.deepEqual(names.filter(function (n, idx) { return names.indexOf(n) !== idx; }), [], 'seed ' + seed + ': the same one twice');
+  if (isWrongClock) return;
+  Object.keys(ticked).forEach(function (what) {
+    var p = what.split('|');
+    // On the one with that name or, if meanwhile another device had given it a new one, on that.
+    var isTicked = kept.some(function (v) {
+      return v.parent_id === p[0] && called[v.item_id + '|' + p[1]] && devices[0].read('log|' + p[2] + '|' + v.item_id) === 1;
+    });
+    assert.ok(isTicked, 'seed ' + seed + ': lost ' + what);
+    assert.equal(devices[0].read('log|' + p[2] + '|' + p[0]), 1, 'seed ' + seed + ': ' + what + ' without its habit');
+  });
+}
+
+test('Whatever happens to the network, the devices and the files, the options end up the same, once each, with their habit', function () {
+  return many(liveWithOptions);
+});
+
+test('Whatever happens to the network, the devices and the files, the days end up the same and nothing is lost', function () {
+  return many(live);
+});
+
+async function many(life) {
   var from = Number(process.env.FROM || 0);
   var wrong = [];
   for (var seed = from; seed < from + Number(process.env.SEEDS || 40); seed++) {
     try {
-      await live(seed);
+      await life(seed);
     } catch (e) {
       if (!process.env.SEEDS) throw e;
       wrong.push(seed + ' ' + String(e.message).split('\n')[0]);
     }
   }
   assert.deepEqual(wrong, []);
-});
+}

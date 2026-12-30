@@ -469,7 +469,10 @@
 
       var added = null;
       var ready = Promise.resolve(true);
-      if (state.modalItem.isNew) {
+      var same = sameOption(parentId, name, state.modalItem.isNew ? null : getItemById(state.modalItem.item_id));
+      if (state.modalItem.isNew && same) {
+        setItemActive(same, true);
+      } else if (state.modalItem.isNew) {
         added = Object.assign(newItem(block, name), {
           group: parentId ? parentItem.group : group,
           input_type: type,
@@ -483,7 +486,9 @@
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
-          ready = changeInputType([existing], type).then(function (ok) {
+          ready = askJoinOption(same).then(function (ok) {
+            return ok && changeInputType([existing], type);
+          }).then(function (ok) {
             return ok && changeParent(existing, parentId);
           }).then(function (ok) {
             if (!ok) {
@@ -502,6 +507,7 @@
             existing.daily_goal = limitValue;
             existing.detail_mode = detailMode;
             existing.detail_prompt = detailPrompt;
+            if (same) joinOption(existing, same);
             return true;
           });
         }

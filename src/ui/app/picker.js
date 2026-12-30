@@ -202,9 +202,7 @@
     var name = input.value.trim();
     var parent = getItemById(form.getAttribute('data-detail-form'));
     if (!name || !parent) return;
-    var same = state.configItems.filter(function (v) {
-      return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
-    })[0];
+    var same = sameOption(parent.item_id, name);
     if (same) setItemActive(same, true);
     else state.configItems.push(newOption(parent, name));
     adapter.saveConfigItems(state.configItems);
@@ -222,9 +220,7 @@
     var name = input.value.trim();
     var parent = getItemById(form.getAttribute('data-quick-detail-form'));
     if (!name || !parent) return;
-    var same = state.configItems.filter(function (v) {
-      return v.parent_id === parent.item_id && v.name.toLowerCase() === name.toLowerCase();
-    })[0];
+    var same = sameOption(parent.item_id, name);
     if (same) {
       setItemActive(same, true);
     } else {

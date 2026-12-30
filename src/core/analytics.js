@@ -3520,12 +3520,49 @@
     };
   }
 
+  /** Two options of the same habit or symptom with the same name, whatever the capitals, are the same: see mergeBackups. */
+  function optionName(item) {
+    return item.parent_id + '|' + String(item.name).trim().toLowerCase();
+  }
+
+  /** The other set, with each option that is already in the first under another identity turned into that one, days too. */
+  function useSameOptions(mine, other) {
+    var here = {};
+    var byName = {};
+    mine.configItems.forEach(function (v) { here[v.item_id] = true; });
+    // The one of the first stays, and a visible one before a hidden one: the days go where they can be seen.
+    [mine, other].forEach(function (data) {
+      [true, false].forEach(function (active) {
+        data.configItems.forEach(function (v) {
+          if (v.parent_id && v.active === active) byName[optionName(v)] = byName[optionName(v)] || v;
+        });
+      });
+    });
+    var into = {}; // the ones that go → the one that stays
+    other.configItems.forEach(function (v) {
+      if (v.parent_id && !here[v.item_id] && byName[optionName(v)].item_id !== v.item_id) into[v.item_id] = { from: v.input_type, item: byName[optionName(v)] };
+    });
+    return {
+      configItems: other.configItems.map(function (v) {
+        var same = into[v.item_id];
+        return same ? Object.assign({}, same.item, { created_at: v.created_at }) : v;
+      }),
+      dailyCore: other.dailyCore,
+      dailyLog: other.dailyLog.map(function (l) {
+        var same = into[l.item_id];
+        return same ? Object.assign({}, l, { item_id: same.item.item_id, value: convertScaleValue(l.value, same.from, same.item.input_type) }) : l;
+      })
+    };
+  }
+
   /**
    * Puts two sets of data together, both already gone through normalizeBackup. Where both have a value for the
-   * same day, the first wins; two different notes are both kept. Nothing is ever taken away from the first.
+   * same day, the first wins; two different notes are both kept. Nothing is ever taken away from the first. The same
+   * option written in two ways ("Anna" and "anna") is one, with the days of both.
    * @returns {{configItems: Array, dailyCore: Array, dailyLog: Array}}
    */
-  function mergeBackups(mine, other) {
+  function mergeBackups(mine, theirs) {
+    var other = useSameOptions(mine, theirs);
     var known = {};
     var config = mine.configItems.map(function (v) {
       known[v.item_id] = Object.assign({}, v);
@@ -3534,7 +3571,7 @@
     var last = config.reduce(function (max, v) { return Math.max(max, v.order); }, 0);
     other.configItems.forEach(function (v) {
       var same = known[v.item_id];
-      if (!same) config.push(Object.assign({}, v, { order: last + v.order }));
+      if (!same) config.push(known[v.item_id] = Object.assign({}, v, { order: last + v.order }));
       // The days of the other count from when the item was there.
       else if (v.created_at && same.created_at && v.created_at < same.created_at) same.created_at = v.created_at;
     });

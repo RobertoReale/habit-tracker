@@ -547,6 +547,39 @@
     });
   }
 
+  /** Another option of the same habit or symptom with this name, whatever the capitals: two would split its days. */
+  function sameOption(parentId, name, item) {
+    return state.configItems.filter(function (v) {
+      return parentId && v.parent_id === parentId && v !== item && v.name.trim().toLowerCase() === name.trim().toLowerCase();
+    })[0] || null;
+  }
+
+  /** Whether the option with this name, already there, may become one with `item`: see joinOption. */
+  function askJoinOption(same) {
+    return !same ? Promise.resolve(true) : showConfirm(tr('“{name}” is already here. Put the two together? The days of both are kept, and it cannot be undone.', { name: same.name }),
+      { okLabel: tr('Put together') });
+  }
+
+  /** `item` takes the days of `same`, which goes away. Ticked where either was. */
+  function joinOption(item, same) {
+    var byDate = {};
+    state.dailyLog.forEach(function (l) {
+      if (l.item_id !== same.item_id) return;
+      var here = Number((state.logMap[l.date] || {})[item.item_id] || 0);
+      var value = Analytics.convertScaleValue(l.value, same.input_type, item.input_type);
+      byDate[l.date] = {};
+      byDate[l.date][same.item_id] = 0;
+      if (value > 0 && !(here > 0)) byDate[l.date][item.item_id] = value;
+    });
+    clearUndoForItems([item.item_id, same.item_id]);
+    if (Object.keys(byDate).length > 0) state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+    // Its days count from when the first of the two was there, always if one always was.
+    item.created_at = [item.created_at || '', same.created_at || ''].sort()[0];
+    if (same.active) setItemActive(item, true);
+    state.configItems = state.configItems.filter(function (v) { return v !== same; });
+    rebuildMaps();
+  }
+
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;

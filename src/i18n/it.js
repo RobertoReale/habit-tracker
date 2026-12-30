@@ -951,6 +951,8 @@
     'last: {when}': 'ultima: {when}',
     'All items this week ({n})': 'Tutte le voci della settimana ({n})',
     '“{parent}” will also be marked on {days} when only “{name}” is. Continue?': '“{parent}” verrà segnata anche in {days} in cui c’è solo “{name}”. Continuo?',
+    '“{name}” is already here. Put the two together? The days of both are kept, and it cannot be undone.': '“{name}” c’è già. Le unisco? I giorni di entrambe restano, e non si può annullare.',
+    'Put together': 'Unisci',
     'No detail with these words.': 'Nessun dettaglio con queste parole.',
     'No details logged yet.': 'Nessun dettaglio segnato finora.',
     'every ~{n} days': 'ogni ~{n} giorni',

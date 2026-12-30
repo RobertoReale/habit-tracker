@@ -207,26 +207,26 @@
       if (parts[0] === 'log') used['item|' + parts[2]] = true;
       else if (parts[2] === 'screen_hours') used['item|met_screen'] = true;
     });
-    var missing = {}; // the deleted ones → their options that stay
+    var missing = {}; // the deleted ones with options that stay
     Object.keys(out).filter(isItem).forEach(function (key) {
       var kept = out[key][1] !== null ? out[key] : comesBack(key);
       var parent = kept && kept[1].parent_id;
-      if (parent && out['item|' + parent] && out['item|' + parent][1] === null) (missing[parent] = missing[parent] || []).push(key.slice(5));
+      if (parent && out['item|' + parent] && out['item|' + parent][1] === null) missing[parent] = true;
     });
-    Object.keys(missing).forEach(function (parent) {
-      used['item|' + parent] = true;
-      if (keptOf('item|' + parent)) addDaysOf(parent, missing[parent]);
+    Object.keys(missing).forEach(function (parent) { used['item|' + parent] = true; });
+    // An option was ticked because its habit was there. Deleting the habit took it away from that day too, and so did
+    // clearing the day before the option was ticked: there it comes back.
+    Object.keys(out).forEach(function (key) {
+      var parts = key.split('|');
+      if (parts[0] !== 'log' || !(out[key][1] > 0)) return;
+      var option = 'item|' + parts[2];
+      var kept = out[option] && out[option][1] !== null ? out[option] : keptOf(option);
+      var parent = kept && kept[1].parent_id;
+      var day = 'log|' + parts[1] + '|' + parent;
+      if (!parent || !out[day] || out[day][1] !== null) return;
+      var isDeleted = Boolean(missing[parent] && keptOf('item|' + parent));
+      if (isDeleted || (keptOf(day) && out[key][0] > out[day][0])) out[day] = [out[day][0] + 1, (keptOf(day) || [0, 1])[1]];
     });
-    /** An option was ticked because its habit was there: deleting the habit took it away from those days too. */
-    function addDaysOf(parent, options) {
-      Object.keys(out).forEach(function (key) {
-        var parts = key.split('|');
-        if (parts[0] !== 'log' || options.indexOf(parts[2]) === -1 || !(out[key][1] > 0)) return;
-        var day = 'log|' + parts[1] + '|' + parent;
-        if (out[day] && out[day][1] !== null) return;
-        out[day] = [(out[day] || out[key])[0] + 1, (keptOf(day) || [0, 1])[1]];
-      });
-    }
     Object.keys(out).forEach(function (key) {
       if (!isItem(key) || out[key][1] !== null) return;
       var kept = comesBack(key);
@@ -242,6 +242,47 @@
           }
         });
       }
+    });
+    return joinTwins(out);
+  }
+
+  /**
+   * Two devices that add "Anna" and "anna" to the same habit before they meet have the same option twice. Here it
+   * becomes one, with the days of both: ticked where either was. Everything is decided by looking only at the state,
+   * never at who has it, so all the devices end up with the same one, and doing it again changes nothing.
+   */
+  function joinTwins(state) {
+    var byName = {};
+    Object.keys(state).sort().forEach(function (key) {
+      var v = key.indexOf('item|') === 0 && state[key][1];
+      if (!v || !v.parent_id) return;
+      var name = v.parent_id + '|' + String(v.name).trim().toLowerCase();
+      (byName[name] = byName[name] || []).push(key.slice(5));
+    });
+    var into = {}; // the ones that go → the first by identity, which stays
+    Object.keys(byName).forEach(function (name) {
+      byName[name].slice(1).forEach(function (id) { into[id] = byName[name][0]; });
+    });
+    if (Object.keys(into).length === 0) return state;
+
+    var out = Object.assign({}, state);
+    Object.keys(state).forEach(function (key) {
+      var parts = key.split('|');
+      var isDay = parts[0] === 'log' || parts[0] === 'detail';
+      var stays = into[parts[isDay ? 2 : 1]];
+      if (!stays || state[key][1] === null || !(isDay || parts[0] === 'item' || parts[0] === 'itemf')) return;
+      var to = isDay ? parts[0] + '|' + parts[1] + '|' + stays : 'item|' + stays;
+      if (parts[0] === 'item') {
+        // What was chosen last about it, and its days count from when the first of the two was there.
+        var from = [out[to][1].created_at || '', state[key][1].created_at || ''].sort()[0];
+        var last = wins(state[key], out[to]) ? state[key] : out[to];
+        out[to] = [last[0], Object.assign({}, last[1], { created_at: from })];
+      } else if (isDay) {
+        if (!out[to]) out[to] = state[key];
+        else if (out[to][1] === null) out[to] = [Math.max(out[to][0] + 1, state[key][0]), state[key][1]];
+        else if (wins(state[key], out[to])) out[to] = state[key];
+      }
+      out[key] = [state[key][0] + 1, null];
     });
     return out;
   }

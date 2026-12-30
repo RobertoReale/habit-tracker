@@ -469,6 +469,32 @@ test('A habit deleted on one device while another adds an option to it stays: wi
   assert.deepEqual(idsOf(both[0]), ['ex', 'other', 'swim']);
 });
 
+test('The same option added on two devices before they meet becomes one, with the days of both, in any order', async function () {
+  for (var first = 0; first < 2; first++) {
+    var both = await twoWithOptions();
+    var add = function (device, id, name, date) {
+      device.edit(function (d) {
+        d.configItems.push(Object.assign(item(id, name), { parent_id: 'ex' }));
+        d.dailyLog.push({ date: date, item_id: id, value: 1, updated_at: new Date().toISOString() });
+      });
+    };
+    add(both[0], 'z1', 'Swimming', '2026-12-10');
+    add(both[1], 'k2', 'swimming ', '2026-12-11');
+    add(both[1], 'k3', 'Yoga', '2026-12-11');
+    for (var turn = 0; turn < 4; turn++) await both[(first + turn) % 2].cloud.sync();
+    assert.deepEqual(content(both[0]), content(both[1]));
+    assert.deepEqual(idsOf(both[0]), ['ex', 'k2', 'k3', 'other', 'run']);
+    var ticked = function () { return both[0].db.dailyLog.filter(function (l) { return l.item_id !== 'ex'; }).map(function (l) { return l.date.slice(-2) + l.item_id; }).sort(); };
+    assert.deepEqual(ticked(), ['10k2', '11k2', '11k3']);
+
+    // From here on it is like any other: what is taken away stays away.
+    both[0].edit(function (d) { d.dailyLog = d.dailyLog.filter(function (l) { return l.item_id !== 'k2' || l.date !== '2026-12-10'; }); });
+    for (var again = 0; again < 4; again++) await both[again % 2].cloud.sync();
+    assert.deepEqual(ticked(), ['11k2', '11k3']);
+    assert.deepEqual(content(both[0]), content(both[1]));
+  }
+});
+
 test('Keeping only some days also deletes those this device has never seen', async function () {
   var drive = createDrive();
   var a = createDevice(drive);

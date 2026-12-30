@@ -158,6 +158,27 @@ test('Options: in the files 1 is chosen, 0 is another one or a text, and empty i
   assert.deepEqual(csvOf(days(hidden, [{ ex: 1, running: 1 }]))['Weights (Exercise)'], ['0']);
 });
 
+test('Options: the same name in two backups is one option, whatever its capitals, with the days of both', function () {
+  function backup(items, log) {
+    return analytics.normalizeBackup({ configItems: items, dailyCore: [], dailyLog: log.map(function (l) { return { date: '2026-02-0' + l[0], item_id: l[1], value: 1, detail: l[2] }; }) }).data;
+  }
+  var friends = item('fr', { name: 'Friends' });
+  var mine = backup([friends, item('m1', { name: 'Anna', parent_id: 'fr', created_at: '2026-02-02T10:00:00.000Z' }), item('m2', { name: 'Bob', parent_id: 'fr' })],
+    [[2, 'fr'], [2, 'm1'], [3, 'fr'], [3, 'm2']]);
+  var other = backup([friends, item('o1', { name: ' anna', parent_id: 'fr', created_at: '2026-01-02T10:00:00.000Z' }), item('o2', { name: 'Carl', parent_id: 'fr' }),
+    item('alone', { name: 'Anna' }), item('games', { name: 'Games' }), item('o3', { name: 'Bob', parent_id: 'games' })],
+  [[1, 'fr'], [1, 'o1'], [2, 'fr'], [2, 'o1'], [3, 'fr'], [3, 'o1'], [4, 'fr'], [4, 'o2'], [4, 'alone'], [4, 'games'], [4, 'o3']]);
+  var got = analytics.mergeBackups(mine, other);
+  // Only under the same habit: another Bob and a habit with that name are something else.
+  assert.deepEqual(got.configItems.map(function (v) { return v.item_id; }), ['fr', 'm1', 'm2', 'o2', 'alone', 'games', 'o3']);
+  assert.equal(got.configItems[1].name, 'Anna');
+  assert.equal(got.configItems[1].created_at, '2026-01-02T10:00:00.000Z');
+  assert.deepEqual(got.dailyLog.filter(function (l) { return l.item_id !== 'fr'; }).map(function (l) { return l.date.slice(-1) + l.item_id; }).sort(),
+    ['1m1', '2m1', '3m1', '3m2', '4alone', '4games', '4o2', '4o3']);
+  // Putting them together again changes nothing.
+  assert.deepEqual(analytics.mergeBackups(got, other), got);
+});
+
 test('Options: putting two backups together does not bring one to a day on which its habit was not done', function () {
   var items = exercise(['Running']);
   function backup(log) {
