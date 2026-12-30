@@ -13468,21 +13468,51 @@ globalThis.TRACKER_SYNC = true;
 
   /**
    * merge(), without losing the items somebody still uses: a deleted one comes back when there are values logged
-   * on it, or when this device joins now (`isFirst`) and has it in its list. It may have been deleted long ago.
+   * on it, or when this device joins now (`isFirst`) and has it in its list. It may have been deleted long ago. A habit
+   * or symptom also comes back for the options that stay: without it they would not be shown anywhere.
    */
   function join(mine, theirs, isFirst) {
     var out = merge(mine, theirs);
     var used = {};
+    var isItem = function (key) { return key.indexOf('item|') === 0; };
+    /** Of what one of the two deleted, what the other still has. */
+    function keptOf(key) {
+      return mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
+    }
+    function comesBack(key) {
+      var kept = keptOf(key);
+      return kept && (used[key] || (isFirst && kept === mine[key])) ? kept : null;
+    }
     Object.keys(out).forEach(function (key) {
       if (out[key][1] === null) return;
       var parts = key.split('|');
       if (parts[0] === 'log') used['item|' + parts[2]] = true;
       else if (parts[2] === 'screen_hours') used['item|met_screen'] = true;
     });
+    var missing = {}; // the deleted ones → their options that stay
+    Object.keys(out).filter(isItem).forEach(function (key) {
+      var kept = out[key][1] !== null ? out[key] : comesBack(key);
+      var parent = kept && kept[1].parent_id;
+      if (parent && out['item|' + parent] && out['item|' + parent][1] === null) (missing[parent] = missing[parent] || []).push(key.slice(5));
+    });
+    Object.keys(missing).forEach(function (parent) {
+      used['item|' + parent] = true;
+      if (keptOf('item|' + parent)) addDaysOf(parent, missing[parent]);
+    });
+    /** An option was ticked because its habit was there: deleting the habit took it away from those days too. */
+    function addDaysOf(parent, options) {
+      Object.keys(out).forEach(function (key) {
+        var parts = key.split('|');
+        if (parts[0] !== 'log' || options.indexOf(parts[2]) === -1 || !(out[key][1] > 0)) return;
+        var day = 'log|' + parts[1] + '|' + parent;
+        if (out[day] && out[day][1] !== null) return;
+        out[day] = [(out[day] || out[key])[0] + 1, (keptOf(day) || [0, 1])[1]];
+      });
+    }
     Object.keys(out).forEach(function (key) {
-      if (key.indexOf('item|') !== 0 || out[key][1] !== null) return;
-      var kept = mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
-      if (kept && (used[key] || (isFirst && kept === mine[key]))) {
+      if (!isItem(key) || out[key][1] !== null) return;
+      var kept = comesBack(key);
+      if (kept) {
         out[key] = [out[key][0] + 1, kept[1]];
         var id = key.slice(5);
         var src = kept === mine[key] ? mine : theirs;

@@ -420,6 +420,55 @@ test('An item deleted on one device while another logs it stays, with its value'
   assert.equal(b.db.configItems.length, 1, 'without values it can still be deleted');
 });
 
+/** Two devices with Exercise, done on 10 and 11 December, and Running, one of its options. */
+async function twoWithOptions() {
+  var drive = createDrive();
+  var run = Object.assign(item('run', 'Running'), { parent_id: 'ex' });
+  var a = createDevice(drive, emptyDb([item('ex', 'Exercise'), run, item('other')]));
+  a.edit(function (d) {
+    ['2026-12-10', '2026-12-11'].forEach(function (date) { d.dailyLog.push({ date: date, item_id: 'ex', value: 1, updated_at: '2026-12-11T10:00:00.000Z' }); });
+  });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+  return [a, b];
+}
+
+function deleteExercise(d) {
+  d.configItems = d.configItems.filter(function (v) { return v.item_id === 'other'; });
+  d.dailyLog = [];
+}
+
+function idsOf(device) {
+  return device.db.configItems.map(function (v) { return v.item_id; }).sort();
+}
+
+test('A habit deleted on one device while another logs one of its options stays, with that day', async function () {
+  for (var first = 0; first < 2; first++) {
+    var both = await twoWithOptions();
+    both[0].edit(deleteExercise);
+    // The habit was already done on that day: only the option is new.
+    both[1].edit(function (d) { d.dailyLog.push({ date: '2026-12-10', item_id: 'run', value: 1, updated_at: new Date().toISOString() }); });
+    for (var turn = 0; turn < 4; turn++) await both[(first + turn) % 2].cloud.sync();
+    assert.deepEqual(content(both[0]), content(both[1]));
+    assert.deepEqual(idsOf(both[0]), ['ex', 'other', 'run']);
+    assert.deepEqual(both[0].db.dailyLog.map(function (l) { return [l.date, l.item_id, l.value]; }).sort(), [['2026-12-10', 'ex', 1], ['2026-12-10', 'run', 1]]);
+
+    both[1].edit(deleteExercise);
+    for (var again = 0; again < 3; again++) await both[(again + 1) % 2].cloud.sync();
+    assert.deepEqual(idsOf(both[0]), ['other'], 'it can still be deleted');
+  }
+});
+
+test('A habit deleted on one device while another adds an option to it stays: without it the option would be nowhere', async function () {
+  var both = await twoWithOptions();
+  both[0].edit(deleteExercise);
+  both[1].edit(function (d) { d.configItems.push(Object.assign(item('swim', 'Swimming'), { parent_id: 'ex' })); });
+  for (var turn = 0; turn < 4; turn++) await both[turn % 2].cloud.sync();
+  assert.deepEqual(content(both[0]), content(both[1]));
+  assert.deepEqual(idsOf(both[0]), ['ex', 'other', 'swim']);
+});
+
 test('Keeping only some days also deletes those this device has never seen', async function () {
   var drive = createDrive();
   var a = createDevice(drive);
