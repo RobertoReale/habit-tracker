@@ -27,6 +27,7 @@
       if (prefs.language && !phone) share('language', prefs.language);
 
       if (prefs.tipDone) share('tipDone', true);
+      if (prefs.pulse) share('pulse', Analytics.mergePulseState(prefs.pulse, {}));
     }
     if (root.TRACKER_EXTRAS) share('extras', root.TRACKER_EXTRAS);
     inUse = shared();
@@ -36,10 +37,15 @@
       share('extras', extras);
       inUse = shared();
     }
+    if (prefs.pulse && !inUse.pulse) {
+      share('pulse', Analytics.mergePulseState(prefs.pulse, {}));
+      inUse = shared();
+    }
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
     if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
+    if ('pulse' in inUse) useSetting('pulse', inUse.pulse);
   }
 
   function useSetting(name, value) {
@@ -59,6 +65,10 @@
       prefs.tipDone = value === true;
     } else if (name === 'feedbackPrompts') {
       prefs.feedbackPrompts = value !== false;
+    } else if (name === 'pulse') {
+      var mergedPulse = Analytics.mergePulseState(prefs.pulse, value);
+      prefs.pulse = mergedPulse;
+      if (JSON.stringify(mergedPulse) !== JSON.stringify(value)) share('pulse', mergedPulse);
     } else if (name === 'reminder') {
       var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
       if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);

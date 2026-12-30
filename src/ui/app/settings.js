@@ -26,7 +26,7 @@
     var r = info.reminder || {};
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
-      '<small>' + tr('Only if you have not logged the day yet') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
+      '<small>' + tr('Only if mood or habits are still missing for today') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
@@ -124,6 +124,7 @@
         ? tr('Your Google Sheet also keeps its own version history.') + ' '
         : placeText(tr('Clearing your browsing data deletes your days too: download a copy now and then.'), tr('Uninstalling the app deletes your days: download a copy now and then.')) + ' ') +
       (prefs.lastBackup ? tr('Last backup from this device: {date}.', { date: esc(formatShortDate(prefs.lastBackup)) }) : tr('No backup from this device yet.')) + '</div>' +
+      renderHomeScreenTip(true) +
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +

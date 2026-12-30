@@ -14,6 +14,10 @@
     }
     var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
+    var preset = state.pausePreset || {};
+    var fromVal = preset.from || state.selectedDate;
+    var toVal = preset.to || '';
+    var allChecked = Boolean(preset.all);
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
@@ -22,11 +26,11 @@
       '<p class="card-subtitle">' + tr('The days of the pause do not count, for or against, and do not break the days in a row. If you do it anyway, tick it: that counts.') + '</p>' +
       '<form id="pause-form" novalidate>' + // an emptied date can keep some browsers from sending it, without a word
       '<div class="pause-days">' +
-      '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(state.selectedDate) + '" /></div>' +
-      '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" /></div>' +
+      '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(fromVal) + '" /></div>' +
+      '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" value="' + esc(toVal) + '" /></div>' +
       '</div>' +
       '<small class="card-subtitle">' + tr('Without the last day it goes on until you press Resume.') + '</small>' +
-      (others ? '<label class="setting-row"><strong>' + tr('All the habits') + '</strong><input type="checkbox" class="switch" role="switch" id="pause-all" /></label>' : '') +
+      (others ? '<label class="setting-row"><strong>' + tr('All the habits') + '</strong><input type="checkbox" class="switch" role="switch" id="pause-all"' + (allChecked ? ' checked' : '') + ' /></label>' : '') +
       '<div class="toolbar-group modal-actions">' +
       '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
       '<button type="submit" class="btn btn-primary">' + tr('Pause') + '</button>' +

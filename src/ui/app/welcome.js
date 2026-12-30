@@ -33,9 +33,17 @@
 
   var IOS_SHARE_ICON = '<svg class="ios-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
 
-  function renderHomeScreenTip() {
-    return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-      tr('Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.', { icon: IOS_SHARE_ICON }) + '</div></div>' : '';
+  function renderHomeScreenTip(inSettings) {
+    if (!isSafariTab()) return '';
+    var lead = inSettings
+      ? tr('Add this page to the Home Screen.')
+      : tr('On iPhone and iPad, first add this page to the Home Screen.');
+    var copyNote = inSettings && hasAnyDay() && !cloudIsOn()
+      ? ' ' + tr('The Home Screen keeps its own copy: download a backup here first, then restore it there (or turn on sync with Google).')
+      : '';
+    return '<div class="' + (inSettings ? 'safari-tip' : 'local-banner') + '"><div><strong>' + lead + '</strong> ' +
+      tr('Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.', { icon: IOS_SHARE_ICON }) +
+      copyNote + '</div></div>';
   }
 
   /** The very first screen: a short tour, or straight to the choice of what to track. */

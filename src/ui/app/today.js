@@ -131,24 +131,27 @@
 
   /** Moves the day below, where someone who wants to correct yesterday is looking. */
   function renderDayNav(ymd) {
-    var label = ymd === state.today ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
+    var isPast = ymd !== state.today;
+    var label = !isPast ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
     return (
-      '<div class="day-nav">' +
+      '<div class="day-nav' + (isPast ? ' past' : '') + '">' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="-1" aria-label="' + tr('Day before') + '">‹</button>' +
       '<span aria-live="polite">' + label + '</span>' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (ymd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (!isPast ? ' disabled' : '') + '>›</button>' +
       '</div>'
     );
   }
 
-  /** How many days since the last one with something in it, if today is still empty. */
-  function daysAway() {
-    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return 0;
+  /** Gap of >= 3 days since the last logged day, when today is still empty. */
+  function awayGap() {
+    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return null;
     var last = '';
     Object.keys(state.coreMap).concat(Object.keys(state.logMap)).forEach(function (d) {
       if (d > last && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap)) last = d;
     });
-    return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
+    if (!last) return null;
+    var days = Analytics.listDatesBetween(last, state.today).length - 1;
+    return days >= 3 ? { days: days, from: Analytics.addDays(last, 1), to: Analytics.addDays(state.today, -1) } : null;
   }
 
   /** How the boxes work, for these habits. */
@@ -178,10 +181,29 @@
     var onPause = isToday ? habits.filter(function (h) { return Analytics.isPaused(h, ymd); }).length : 0;
     var hasAvoid = habits.some(Analytics.isAvoid);
     var canUndo = state.undo && state.undo.date === ymd;
+    var gap = isToday && !state.demo ? awayGap() : null;
+    var canPauseAway = Boolean(gap) && habits.some(function (h) { return !Analytics.isPaused(h, gap.from) || !Analytics.isPaused(h, gap.to); });
+    var isMidnightWindow = isToday && Analytics.formatYMD(new Date()) !== ymd;
+    var showWelcomeBack = Boolean(gap) && !isMidnightWindow;
     var tip = habits.length === 0 || state.demo ? ''
-      : isToday && Analytics.formatYMD(new Date()) !== ymd ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
-      : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
+      : isMidnightWindow ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
+      : showWelcomeBack ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
       : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
+    var tipHtml = !tip ? ''
+      : showWelcomeBack && canPauseAway
+      ? '<div class="tap-tip tap-tip-row"><span>' + tip + '</span><button type="button" class="btn btn-sm" data-action="pause-away">' + tr('Pause those days') + '</button></div>'
+      : '<div class="tap-tip">' + tip + '</div>';
+    var yesterday = Analytics.addDays(state.today, -1);
+    var unfinishedYest = isToday && !state.demo && !state.tour && prefs.yesterdayDismissed !== yesterday
+      ? Analytics.unfinishedHabitsOn(yesterday, state.configItems, state.coreMap, state.logMap)
+      : 0;
+    var yesterdayNudge = unfinishedYest > 0
+      ? '<div class="yesterday-nudge"><span>' + trn(unfinishedYest, '1 empty box left from yesterday', '{n} empty boxes left from yesterday') + '</span>' +
+        '<div class="yesterday-nudge-actions">' +
+        '<button type="button" class="btn btn-sm btn-primary" data-action="open-yesterday">' + tr('Complete yesterday') + '</button>' +
+        '<button type="button" class="btn btn-sm" data-action="dismiss-yesterday" aria-label="' + tr('Hide') + '">✕</button>' +
+        '</div></div>'
+      : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -226,7 +248,7 @@
       '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
       '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" min="' + FIRST_DAY + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
       '</div></div>' +
-      (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
+      (tipHtml + yesterdayNudge) +
       (habits.length > 0
         ? (wanted > 0 ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / wanted) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: wanted }) + '</span></div>' : '') +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
@@ -471,6 +493,10 @@
           ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 
+    var dayCompleteHtml = isToday && !state.demo && !state.tour && isDayComplete(ymd)
+      ? '<div class="day-complete-bar" role="status"><span>✓ ' + tr('Today is complete') + '</span></div>'
+      : '';
+
     return (
       renderLocalBanner() +
       '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
@@ -479,6 +505,7 @@
       '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       sleepHtml +
+      dayCompleteHtml +
       '</section>' +
 
       '<button type="button" class="more-toggle" data-action="toggle-details" aria-expanded="' + moreOpen + '">' +

@@ -3662,6 +3662,41 @@
     };
   }
 
+  /** Counts unanswered tracked, unpaused main habits on a check-in day (0 for empty or auto-only days). */
+  function unfinishedHabitsOn(ymd, configItems, coreMap, logMap) {
+    if (!parseYMD(ymd) || !isCheckinDay(ymd, coreMap, logMap)) return 0;
+    var wasTracked = buildTrackedTest(configItems || [], logMap || {});
+    var dayLog = (logMap && logMap[ymd]) || {};
+    var habits = getFilteredItems(configItems || [], { block: 'habits', includeHidden: false, includeChildren: false });
+    var count = 0;
+    for (var i = 0; i < habits.length; i++) {
+      var h = habits[i];
+      if (!wasTracked(h.item_id, ymd) || isPaused(h, ymd)) continue;
+      if (Number(dayLog[h.item_id] || 0) === 0) count++;
+    }
+    return count;
+  }
+
+  /** Monotonically merges two periodic check-in states across devices. */
+  function mergePulseState(a, b) {
+    var x = a && typeof a === 'object' ? a : {};
+    var y = b && typeof b === 'object' ? b : {};
+    var xm = Number(x.lastMilestone) || 0;
+    var ym = Number(y.lastMilestone) || 0;
+    var lastMilestone = Math.max(xm, ym);
+    var xd = parseYMD(x.lastAnsweredDate) ? x.lastAnsweredDate : '';
+    var yd = parseYMD(y.lastAnsweredDate) ? y.lastAnsweredDate : '';
+    var lastAnsweredDate = xd >= yd ? xd : yd;
+    var xs = parseYMD(x.snoozedUntil) ? x.snoozedUntil : '';
+    var ys = parseYMD(y.snoozedUntil) ? y.snoozedUntil : '';
+    var snoozedUntil = xm > ym ? xs : ym > xm ? ys : (xs >= ys ? xs : ys);
+    return {
+      lastMilestone: lastMilestone,
+      lastAnsweredDate: lastAnsweredDate,
+      snoozedUntil: snoozedUntil
+    };
+  }
+
   /** Highest periodic check-in milestone reached for `loggedDays` (10, 30, 60, 120, 210, ...). */
   function highestPulseMilestone(loggedDays) {
     var days = Math.max(0, Math.floor(Number(loggedDays) || 0));
@@ -3782,8 +3817,11 @@
     computeNumbersReport: computeNumbersReport,
     computeFocusReport: computeFocusReport,
     computeUnlockRoadmap: computeUnlockRoadmap,
+    unfinishedHabitsOn: unfinishedHabitsOn,
+    mergePulseState: mergePulseState,
     highestPulseMilestone: highestPulseMilestone,
     computeFeedbackPrompt: computeFeedbackPrompt,
+    MIN_GROUP: MIN_GROUP,
     PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv
   };

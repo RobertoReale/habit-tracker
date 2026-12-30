@@ -292,6 +292,7 @@
             '<div class="impact-meta">' +
             '<span>' + tr('Present on <strong>{a}%</strong> of days with it and <strong>{b}%</strong> of the others', { a: tf.pctInEpisodes, b: tf.pctInCalm }) + '</span>' +
             '</div>' +
+            lowSampleNote(tf) +
             '</div>'
           );
         });
@@ -310,6 +311,7 @@
             '<span>' + tr('Average level <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(pf.meanWith, 1), b: num(pf.meanWithout, 1) }) + '</span>' +
             '<span>' + tr('{days} with, {b} without', { days: trn(pf.nWith, '{n} day', '{n} days'), b: pf.nWithout }) + '</span>' +
             '</div>' +
+            lowSampleNote(pf) +
             '</div>'
           );
         });
@@ -728,6 +730,7 @@
             '<span>' + tr('Average <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1) }) + '</span>' +
             '<span>' + tr('{days} with, {b} without', { days: trn(f.nWith, '{n} day', '{n} days'), b: f.nWithout }) + '</span>' +
             '</div>' +
+            lowSampleNote(f) +
             '</div>'
           );
       });

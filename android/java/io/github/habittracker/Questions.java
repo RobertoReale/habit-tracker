@@ -56,8 +56,7 @@ public final class Questions extends BroadcastReceiver {
     }
 
     /** Whether everything that can be asked has an answer. */
-    static boolean allAnswered(Store store, String day) {
-        Today today = Today.read(store, day);
+    static boolean allAnswered(Today today) {
         return today != null && today.values.containsKey(MOOD) && today.left().isEmpty();
     }
 

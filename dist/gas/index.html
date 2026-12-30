@@ -260,6 +260,11 @@ body {
   text-align: center;
 }
 
+.day-nav.past span {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* Pulled down from the top of the page, in the Android app. */
 .pull-mark {
   position: fixed;
@@ -823,9 +828,6 @@ a {
     grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
     gap: 14px;
     align-items: start;
-  }
-  .today-cols .day-nav button {
-    display: none;
   }
   .today-cols .metrics-split {
     grid-template-columns: 1fr;
@@ -3005,6 +3007,64 @@ button.habit-name:hover i {
   border-radius: 10px;
   background: var(--accent-soft);
   font-size: 13px;
+}
+
+.tap-tip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yesterday-nudge {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--accent-border);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yesterday-nudge-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-complete-bar {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: var(--positive-soft);
+  border: 1px solid var(--positive-border);
+  color: var(--positive);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.safari-tip {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.impact-need {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 3px;
 }
 
 /* Items: details of a symptom */
@@ -5320,7 +5380,7 @@ globalThis.TRACKER_SYNC = true;
     'Write {name}': 'Scrivi {name}',
     'With a watch or band the sleep fills in by itself: turn it on in Settings (⚙).': 'Con un orologio o un bracciale il sonno si compila da solo: si attiva nelle Impostazioni (⚙).',
     'Remind me every day': 'Ricordamelo ogni giorno',
-    'Only if you have not logged the day yet': 'Solo se non hai ancora compilato il giorno',
+    'Only if mood or habits are still missing for today': 'Solo se mancano ancora umore o abitudini di oggi',
     'You can answer in the notification, without opening the app': 'Puoi rispondere dalla notifica, senza aprire l’app',
     'Android is blocking the notifications of this app: turn them on in the phone settings.': 'Android sta bloccando le notifiche di questa app: attivale nelle impostazioni del telefono.',
     'Filled in by itself': 'Si compila da solo',
@@ -5674,7 +5734,21 @@ globalThis.TRACKER_SYNC = true;
     'Quick check-in': 'Domanda veloce',
     'Only this answer is sent. Your days stay on your device.': 'Viene inviata solo questa risposta. I tuoi giorni restano sul dispositivo.',
     'What is working best, or what is missing? (optional)': 'Cosa funziona meglio, o cosa manca? (facoltativo)',
-    'Don’t ask again': 'Non chiedere più'
+    'Don’t ask again': 'Non chiedere più',
+
+    /* UX polish: yesterday nudge, day complete, pause return, Safari tip, low sample thresholds */
+    '1 empty box left from yesterday': 'Ieri resta 1 casella vuota',
+    '{n} empty boxes left from yesterday': 'Ieri restano {n} caselle vuote',
+    'Complete yesterday': 'Completa ieri',
+    'Today is complete': 'Oggi è completo',
+    'Add this page to the Home Screen.': 'Aggiungi questa pagina alla schermata Home.',
+    'The Home Screen keeps its own copy: download a backup here first, then restore it there (or turn on sync with Google).': 'La schermata Home tiene una copia separata: scarica prima un backup qui, poi ripristinalo lì (oppure attiva la sincronizzazione con Google).',
+    'Pause those days': 'Metti in pausa quei giorni',
+    'Needs at least {min} days with and {min} without': 'Servono almeno {min} giorni con e {min} senza',
+    'Needs 1 more day with it (min {min})': 'Serve ancora 1 giorno con (min {min})',
+    'Needs {n} more days with it (min {min})': 'Servono altri {n} giorni con (min {min})',
+    'Needs 1 more day without it (min {min})': 'Serve ancora 1 giorno senza (min {min})',
+    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})'
   };
 
   root.TrackerItalian = TEXTS;
@@ -10247,6 +10321,41 @@ globalThis.TRACKER_SYNC = true;
     };
   }
 
+  /** Counts unanswered tracked, unpaused main habits on a check-in day (0 for empty or auto-only days). */
+  function unfinishedHabitsOn(ymd, configItems, coreMap, logMap) {
+    if (!parseYMD(ymd) || !isCheckinDay(ymd, coreMap, logMap)) return 0;
+    var wasTracked = buildTrackedTest(configItems || [], logMap || {});
+    var dayLog = (logMap && logMap[ymd]) || {};
+    var habits = getFilteredItems(configItems || [], { block: 'habits', includeHidden: false, includeChildren: false });
+    var count = 0;
+    for (var i = 0; i < habits.length; i++) {
+      var h = habits[i];
+      if (!wasTracked(h.item_id, ymd) || isPaused(h, ymd)) continue;
+      if (Number(dayLog[h.item_id] || 0) === 0) count++;
+    }
+    return count;
+  }
+
+  /** Monotonically merges two periodic check-in states across devices. */
+  function mergePulseState(a, b) {
+    var x = a && typeof a === 'object' ? a : {};
+    var y = b && typeof b === 'object' ? b : {};
+    var xm = Number(x.lastMilestone) || 0;
+    var ym = Number(y.lastMilestone) || 0;
+    var lastMilestone = Math.max(xm, ym);
+    var xd = parseYMD(x.lastAnsweredDate) ? x.lastAnsweredDate : '';
+    var yd = parseYMD(y.lastAnsweredDate) ? y.lastAnsweredDate : '';
+    var lastAnsweredDate = xd >= yd ? xd : yd;
+    var xs = parseYMD(x.snoozedUntil) ? x.snoozedUntil : '';
+    var ys = parseYMD(y.snoozedUntil) ? y.snoozedUntil : '';
+    var snoozedUntil = xm > ym ? xs : ym > xm ? ys : (xs >= ys ? xs : ys);
+    return {
+      lastMilestone: lastMilestone,
+      lastAnsweredDate: lastAnsweredDate,
+      snoozedUntil: snoozedUntil
+    };
+  }
+
   /** Highest periodic check-in milestone reached for `loggedDays` (10, 30, 60, 120, 210, ...). */
   function highestPulseMilestone(loggedDays) {
     var days = Math.max(0, Math.floor(Number(loggedDays) || 0));
@@ -10367,8 +10476,11 @@ globalThis.TRACKER_SYNC = true;
     computeNumbersReport: computeNumbersReport,
     computeFocusReport: computeFocusReport,
     computeUnlockRoadmap: computeUnlockRoadmap,
+    unfinishedHabitsOn: unfinishedHabitsOn,
+    mergePulseState: mergePulseState,
     highestPulseMilestone: highestPulseMilestone,
     computeFeedbackPrompt: computeFeedbackPrompt,
+    MIN_GROUP: MIN_GROUP,
     PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv
   };
@@ -14023,6 +14135,7 @@ globalThis.TRACKER_SYNC = true;
     cellEdit: null,
     itemMenu: '',
     pausing: '',
+    pausePreset: null,
     restoring: null,
     resetting: false,
     exporting: null,
@@ -14120,6 +14233,7 @@ globalThis.TRACKER_SYNC = true;
       if (prefs.language && !phone) share('language', prefs.language);
 
       if (prefs.tipDone) share('tipDone', true);
+      if (prefs.pulse) share('pulse', Analytics.mergePulseState(prefs.pulse, {}));
     }
     if (root.TRACKER_EXTRAS) share('extras', root.TRACKER_EXTRAS);
     inUse = shared();
@@ -14129,10 +14243,15 @@ globalThis.TRACKER_SYNC = true;
       share('extras', extras);
       inUse = shared();
     }
+    if (prefs.pulse && !inUse.pulse) {
+      share('pulse', Analytics.mergePulseState(prefs.pulse, {}));
+      inUse = shared();
+    }
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
     if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
+    if ('pulse' in inUse) useSetting('pulse', inUse.pulse);
   }
 
   function useSetting(name, value) {
@@ -14152,6 +14271,10 @@ globalThis.TRACKER_SYNC = true;
       prefs.tipDone = value === true;
     } else if (name === 'feedbackPrompts') {
       prefs.feedbackPrompts = value !== false;
+    } else if (name === 'pulse') {
+      var mergedPulse = Analytics.mergePulseState(prefs.pulse, value);
+      prefs.pulse = mergedPulse;
+      if (JSON.stringify(mergedPulse) !== JSON.stringify(value)) share('pulse', mergedPulse);
     } else if (name === 'reminder') {
       var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
       if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);
@@ -14437,17 +14560,25 @@ globalThis.TRACKER_SYNC = true;
 
   var isStarted = false; // before, it is not known yet whether the items have been chosen
   var lastLogged = null;
-  var answeredDay = ''; // when it is today: only answered outside of the page
   var lastAsk = '';
 
+  /** True when `ymd` has both a mood and an answer for every active, non-paused habit. */
+  function isDayComplete(ymd) {
+    var core = state.coreMap[ymd] || {};
+    if (!Analytics.hasValue(core.mood)) return false;
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false });
+    return habits.every(function (h) {
+      return !isAsked(h, ymd) || habitValue(h.item_id, ymd) !== 0;
+    });
+  }
+
   /**
-   * The Android app does not remind of a day that is already filled in, and in the reminder it asks for what is
-   * still missing: the mood, then the habits that are only done or not done.
+   * The Android app skips the reminder only when mood and every active habit are already filled in; otherwise in the
+   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done.
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
-    // Habits ticked in the widget during the day do not take away the reminder of the evening: it asks what is left.
-    var logged = answeredDay !== state.today && Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    var logged = isDayComplete(state.today) ? state.today : '';
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
@@ -14470,7 +14601,6 @@ globalThis.TRACKER_SYNC = true;
     var answers = JSON.parse(phone.answers());
     if (!answers.length || !adapter.takeAnswers(answers)) return;
     phone.tookAnswers(answers.length);
-    if (lastLogged !== state.today) answeredDay = state.today;
     keepDraft(function () { reloadFrom(adapter.snapshot()); });
     if (cloud) cloud.changed();
   }
@@ -14479,7 +14609,6 @@ globalThis.TRACKER_SYNC = true;
     var rec = getOrCreateCore(ymd);
     Object.assign(rec, patch, { updated_at: new Date().toISOString() });
     adapter.queueDayPatch(ymd, patch, null);
-    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -14532,7 +14661,6 @@ globalThis.TRACKER_SYNC = true;
     }
 
     adapter.queueDayPatch(ymd, extraCorePatch || null, logPatch);
-    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -14983,6 +15111,25 @@ globalThis.TRACKER_SYNC = true;
     return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
   }
 
+  /** Explains why a factor is marked "Little data" with exact remaining days against MIN_GROUP. */
+  function lowSampleNote(f) {
+    if (!f || !f.lowSample) return '';
+    var min = Analytics.MIN_GROUP;
+    var text = '';
+    if (typeof f.nWith === 'number' && typeof f.nWithout === 'number') {
+      var needWith = Math.max(0, min - f.nWith);
+      var needWithout = Math.max(0, min - f.nWithout);
+      if (needWith > 0 && needWithout > 0) text = tr('Needs at least {min} days with and {min} without', { min: min });
+      else if (needWith > 0) text = trn(needWith, 'Needs 1 more day with it (min {min})', 'Needs {n} more days with it (min {min})', { min: min });
+      else if (needWithout > 0) text = trn(needWithout, 'Needs 1 more day without it (min {min})', 'Needs {n} more days without it (min {min})', { min: min });
+    } else if (typeof f.epValid === 'number' && typeof f.calmValid === 'number') {
+      var present = (Number(f.epTrue) || 0) + (Number(f.calmTrue) || 0);
+      if (f.epValid < min || f.calmValid < min) text = tr('Needs at least {min} days with and {min} without', { min: min });
+      else if (present < min) text = trn(min - present, 'Needs 1 more day with it (min {min})', 'Needs {n} more days with it (min {min})', { min: min });
+    }
+    return text ? '<div class="impact-need">' + text + '</div>' : '';
+  }
+
   /** Rows of factors: those that may be chance wait behind a button. */
   function factorRows(key, factors, toRow) {
     var clear = factors.filter(function (f) { return !f.lowSample && f.isClear; }).length;
@@ -15171,24 +15318,27 @@ globalThis.TRACKER_SYNC = true;
 
   /** Moves the day below, where someone who wants to correct yesterday is looking. */
   function renderDayNav(ymd) {
-    var label = ymd === state.today ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
+    var isPast = ymd !== state.today;
+    var label = !isPast ? tr('Today') : ymd === Analytics.addDays(state.today, -1) ? tr('Yesterday') : esc(formatShortDate(ymd));
     return (
-      '<div class="day-nav">' +
+      '<div class="day-nav' + (isPast ? ' past' : '') + '">' +
       '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="-1" aria-label="' + tr('Day before') + '">‹</button>' +
       '<span aria-live="polite">' + label + '</span>' +
-      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (ymd >= state.today ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="btn btn-sm btn-arrow" data-action="step-day" data-delta="1" aria-label="' + tr('Day after') + '"' + (!isPast ? ' disabled' : '') + '>›</button>' +
       '</div>'
     );
   }
 
-  /** How many days since the last one with something in it, if today is still empty. */
-  function daysAway() {
-    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return 0;
+  /** Gap of >= 3 days since the last logged day, when today is still empty. */
+  function awayGap() {
+    if (Analytics.isCheckinDay(state.today, state.coreMap, state.logMap)) return null;
     var last = '';
     Object.keys(state.coreMap).concat(Object.keys(state.logMap)).forEach(function (d) {
       if (d > last && d < state.today && Analytics.isCheckinDay(d, state.coreMap, state.logMap)) last = d;
     });
-    return last ? Analytics.listDatesBetween(last, state.today).length - 1 : 0;
+    if (!last) return null;
+    var days = Analytics.listDatesBetween(last, state.today).length - 1;
+    return days >= 3 ? { days: days, from: Analytics.addDays(last, 1), to: Analytics.addDays(state.today, -1) } : null;
   }
 
   /** How the boxes work, for these habits. */
@@ -15218,10 +15368,29 @@ globalThis.TRACKER_SYNC = true;
     var onPause = isToday ? habits.filter(function (h) { return Analytics.isPaused(h, ymd); }).length : 0;
     var hasAvoid = habits.some(Analytics.isAvoid);
     var canUndo = state.undo && state.undo.date === ymd;
+    var gap = isToday && !state.demo ? awayGap() : null;
+    var canPauseAway = Boolean(gap) && habits.some(function (h) { return !Analytics.isPaused(h, gap.from) || !Analytics.isPaused(h, gap.to); });
+    var isMidnightWindow = isToday && Analytics.formatYMD(new Date()) !== ymd;
+    var showWelcomeBack = Boolean(gap) && !isMidnightWindow;
     var tip = habits.length === 0 || state.demo ? ''
-      : isToday && Analytics.formatYMD(new Date()) !== ymd ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
-      : isToday && daysAway() >= 3 ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
+      : isMidnightWindow ? tr('It is past midnight, but until {time} you are still logging {day}. You can change the time in the settings.', { time: Analytics.getDayEnd() + ':00', day: esc(formatShortDate(ymd)) })
+      : showWelcomeBack ? tr('Welcome back! No need to fill in the days you missed: start again from today.')
       : !knowsTaps() ? tapText(habits) + ' ' + tr('Tap a name to pick the answer from a list, or to edit it.') : '';
+    var tipHtml = !tip ? ''
+      : showWelcomeBack && canPauseAway
+      ? '<div class="tap-tip tap-tip-row"><span>' + tip + '</span><button type="button" class="btn btn-sm" data-action="pause-away">' + tr('Pause those days') + '</button></div>'
+      : '<div class="tap-tip">' + tip + '</div>';
+    var yesterday = Analytics.addDays(state.today, -1);
+    var unfinishedYest = isToday && !state.demo && !state.tour && prefs.yesterdayDismissed !== yesterday
+      ? Analytics.unfinishedHabitsOn(yesterday, state.configItems, state.coreMap, state.logMap)
+      : 0;
+    var yesterdayNudge = unfinishedYest > 0
+      ? '<div class="yesterday-nudge"><span>' + trn(unfinishedYest, '1 empty box left from yesterday', '{n} empty boxes left from yesterday') + '</span>' +
+        '<div class="yesterday-nudge-actions">' +
+        '<button type="button" class="btn btn-sm btn-primary" data-action="open-yesterday">' + tr('Complete yesterday') + '</button>' +
+        '<button type="button" class="btn btn-sm" data-action="dismiss-yesterday" aria-label="' + tr('Hide') + '">✕</button>' +
+        '</div></div>'
+      : '';
 
     var head = dates.map(function (d) {
       var mood = Seed.MOOD_BY_VALUE[(state.coreMap[d] || {}).mood];
@@ -15266,7 +15435,7 @@ globalThis.TRACKER_SYNC = true;
       '<span class="date-pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke-linecap="round"/></svg>' +
       '<input type="date" class="date-picker-input" id="today-date-picker" value="' + esc(ymd) + '" min="' + FIRST_DAY + '" max="' + esc(state.today) + '" aria-label="' + tr('Pick a date') + '" /></span>' +
       '</div></div>' +
-      (tip ? '<div class="tap-tip">' + tip + '</div>' : '') +
+      (tipHtml + yesterdayNudge) +
       (habits.length > 0
         ? (wanted > 0 ? '<div class="day-progress"><div class="progress-track"><div class="progress-fill positive" style="width:' + Math.round((done / wanted) * 100) + '%;"></div></div><span>' + tr('{n} of {total}', { n: done, total: wanted }) + '</span></div>' : '') +
           '<div class="habit-grid" style="--days:' + cols + '"><div class="habit-row habit-head"><div class="habit-name"></div>' + head + '</div>' + rows + '</div>'
@@ -15511,6 +15680,10 @@ globalThis.TRACKER_SYNC = true;
           ? '<div class="auto-none"><span>' + tr('Sleep does not arrive from the watch any more.') + '</span><button type="button" class="btn btn-sm" data-action="see-sources">' + tr('See why') + '</button></div>' : '') +
         '</div>';
 
+    var dayCompleteHtml = isToday && !state.demo && !state.tour && isDayComplete(ymd)
+      ? '<div class="day-complete-bar" role="status"><span>✓ ' + tr('Today is complete') + '</span></div>'
+      : '';
+
     return (
       renderLocalBanner() +
       '<div class="today-cols"><div>' + renderHabitCard(ymd, isToday) + '</div><div>' +
@@ -15519,6 +15692,7 @@ globalThis.TRACKER_SYNC = true;
       '<div class="card-header keep-row"><h2 class="card-title">' + (isToday ? tr('How are you today?') : tr('How did it go?')) + '</h2>' + renderDayNav(ymd) + '</div>' +
       '<div class="mood-row">' + moodBtns + '</div>' +
       sleepHtml +
+      dayCompleteHtml +
       '</section>' +
 
       '<button type="button" class="more-toggle" data-action="toggle-details" aria-expanded="' + moreOpen + '">' +
@@ -16073,6 +16247,7 @@ globalThis.TRACKER_SYNC = true;
             '<div class="impact-meta">' +
             '<span>' + tr('Present on <strong>{a}%</strong> of days with it and <strong>{b}%</strong> of the others', { a: tf.pctInEpisodes, b: tf.pctInCalm }) + '</span>' +
             '</div>' +
+            lowSampleNote(tf) +
             '</div>'
           );
         });
@@ -16091,6 +16266,7 @@ globalThis.TRACKER_SYNC = true;
             '<span>' + tr('Average level <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(pf.meanWith, 1), b: num(pf.meanWithout, 1) }) + '</span>' +
             '<span>' + tr('{days} with, {b} without', { days: trn(pf.nWith, '{n} day', '{n} days'), b: pf.nWithout }) + '</span>' +
             '</div>' +
+            lowSampleNote(pf) +
             '</div>'
           );
         });
@@ -16509,6 +16685,7 @@ globalThis.TRACKER_SYNC = true;
             '<span>' + tr('Average <strong>{a}</strong> with, <strong>{b}</strong> without', { a: num(f.meanWith, 1), b: num(f.meanWithout, 1) }) + '</span>' +
             '<span>' + tr('{days} with, {b} without', { days: trn(f.nWith, '{n} day', '{n} days'), b: f.nWithout }) + '</span>' +
             '</div>' +
+            lowSampleNote(f) +
             '</div>'
           );
       });
@@ -17345,7 +17522,7 @@ globalThis.TRACKER_SYNC = true;
     var r = info.reminder || {};
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
-      '<small>' + tr('Only if you have not logged the day yet') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
+      '<small>' + tr('Only if mood or habits are still missing for today') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
@@ -17443,6 +17620,7 @@ globalThis.TRACKER_SYNC = true;
         ? tr('Your Google Sheet also keeps its own version history.') + ' '
         : placeText(tr('Clearing your browsing data deletes your days too: download a copy now and then.'), tr('Uninstalling the app deletes your days: download a copy now and then.')) + ' ') +
       (prefs.lastBackup ? tr('Last backup from this device: {date}.', { date: esc(formatShortDate(prefs.lastBackup)) }) : tr('No backup from this device yet.')) + '</div>' +
+      renderHomeScreenTip(true) +
       '<div class="toolbar-group">' +
       '<button type="button" class="btn btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
       '<label class="btn file-btn">' + tr('Restore backup') + '<input type="file" id="import-json-input" accept=".json,application/json" /></label>' +
@@ -17683,6 +17861,10 @@ globalThis.TRACKER_SYNC = true;
     }
     var others = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).length > 1;
     var pauses = Analytics.parsePauses(item.paused);
+    var preset = state.pausePreset || {};
+    var fromVal = preset.from || state.selectedDate;
+    var toVal = preset.to || '';
+    var allChecked = Boolean(preset.all);
     rootEl.innerHTML =
       '<div class="modal-backdrop" id="modal-backdrop">' +
       '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
@@ -17691,11 +17873,11 @@ globalThis.TRACKER_SYNC = true;
       '<p class="card-subtitle">' + tr('The days of the pause do not count, for or against, and do not break the days in a row. If you do it anyway, tick it: that counts.') + '</p>' +
       '<form id="pause-form" novalidate>' + // an emptied date can keep some browsers from sending it, without a word
       '<div class="pause-days">' +
-      '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(state.selectedDate) + '" /></div>' +
-      '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" /></div>' +
+      '<div class="form-field"><label for="pause-from">' + tr('From the day') + '</label><input type="date" class="text-input" id="pause-from" required min="' + FIRST_DAY + '" value="' + esc(fromVal) + '" /></div>' +
+      '<div class="form-field"><label for="pause-to">' + tr('To the day (optional)') + '</label><input type="date" class="text-input" id="pause-to" min="' + FIRST_DAY + '" value="' + esc(toVal) + '" /></div>' +
       '</div>' +
       '<small class="card-subtitle">' + tr('Without the last day it goes on until you press Resume.') + '</small>' +
-      (others ? '<label class="setting-row"><strong>' + tr('All the habits') + '</strong><input type="checkbox" class="switch" role="switch" id="pause-all" /></label>' : '') +
+      (others ? '<label class="setting-row"><strong>' + tr('All the habits') + '</strong><input type="checkbox" class="switch" role="switch" id="pause-all"' + (allChecked ? ' checked' : '') + ' /></label>' : '') +
       '<div class="toolbar-group modal-actions">' +
       '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
       '<button type="submit" class="btn btn-primary">' + tr('Pause') + '</button>' +
@@ -17816,9 +17998,17 @@ globalThis.TRACKER_SYNC = true;
 
   var IOS_SHARE_ICON = '<svg class="ios-share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>';
 
-  function renderHomeScreenTip() {
-    return isSafariTab() ? '<div class="local-banner"><div><strong>' + tr('On iPhone and iPad, first add this page to the Home Screen.') + '</strong> ' +
-      tr('Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.', { icon: IOS_SHARE_ICON }) + '</div></div>' : '';
+  function renderHomeScreenTip(inSettings) {
+    if (!isSafariTab()) return '';
+    var lead = inSettings
+      ? tr('Add this page to the Home Screen.')
+      : tr('On iPhone and iPad, first add this page to the Home Screen.');
+    var copyNote = inSettings && hasAnyDay() && !cloudIsOn()
+      ? ' ' + tr('The Home Screen keeps its own copy: download a backup here first, then restore it there (or turn on sync with Google).')
+      : '';
+    return '<div class="' + (inSettings ? 'safari-tip' : 'local-banner') + '"><div><strong>' + lead + '</strong> ' +
+      tr('Tap Share {icon} (it may be inside the ••• menu), then “Add to Home Screen”, and open it from there. In Safari your days could be deleted after a week without opening the page.', { icon: IOS_SHARE_ICON }) +
+      copyNote + '</div></div>';
   }
 
   /** The very first screen: a short tour, or straight to the choice of what to track. */
@@ -18085,12 +18275,17 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function savePicker() {
+    var isFirst = state.picker.first;
     var before = {};
     state.configItems.forEach(function (v) { before[v.item_id] = v; });
+    var hadMoreBefore = Object.keys(before).some(function (id) {
+      var v = before[id];
+      return v.active && !v.parent_id && (v.block === 'symptoms' || v.block === 'metrics');
+    });
     var hasDays = hasAnyDay();
     var now = new Date().toISOString();
     var order = {};
-    state.phoneStep = Boolean(phone) && state.picker.first;
+    state.phoneStep = Boolean(phone) && isFirst;
     // Added by another device while the choice was open.
     state.configItems.forEach(function (v) {
       if (!state.picker.items.some(function (x) { return x.item_id === v.item_id; })) state.picker.items.push(v);
@@ -18105,6 +18300,10 @@ globalThis.TRACKER_SYNC = true;
       if (!v.active && !v.archived_at) v.archived_at = now;
       if (!before[v.item_id]) v.created_at = hasDays ? now : '';
     });
+    var hasMoreNow = state.configItems.some(function (v) {
+      return v.active && !v.parent_id && (v.block === 'symptoms' || v.block === 'metrics');
+    });
+    if (hasMoreNow && (isFirst || !hadMoreBefore)) prefs.moreOpen = true;
     state.picker = null;
     if (!state.demo) prefs.setupDone = true;
     adapter.savePrefs(prefs);
@@ -18305,6 +18504,7 @@ globalThis.TRACKER_SYNC = true;
     state.cellEdit = null;
     state.itemMenu = '';
     state.pausing = '';
+    state.pausePreset = null;
     state.restoring = null;
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
@@ -18430,7 +18630,7 @@ globalThis.TRACKER_SYNC = true;
       Array.prototype.forEach.call(document.querySelectorAll('#modal-root .modal-card button'), function (b) { b.disabled = true; });
       var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
       first.then(adapter.resetAll).then(function (data) {
-        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney'].forEach(function (key) { delete prefs[key]; });
+        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney', 'yesterdayDismissed', 'moreOpen'].forEach(function (key) { delete prefs[key]; });
         adapter.savePrefs(prefs);
         if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
         closeModal();
@@ -19076,7 +19276,8 @@ globalThis.TRACKER_SYNC = true;
       state.pulseRating = 0;
       state.pulseMessage = '';
       state.pulseSent = true;
-      prefs.pulse = { lastMilestone: prompt.milestone, lastAnsweredDate: state.today, snoozedUntil: '' };
+      prefs.pulse = Analytics.mergePulseState(prefs.pulse, { lastMilestone: prompt.milestone, lastAnsweredDate: state.today, snoozedUntil: '' });
+      share('pulse', prefs.pulse);
       adapter.savePrefs(prefs);
       render();
     }).catch(function (err) {
@@ -19523,6 +19724,25 @@ globalThis.TRACKER_SYNC = true;
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;
       render();
+    } else if (action === 'open-yesterday') {
+      var yest = Analytics.addDays(state.today, -1);
+      state.selectedDate = yest;
+      if (yest > state.weekAnchorDate || yest <= Analytics.addDays(state.weekAnchorDate, -homeColumns())) {
+        state.weekAnchorDate = state.today;
+      }
+      render();
+    } else if (action === 'dismiss-yesterday') {
+      prefs.yesterdayDismissed = Analytics.addDays(state.today, -1);
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pause-away') {
+      var gap = awayGap();
+      var firstHabit = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false })[0];
+      if (gap && firstHabit) {
+        state.pausing = firstHabit.item_id;
+        state.pausePreset = { from: gap.from, to: gap.to, all: true };
+        renderModal();
+      }
     } else if (action === 'set-mood') {
       var mv = Number(el.getAttribute('data-mood'));
       var nextMood = Number(core.mood) === mv ? '' : mv;
@@ -19892,6 +20112,7 @@ globalThis.TRACKER_SYNC = true;
       renderModal();
     } else if (action === 'pause-item') {
       state.pausing = el.getAttribute('data-id');
+      state.pausePreset = null;
       state.itemMenu = '';
       renderModal();
     } else if (action === 'remove-pause') {
@@ -19939,10 +20160,11 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'pulse-send') {
       submitPulse();
     } else if (action === 'pulse-later') {
-      prefs.pulse = Object.assign({}, prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
+      prefs.pulse = Analytics.mergePulseState(prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
       state.pulseRating = 0;
       state.pulseMessage = '';
       state.pulseError = '';
+      share('pulse', prefs.pulse);
       adapter.savePrefs(prefs);
       render();
     } else if (action === 'pulse-disable') {
@@ -20692,9 +20914,10 @@ globalThis.TRACKER_SYNC = true;
         return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
       }).length;
       if (restoredLogged >= 10) {
-        prefs.pulse = Object.assign({}, prefs.pulse, {
-          lastMilestone: Math.max(Number((prefs.pulse || {}).lastMilestone) || 0, Analytics.highestPulseMilestone(restoredLogged))
+        prefs.pulse = Analytics.mergePulseState(prefs.pulse, {
+          lastMilestone: Analytics.highestPulseMilestone(restoredLogged)
         });
+        share('pulse', prefs.pulse);
       }
       if (isCopy) markBackup();
       else adapter.savePrefs(prefs);

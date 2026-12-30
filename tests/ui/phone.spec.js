@@ -18,7 +18,7 @@ async function withPhone(page, readings, health) {
       info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }),
       values: () => (now < 0 || !readings[now].days ? '' : '#auto=' + btoa(JSON.stringify({ v: 1, days: readings[now].days })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')),
       report: () => (now < 0 ? '' : JSON.stringify(readings[now].report || {})),
-      answers: () => '[]', ask: (text) => { window.lastAsk = JSON.parse(text); }, refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
+      answers: () => '[]', ask: (text) => { window.lastAsk = JSON.parse(text); }, logged: (day) => { window.lastLogged = day; }, refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
     };
     window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
     window.firstReading = next;
@@ -148,4 +148,34 @@ test('Left open, it reads again every ten minutes, but not while an item is bein
   await page.mouse.up();
   await page.clock.fastForward('02:00');
   expect(await asked()).toBe(2);
+});
+
+test('Evening reminder stays active on partial day until mood and all unpaused habits are answered', async ({ page }) => {
+  await withPhone(page, [{}]);
+  const asked = () => page.evaluate(() => window.lastAsk.habits.map((h) => h.id));
+  const ids = await asked();
+  const today = await page.evaluate(() => window.lastAsk.day);
+
+  // Initially empty -> reminder active (lastLogged === '')
+  expect(await page.evaluate(() => window.lastLogged)).toBe('');
+
+  // Ticking only one habit leaves reminder active and records only that habit in ask.done
+  await page.locator('.day-cell.selected[data-id=' + ids[0] + ']').click();
+  expect(await page.evaluate(() => window.lastLogged)).toBe('');
+  expect(await page.evaluate(() => window.lastAsk.done)).toEqual([ids[0]]);
+
+  // Logging mood alone still leaves remaining habits -> reminder still active
+  await page.locator('[data-mood="4"]').first().click();
+  expect(await page.evaluate(() => window.lastLogged)).toBe('');
+
+  // Answering remaining unpaused habits completes the day -> reminder suppressed
+  for (const id of ids.slice(1)) {
+    await page.locator('.day-cell.selected[data-id=' + id + ']').click();
+  }
+  expect(await page.evaluate(() => window.lastLogged)).toBe(today);
+
+  // Clearing one habit re-enables the reminder
+  await page.locator('.day-cell.selected[data-id=' + ids[0] + ']').click();
+  await page.locator('.day-cell.selected[data-id=' + ids[0] + ']').click();
+  expect(await page.evaluate(() => window.lastLogged)).toBe('');
 });

@@ -176,6 +176,25 @@
     return text ? ' <span class="pill-badge warn">' + text + '</span>' : '';
   }
 
+  /** Explains why a factor is marked "Little data" with exact remaining days against MIN_GROUP. */
+  function lowSampleNote(f) {
+    if (!f || !f.lowSample) return '';
+    var min = Analytics.MIN_GROUP;
+    var text = '';
+    if (typeof f.nWith === 'number' && typeof f.nWithout === 'number') {
+      var needWith = Math.max(0, min - f.nWith);
+      var needWithout = Math.max(0, min - f.nWithout);
+      if (needWith > 0 && needWithout > 0) text = tr('Needs at least {min} days with and {min} without', { min: min });
+      else if (needWith > 0) text = trn(needWith, 'Needs 1 more day with it (min {min})', 'Needs {n} more days with it (min {min})', { min: min });
+      else if (needWithout > 0) text = trn(needWithout, 'Needs 1 more day without it (min {min})', 'Needs {n} more days without it (min {min})', { min: min });
+    } else if (typeof f.epValid === 'number' && typeof f.calmValid === 'number') {
+      var present = (Number(f.epTrue) || 0) + (Number(f.calmTrue) || 0);
+      if (f.epValid < min || f.calmValid < min) text = tr('Needs at least {min} days with and {min} without', { min: min });
+      else if (present < min) text = trn(min - present, 'Needs 1 more day with it (min {min})', 'Needs {n} more days with it (min {min})', { min: min });
+    }
+    return text ? '<div class="impact-need">' + text + '</div>' : '';
+  }
+
   /** Rows of factors: those that may be chance wait behind a button. */
   function factorRows(key, factors, toRow) {
     var clear = factors.filter(function (f) { return !f.lowSample && f.isClear; }).length;

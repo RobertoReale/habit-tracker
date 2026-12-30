@@ -83,6 +83,7 @@
     state.cellEdit = null;
     state.itemMenu = '';
     state.pausing = '';
+    state.pausePreset = null;
     state.restoring = null;
     state.resetting = false;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
@@ -208,7 +209,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('#modal-root .modal-card button'), function (b) { b.disabled = true; });
       var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
       first.then(adapter.resetAll).then(function (data) {
-        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney'].forEach(function (key) { delete prefs[key]; });
+        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney', 'yesterdayDismissed', 'moreOpen'].forEach(function (key) { delete prefs[key]; });
         adapter.savePrefs(prefs);
         if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
         closeModal();

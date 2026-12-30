@@ -71,6 +71,7 @@
     cellEdit: null,
     itemMenu: '',
     pausing: '',
+    pausePreset: null,
     restoring: null,
     resetting: false,
     exporting: null,

@@ -161,11 +161,14 @@ test('Periodic helpfulness pulse appears at 10 days, supports snooze, send, and 
   });
 
   // Backups >= 10 days suppress past milestones so restoring doesn't ambush the user.
-  // Clear prefs.pulse to simulate reaching day 10 organically in normal use.
+  // Clear prefs.pulse and shared.pulse to simulate reaching day 10 organically in normal use.
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('tracker_prefs_v1') || '{}');
     delete p.pulse;
     localStorage.setItem('tracker_prefs_v1', JSON.stringify(p));
+    const s = JSON.parse(localStorage.getItem('tracker_shared_settings_v1') || '{}');
+    delete s.pulse;
+    localStorage.setItem('tracker_shared_settings_v1', JSON.stringify(s));
   });
   await page.reload();
   await expect(page.locator('.pulse-card')).toBeVisible();
@@ -184,9 +187,11 @@ test('Periodic helpfulness pulse appears at 10 days, supports snooze, send, and 
   await page.locator('#pref-language').selectOption('en');
   await go(page, 'today');
 
-  // Snooze with "Later" hides the card across reload
+  // Snooze with "Later" hides the card across reload and writes shared pulse for sync
   await page.locator('[data-action=pulse-later]').click();
   await expect(page.locator('.pulse-card')).toHaveCount(0);
+  const sharedAfterSnooze = await page.evaluate(() => JSON.parse(localStorage.getItem('tracker_shared_settings_v1') || '{}'));
+  expect(sharedAfterSnooze.pulse.snoozedUntil).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await page.reload();
   await expect(page.locator('.pulse-card')).toHaveCount(0);
 
@@ -195,6 +200,9 @@ test('Periodic helpfulness pulse appears at 10 days, supports snooze, send, and 
     const p = JSON.parse(localStorage.getItem('tracker_prefs_v1') || '{}');
     delete p.pulse;
     localStorage.setItem('tracker_prefs_v1', JSON.stringify(p));
+    const s = JSON.parse(localStorage.getItem('tracker_shared_settings_v1') || '{}');
+    delete s.pulse;
+    localStorage.setItem('tracker_shared_settings_v1', JSON.stringify(s));
   });
   await page.reload();
   await expect(page.locator('.pulse-card')).toBeVisible();
@@ -210,6 +218,8 @@ test('Periodic helpfulness pulse appears at 10 days, supports snooze, send, and 
   await page.locator('[data-action=pulse-send]').click();
   await expect(page.locator('.pulse-card')).toContainText('Thank you');
   expect(sentPulse).toMatchObject({ kind: 'pulse', rating: 4, milestoneDays: 10, message: 'Charts keep me consistent' });
+  const sharedAfterSend = await page.evaluate(() => JSON.parse(localStorage.getItem('tracker_shared_settings_v1') || '{}'));
+  expect(sharedAfterSend.pulse.lastMilestone).toBe(10);
   await page.locator('[data-action=pulse-close]').click();
   await expect(page.locator('.pulse-card')).toHaveCount(0);
 

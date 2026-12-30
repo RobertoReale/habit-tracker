@@ -143,12 +143,17 @@
   }
 
   function savePicker() {
+    var isFirst = state.picker.first;
     var before = {};
     state.configItems.forEach(function (v) { before[v.item_id] = v; });
+    var hadMoreBefore = Object.keys(before).some(function (id) {
+      var v = before[id];
+      return v.active && !v.parent_id && (v.block === 'symptoms' || v.block === 'metrics');
+    });
     var hasDays = hasAnyDay();
     var now = new Date().toISOString();
     var order = {};
-    state.phoneStep = Boolean(phone) && state.picker.first;
+    state.phoneStep = Boolean(phone) && isFirst;
     // Added by another device while the choice was open.
     state.configItems.forEach(function (v) {
       if (!state.picker.items.some(function (x) { return x.item_id === v.item_id; })) state.picker.items.push(v);
@@ -163,6 +168,10 @@
       if (!v.active && !v.archived_at) v.archived_at = now;
       if (!before[v.item_id]) v.created_at = hasDays ? now : '';
     });
+    var hasMoreNow = state.configItems.some(function (v) {
+      return v.active && !v.parent_id && (v.block === 'symptoms' || v.block === 'metrics');
+    });
+    if (hasMoreNow && (isFirst || !hadMoreBefore)) prefs.moreOpen = true;
     state.picker = null;
     if (!state.demo) prefs.setupDone = true;
     adapter.savePrefs(prefs);

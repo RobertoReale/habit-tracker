@@ -113,9 +113,10 @@
         return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
       }).length;
       if (restoredLogged >= 10) {
-        prefs.pulse = Object.assign({}, prefs.pulse, {
-          lastMilestone: Math.max(Number((prefs.pulse || {}).lastMilestone) || 0, Analytics.highestPulseMilestone(restoredLogged))
+        prefs.pulse = Analytics.mergePulseState(prefs.pulse, {
+          lastMilestone: Analytics.highestPulseMilestone(restoredLogged)
         });
+        share('pulse', prefs.pulse);
       }
       if (isCopy) markBackup();
       else adapter.savePrefs(prefs);

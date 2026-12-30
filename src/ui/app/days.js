@@ -1,16 +1,24 @@
   var isStarted = false; // before, it is not known yet whether the items have been chosen
   var lastLogged = null;
-  var answeredDay = ''; // when it is today: only answered outside of the page
   var lastAsk = '';
 
+  /** True when `ymd` has both a mood and an answer for every active, non-paused habit. */
+  function isDayComplete(ymd) {
+    var core = state.coreMap[ymd] || {};
+    if (!Analytics.hasValue(core.mood)) return false;
+    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false });
+    return habits.every(function (h) {
+      return !isAsked(h, ymd) || habitValue(h.item_id, ymd) !== 0;
+    });
+  }
+
   /**
-   * The Android app does not remind of a day that is already filled in, and in the reminder it asks for what is
-   * still missing: the mood, then the habits that are only done or not done.
+   * The Android app skips the reminder only when mood and every active habit are already filled in; otherwise in the
+   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done.
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
-    // Habits ticked in the widget during the day do not take away the reminder of the evening: it asks what is left.
-    var logged = answeredDay !== state.today && Analytics.isCheckinDay(state.today, state.coreMap, state.logMap) ? state.today : '';
+    var logged = isDayComplete(state.today) ? state.today : '';
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
@@ -33,7 +41,6 @@
     var answers = JSON.parse(phone.answers());
     if (!answers.length || !adapter.takeAnswers(answers)) return;
     phone.tookAnswers(answers.length);
-    if (lastLogged !== state.today) answeredDay = state.today;
     keepDraft(function () { reloadFrom(adapter.snapshot()); });
     if (cloud) cloud.changed();
   }
@@ -42,7 +49,6 @@
     var rec = getOrCreateCore(ymd);
     Object.assign(rec, patch, { updated_at: new Date().toISOString() });
     adapter.queueDayPatch(ymd, patch, null);
-    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }
@@ -95,7 +101,6 @@
     }
 
     adapter.queueDayPatch(ymd, extraCorePatch || null, logPatch);
-    if (ymd === state.today) answeredDay = '';
     tellLogged();
     if (!skipRender) render();
   }

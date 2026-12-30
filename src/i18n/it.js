@@ -665,7 +665,7 @@
     'Write {name}': 'Scrivi {name}',
     'With a watch or band the sleep fills in by itself: turn it on in Settings (⚙).': 'Con un orologio o un bracciale il sonno si compila da solo: si attiva nelle Impostazioni (⚙).',
     'Remind me every day': 'Ricordamelo ogni giorno',
-    'Only if you have not logged the day yet': 'Solo se non hai ancora compilato il giorno',
+    'Only if mood or habits are still missing for today': 'Solo se mancano ancora umore o abitudini di oggi',
     'You can answer in the notification, without opening the app': 'Puoi rispondere dalla notifica, senza aprire l’app',
     'Android is blocking the notifications of this app: turn them on in the phone settings.': 'Android sta bloccando le notifiche di questa app: attivale nelle impostazioni del telefono.',
     'Filled in by itself': 'Si compila da solo',
@@ -1019,7 +1019,21 @@
     'Quick check-in': 'Domanda veloce',
     'Only this answer is sent. Your days stay on your device.': 'Viene inviata solo questa risposta. I tuoi giorni restano sul dispositivo.',
     'What is working best, or what is missing? (optional)': 'Cosa funziona meglio, o cosa manca? (facoltativo)',
-    'Don’t ask again': 'Non chiedere più'
+    'Don’t ask again': 'Non chiedere più',
+
+    /* UX polish: yesterday nudge, day complete, pause return, Safari tip, low sample thresholds */
+    '1 empty box left from yesterday': 'Ieri resta 1 casella vuota',
+    '{n} empty boxes left from yesterday': 'Ieri restano {n} caselle vuote',
+    'Complete yesterday': 'Completa ieri',
+    'Today is complete': 'Oggi è completo',
+    'Add this page to the Home Screen.': 'Aggiungi questa pagina alla schermata Home.',
+    'The Home Screen keeps its own copy: download a backup here first, then restore it there (or turn on sync with Google).': 'La schermata Home tiene una copia separata: scarica prima un backup qui, poi ripristinalo lì (oppure attiva la sincronizzazione con Google).',
+    'Pause those days': 'Metti in pausa quei giorni',
+    'Needs at least {min} days with and {min} without': 'Servono almeno {min} giorni con e {min} senza',
+    'Needs 1 more day with it (min {min})': 'Serve ancora 1 giorno con (min {min})',
+    'Needs {n} more days with it (min {min})': 'Servono altri {n} giorni con (min {min})',
+    'Needs 1 more day without it (min {min})': 'Serve ancora 1 giorno senza (min {min})',
+    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})'
   };
 
   root.TrackerItalian = TEXTS;

@@ -242,7 +242,8 @@
       state.pulseRating = 0;
       state.pulseMessage = '';
       state.pulseSent = true;
-      prefs.pulse = { lastMilestone: prompt.milestone, lastAnsweredDate: state.today, snoozedUntil: '' };
+      prefs.pulse = Analytics.mergePulseState(prefs.pulse, { lastMilestone: prompt.milestone, lastAnsweredDate: state.today, snoozedUntil: '' });
+      share('pulse', prefs.pulse);
       adapter.savePrefs(prefs);
       render();
     }).catch(function (err) {

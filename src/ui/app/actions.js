@@ -49,6 +49,25 @@
       state.selectedDate = state.today;
       state.weekAnchorDate = state.today;
       render();
+    } else if (action === 'open-yesterday') {
+      var yest = Analytics.addDays(state.today, -1);
+      state.selectedDate = yest;
+      if (yest > state.weekAnchorDate || yest <= Analytics.addDays(state.weekAnchorDate, -homeColumns())) {
+        state.weekAnchorDate = state.today;
+      }
+      render();
+    } else if (action === 'dismiss-yesterday') {
+      prefs.yesterdayDismissed = Analytics.addDays(state.today, -1);
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pause-away') {
+      var gap = awayGap();
+      var firstHabit = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false })[0];
+      if (gap && firstHabit) {
+        state.pausing = firstHabit.item_id;
+        state.pausePreset = { from: gap.from, to: gap.to, all: true };
+        renderModal();
+      }
     } else if (action === 'set-mood') {
       var mv = Number(el.getAttribute('data-mood'));
       var nextMood = Number(core.mood) === mv ? '' : mv;
@@ -418,6 +437,7 @@
       renderModal();
     } else if (action === 'pause-item') {
       state.pausing = el.getAttribute('data-id');
+      state.pausePreset = null;
       state.itemMenu = '';
       renderModal();
     } else if (action === 'remove-pause') {
@@ -465,10 +485,11 @@
     } else if (action === 'pulse-send') {
       submitPulse();
     } else if (action === 'pulse-later') {
-      prefs.pulse = Object.assign({}, prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
+      prefs.pulse = Analytics.mergePulseState(prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
       state.pulseRating = 0;
       state.pulseMessage = '';
       state.pulseError = '';
+      share('pulse', prefs.pulse);
       adapter.savePrefs(prefs);
       render();
     } else if (action === 'pulse-disable') {

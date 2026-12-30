@@ -979,3 +979,18 @@ test('Upgrading from v1.18.0 sync state preserves existing item order/pause time
   assert.equal(revived.configItems[0].order, 3);
   assert.equal(revived.configItems[0].paused, '2026-12-10/');
 });
+
+test('Periodic pulse state syncs across devices as pref|pulse', async function () {
+  var drive = createDrive();
+  var phone = createDevice(drive);
+  var pc = createDevice(drive);
+  phone.settings.pulse = { lastMilestone: 10, lastAnsweredDate: '2026-12-20', snoozedUntil: '' };
+  await phone.cloud.connect();
+  await pc.cloud.connect();
+  assert.deepEqual(pc.settings.pulse, { lastMilestone: 10, lastAnsweredDate: '2026-12-20', snoozedUntil: '' });
+
+  pc.settings.pulse = { lastMilestone: 30, lastAnsweredDate: '2027-01-10', snoozedUntil: '' };
+  await pc.cloud.sync();
+  await phone.cloud.sync();
+  assert.deepEqual(phone.settings.pulse, { lastMilestone: 30, lastAnsweredDate: '2027-01-10', snoozedUntil: '' });
+});

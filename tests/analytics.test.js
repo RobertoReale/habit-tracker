@@ -1566,3 +1566,62 @@ test('Periodic feedback prompt respects milestones, opt-out, snooze, and cooldow
     { show: true, milestone: 30 }
   );
 });
+
+test('unfinishedHabitsOn counts only blank tracked unpaused main habits on check-in days', function () {
+  var yest = '2026-12-14';
+  var today = '2026-12-15';
+  var items = [
+    { item_id: 'hab_1', name: 'Read', block: 'habits', input_type: 'boolean', active: true, order: 1 },
+    { item_id: 'hab_2', name: 'Walk', block: 'habits', input_type: 'boolean', active: true, order: 2 },
+    { item_id: 'hab_3', name: 'Junk', block: 'habits', input_type: 'boolean', active: true, order: 3, polarity: 'negative' },
+    { item_id: 'hab_child', name: 'Novel', block: 'habits', input_type: 'boolean', active: true, order: 4, parent_id: 'hab_1' },
+    { item_id: 'hab_paused', name: 'Run', block: 'habits', input_type: 'boolean', active: true, order: 5, paused: '2026-12-14/2026-12-14' },
+    { item_id: 'hab_future', name: 'New', block: 'habits', input_type: 'boolean', active: true, order: 6, created_at: '2026-12-15T10:00:00.000Z' }
+  ];
+
+  // Completely empty yesterday -> 0
+  assert.equal(analytics.unfinishedHabitsOn(yest, items, {}, {}), 0);
+
+  // Automatic sleep/steps only -> not a check-in day -> 0
+  var autoOnly = analytics.buildMaps([{ date: yest, sleep_hours: 7.5, auto: '{"sleep_hours":7.5}' }], []);
+  assert.equal(analytics.unfinishedHabitsOn(yest, items, autoOnly.coreMap, autoOnly.logMap), 0);
+
+  // Partially compiled yesterday (mood + hab_1 = 1): hab_2 and hab_3 are blank (child, paused, and future excluded) -> 2
+  var partial = analytics.buildMaps([{ date: yest, mood: 4 }], [{ date: yest, item_id: 'hab_1', value: 1 }]);
+  assert.equal(analytics.unfinishedHabitsOn(yest, items, partial.coreMap, partial.logMap), 2);
+
+  // All tracked unpaused habits answered (including -1 on avoid habit) -> 0
+  var complete = analytics.buildMaps([{ date: yest, mood: 4 }], [
+    { date: yest, item_id: 'hab_1', value: 1 },
+    { date: yest, item_id: 'hab_2', value: -1 },
+    { date: yest, item_id: 'hab_3', value: -1 }
+  ]);
+  assert.equal(analytics.unfinishedHabitsOn(yest, items, complete.coreMap, complete.logMap), 0);
+  assert.equal(analytics.unfinishedHabitsOn(today, items, complete.coreMap, complete.logMap), 0);
+});
+
+test('mergePulseState merges multi-device check-in milestones monotonically', function () {
+  // Higher milestone wins; stale snooze from an earlier milestone is discarded
+  assert.deepEqual(
+    analytics.mergePulseState(
+      { lastMilestone: 10, lastAnsweredDate: '2026-12-10', snoozedUntil: '2026-12-25' },
+      { lastMilestone: 30, lastAnsweredDate: '2026-12-24', snoozedUntil: '' }
+    ),
+    { lastMilestone: 30, lastAnsweredDate: '2026-12-24', snoozedUntil: '' }
+  );
+
+  // Equal milestone keeps the later snooze
+  assert.deepEqual(
+    analytics.mergePulseState(
+      { lastMilestone: 10, lastAnsweredDate: '2026-12-10', snoozedUntil: '2026-12-20' },
+      { lastMilestone: 10, lastAnsweredDate: '2026-12-10', snoozedUntil: '2026-12-27' }
+    ),
+    { lastMilestone: 10, lastAnsweredDate: '2026-12-10', snoozedUntil: '2026-12-27' }
+  );
+
+  // Invalid inputs normalize safely
+  assert.deepEqual(
+    analytics.mergePulseState(null, { lastMilestone: 'bad', lastAnsweredDate: 'nope' }),
+    { lastMilestone: 0, lastAnsweredDate: '', snoozedUntil: '' }
+  );
+});
