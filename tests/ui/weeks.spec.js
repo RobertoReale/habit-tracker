@@ -72,6 +72,13 @@ test('The window of a habit asks for days a week, not times', async ({ page }) =
   await expect(page.locator('#m-goal')).toHaveValue('2');
 });
 
+test('A number can be how many times a day', async ({ page }) => {
+  await start(page);
+  await page.locator('[data-action=open-add-item]').first().click();
+  await page.locator('label', { has: page.locator('input[name=m-block][value=metrics]') }).click();
+  await expect(page.locator('#m-block-hint')).toHaveText('Hours, an amount, or how many times a day');
+});
+
 test('The days left fit in a narrow screen, in Italian too', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, '2026-12-19T20:00:00', [item('a', 3, { name: 'Exercise' })], done('a', ['2026-12-14']));

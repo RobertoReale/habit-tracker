@@ -72,7 +72,7 @@
     document.getElementById('m-block-hint').textContent = {
       habits: tr('Something you do, or want to stop doing'),
       symptoms: tr('Something you feel'),
-      metrics: tr('Hours or an amount')
+      metrics: tr('Hours, an amount, or how many times a day')
     }[block];
   }
 

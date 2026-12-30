@@ -529,7 +529,7 @@
     'What is it?': 'Che cos’è?',
     'Something you do, or want to stop doing': 'Qualcosa che fai, o che vuoi smettere di fare',
     'Something you feel': 'Qualcosa che senti',
-    'Hours or an amount': 'Ore o una quantità',
+    'Hours, an amount, or how many times a day': 'Ore, una quantità o quante volte al giorno',
     'Days a week (optional)': 'Giorni a settimana (facoltativo)',
     'No goal': 'Nessun obiettivo',
     'Every day': 'Ogni giorno',
