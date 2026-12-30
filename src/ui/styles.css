@@ -4424,6 +4424,10 @@ button.habit-name:hover i {
   color: var(--text-muted);
 }
 
+.details-note {
+  margin-top: 8px;
+}
+
 .detail-stat-right {
   display: flex;
   flex-direction: column;
@@ -4455,6 +4459,10 @@ button.habit-name:hover i {
   .detail-stat-row {
     flex-wrap: wrap;
     align-items: flex-start;
+    gap: 6px 10px;
+  }
+  .detail-stat-main {
+    flex-basis: 100%; /* beside the date only one word for each line would fit */
   }
   .detail-stat-right {
     flex-direction: row;

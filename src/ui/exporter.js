@@ -335,7 +335,7 @@
       : '');
   }
 
-  /** Named details summary per item (counts, share of parent in period, last time). */
+  /** Named details summary per item (counts, share of the days with one of them, last time). */
   function detailsTables(what) {
     var dates = what.dates;
     var ref = dates.length > 0 && dates[dates.length - 1] < what.today ? dates[dates.length - 1] : what.today;
@@ -440,7 +440,7 @@
               b.item.input_type === 'boolean' ? '—' : num(b.avgIntensity, 1) + ' / ' + Analytics.scaleMax(b.item)];
           }), 'with-bars') + pick(['focus']) + episodesTable(what))
         : '') +
-      section(tr('Details'), '', detailsTables(what)) +
+      section(tr('Details'), tr('The percentage is of the days with at least one detail marked, from when that one was added'), detailsTables(what)) +
       section(tr('Month by month'), tr('Average of the days that have a value'), monthsTable(what)) +
       section(tr('Notes'), '', notesHtml(what)) +
       '<p class="print-foot">Habit Tracker · ' + tr('Generated on {date}', { date: esc(Analytics.dayText(what.today)) }) + '</p>'

@@ -55,6 +55,7 @@ test('Options: the report to print says how often each one was chosen', function
   var html = reports.reportHtml(whatOf(d));
   assert.ok(html.indexOf('undefined') === -1);
   assert.match(html, /<td>Running<\/td><td>3<\/td><td>75%<\/td>/);
+  assert.match(html, /The percentage is of the days with at least one detail marked/);
 });
 
 test('Options: one left behind on a day without its habit does not count, nor does it make the day look logged', function () {
@@ -177,6 +178,82 @@ test('Options: the same name in two backups is one option, whatever its capitals
     ['1m1', '2m1', '3m1', '3m2', '4alone', '4games', '4o2', '4o3']);
   // Putting them together again changes nothing.
   assert.deepEqual(analytics.mergeBackups(got, other), got);
+});
+
+/** Each option of Exercise with what the report says of it, by its name. */
+function optionsOf(d, more) {
+  var o = Object.assign({ dates: d.dates, includeHidden: false }, more);
+  var rep = analytics.computeItemDetailsReport('ex', o.dates, d.last, d.configItems, d.coreMap, d.logMap, d.detailMap, o.includeHidden);
+  return rep.children.reduce(function (all, c) { all[c.name] = c; return all; }, {});
+}
+
+test('Options: the share is of the days on which it could be chosen and one was', function () {
+  var items = exercise(['Running', 'Weights', 'Yoga', 'Rowing']);
+  items[2].created_at = '2026-02-04T12:00:00.000Z';
+  items[3].active = false;
+  items[3].archived_at = '2026-02-28T12:00:00.000Z';
+  var d = days(items, [
+    { ex: 1, running: 1 }, { ex: 1, running: 1 }, { ex: 1 }, // before Weights
+    { ex: 1, weights: 1 }, { ex: 1, yoga: 1 }, { ex: 1 }, { ex: 1, text: 'In the park' }, { ex: -1 }, { ex: 1, weights: 1, running: 1 }
+  ]);
+  var all = optionsOf(d);
+  var share = function (c) { return [c.shareOfParentPct, c.shareDays, c.shareOfParentTotalPct, c.shareTotalDays]; };
+  assert.deepEqual(share(all.Weights), [67, 3, 67, 3], 'not the days before it, nor those with nothing noted');
+  assert.deepEqual(share(all.Running), [60, 5, 60, 5]);
+  assert.deepEqual(share(all.Rowing), [0, 5, 0, 5]);
+  var late = optionsOf(d, { dates: d.dates.slice(5, 7) });
+  assert.deepEqual(share(late.Weights), [null, 0, 67, 3], 'no days to be a share of');
+});
+
+/** Always the same numbers from 0 to 1 for the same seed, as in analytics.test.js. */
+function randomOf(seed) {
+  return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+}
+
+test('Options: the mood of each is compared with the other options, from five days on each side', function () {
+  var entries = [];
+  var add = function (n, e) { for (var i = 0; i < n; i++) entries.push(Object.assign({ ex: 1 }, e)); };
+  // Exercise lifts the mood, and a day without any option, or without a mood, says nothing about them.
+  add(12, { mood: 2, ex: -1 });
+  add(6, { mood: 5, running: 1 });
+  add(2, { mood: 3, weights: 1 });
+  add(3, { mood: 3, weights: 1, yoga: 1 });
+  add(4, { mood: 1 });
+  add(3, { running: 1 });
+  add(4, { mood: 1, text: 'In the park' });
+  var all = optionsOf(days(exercise(['Running', 'Weights', 'Yoga']), entries));
+  var of = function (c) { return [c.mood.nWith, c.mood.nWithout, c.mood.meanWith, c.mood.meanWithout, c.mood.lowSample, c.mood.isClear]; };
+  assert.deepEqual(of(all.Running), [6, 5, 5, 3, false, true]);
+  assert.deepEqual(of(all.Weights), [5, 6, 3, 5, false, true], 'a day with two counts for both');
+  assert.deepEqual(of(all.Yoga).slice(0, 2).concat(all.Yoga.mood.lowSample, all.Yoga.mood.isClear), [3, 8, true, false]);
+
+  // Only the days of the period.
+  var d = days(exercise(['Running', 'Weights']), entries);
+  assert.equal(optionsOf(d, { dates: d.dates.slice(0, 16) }).Running.mood.nWith, 4);
+});
+
+test('Options: chance alone rarely calls one clear, also when the habit itself lifts the mood', function () {
+  var names = ['Running', 'Weights', 'Yoga', 'Rowing', 'Swimming'];
+  [0, 1.5].forEach(function (lift) {
+    var random = randomOf(11);
+    var sets = 400;
+    var clear = 0;
+    var none = 0;
+    for (var s = 0; s < sets; s++) {
+      var entries = [];
+      for (var i = 0; i < 90; i++) {
+        var done = random() < 0.7;
+        var e = { ex: done ? 1 : -1, mood: Math.max(1, Math.min(5, Math.round(1 + random() * 3 + (done ? lift : 0)))) };
+        if (done) names.forEach(function (n) { if (random() < 0.3) e[n.toLowerCase()] = 1; });
+        entries.push(e);
+      }
+      var all = optionsOf(days(exercise(names), entries));
+      if (names.every(function (n) { return all[n].mood.lowSample; })) none++;
+      if (names.some(function (n) { return all[n].mood.isClear; })) clear++;
+    }
+    assert.equal(none, 0);
+    assert.ok(clear / sets > 0.02 && clear / sets < 0.08, 'lift ' + lift + ': ' + clear / sets);
+  });
 });
 
 test('Options: putting two backups together does not bring one to a day on which its habit was not done', function () {

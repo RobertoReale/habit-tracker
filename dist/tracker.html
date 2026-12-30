@@ -4438,6 +4438,10 @@ button.habit-name:hover i {
   color: var(--text-muted);
 }
 
+.details-note {
+  margin-top: 8px;
+}
+
 .detail-stat-right {
   display: flex;
   flex-direction: column;
@@ -4469,6 +4473,10 @@ button.habit-name:hover i {
   .detail-stat-row {
     flex-wrap: wrap;
     align-items: flex-start;
+    gap: 6px 10px;
+  }
+  .detail-stat-main {
+    flex-basis: 100%; /* beside the date only one word for each line would fit */
   }
   .detail-stat-right {
     flex-direction: row;
@@ -5762,8 +5770,13 @@ globalThis.TRACKER_SYNC = true;
     'No detail with these words.': 'Nessun dettaglio con queste parole.',
     'No details logged yet.': 'Nessun dettaglio segnato finora.',
     'every ~{n} days': 'ogni ~{n} giorni',
-    '{pct}% of {name}': '{pct}% di {name}',
-    'mood {n}': 'umore {n}',
+    '{pct}% of the only day with one of these': '{pct}% dell’unico giorno con uno di questi',
+    '{pct}% of the {n} days with one of these': '{pct}% dei {n} giorni con almeno uno di questi',
+    '{pct}% of {n}': '{pct}% di {n}',
+    'The percentage is of the days with at least one detail marked, from when that one was added': 'La percentuale è sui giorni con almeno un dettaglio segnato, da quando quello è stato aggiunto',
+    'mood {a}, {b} with the others ({n} and {m} days)': 'umore {a}, {b} con gli altri ({n} e {m} giorni)',
+    'no clear difference in mood': 'nessuna differenza chiara nell’umore',
+    '“No clear difference” means there is not enough to tell, not that it has no effect.': '“Nessuna differenza chiara” vuol dire che i giorni non bastano per dirlo, non che non ci sia effetto.',
     '{n}× in period': '{n}× nel periodo',
     'Longest since last time': 'Da più tempo',
     'Most frequent': 'Più frequenti',
@@ -7685,8 +7698,9 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /**
-   * Analytics for an item's details: named child options (count in period / week / total, % of parent,
-   * days since last time, usual interval, mood) and chronological log of entries with tags or text notes.
+   * Analytics for an item's details: named child options (count in period / week / total, days since last time, usual
+   * interval) and chronological log of entries with tags or text notes. The share of each one, and its mood against that
+   * of the others in the period, are on the days with the habit on which it was in the list and some option was chosen.
    */
   function computeItemDetailsReport(itemId, dates, refDateYMD, configItems, coreMap, logMap, detailMap, includeHidden) {
     var byId = {};
@@ -7709,31 +7723,36 @@ globalThis.TRACKER_SYNC = true;
     var parentPeriodCount = periodDates.filter(parentDone).length;
     var parentTotalCount = allHistDates.filter(parentDone).length;
 
-    var kids = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: true })
+    var allKids = getFilteredItems(configItems, { includeHidden: true, includeChildren: true })
       .filter(function (v) { return v.parent_id === itemId; });
+    var kids = allKids.filter(function (v) { return includeHidden || v.active; });
+
+    // A day with the habit and none of its options, hidden ones too, says nothing about them: maybe nobody noted it.
+    var chosenDates = allHistDates.filter(function (d) {
+      return parentDone(d) && allKids.some(function (k) { return Number(logMap[d][k.item_id]) > 0; });
+    });
 
     var children = kids.map(function (kid) {
       var kidDates = [];
       var periodCount = 0;
       var weekCount = 0;
-      var moodSum = 0;
-      var moodCount = 0;
+      var shareDays = 0;
+      var shareTotalDays = 0;
+      var moodDays = [];
 
-      for (var i = 0; i < allHistDates.length; i++) {
-        var d = allHistDates[i];
-        if (!parentDone(d) || !(Number(logMap[d][kid.item_id]) > 0)) continue;
+      chosenDates.forEach(function (d) {
+        // Before it was in the list it could not be chosen: those days were not without it.
+        if (!wasTracked(kid.item_id, d)) return;
+        var isWith = Number(logMap[d][kid.item_id]) > 0;
+        shareTotalDays++;
+        if (periodSet[d]) shareDays++;
+        var mood = Number((coreMap && coreMap[d] && coreMap[d].mood) || 0);
+        if (periodSet[d] && mood >= 1 && mood <= 5) moodDays.push({ at: dayNumber(d), isWith: isWith, value: mood });
+        if (!isWith) return;
         kidDates.push(d);
         if (periodSet[d]) periodCount++;
         if (weekSet[d]) weekCount++;
-        var core = coreMap && coreMap[d];
-        if (core && hasValue(core.mood)) {
-          var mv = Number(core.mood);
-          if (mv >= 1 && mv <= 5) {
-            moodSum += mv;
-            moodCount++;
-          }
-        }
-      }
+      });
 
       var lastDate = kidDates.length > 0 ? kidDates[kidDates.length - 1] : '';
       var firstDate = kidDates.length > 0 ? kidDates[0] : '';
@@ -7745,16 +7764,19 @@ globalThis.TRACKER_SYNC = true;
         periodCount: periodCount,
         weekCount: weekCount,
         totalCount: kidDates.length,
-        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodCount / parentPeriodCount) * 100) : 0,
-        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((kidDates.length / parentTotalCount) * 100) : 0,
+        shareDays: shareDays,
+        shareTotalDays: shareTotalDays,
+        shareOfParentPct: shareDays > 0 ? Math.round((periodCount / shareDays) * 100) : null,
+        shareOfParentTotalPct: shareTotalDays > 0 ? Math.round((kidDates.length / shareTotalDays) * 100) : null,
         lastDate: lastDate,
         firstDate: firstDate,
         daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
         avgGapDays: averageGapDays(kidDates),
-        avgMood: moodCount > 0 ? moodSum / moodCount : null,
-        moodCount: moodCount
+        mood: compareDays(moodDays)
       };
     });
+    // Only among themselves: the days are all days with the habit, so what the habit does is on both sides.
+    markClear(children.map(function (c) { return c.mood; }));
 
     var allEntries = [];
     for (var hi = allHistDates.length - 1; hi >= 0; hi--) {
@@ -12334,7 +12356,7 @@ globalThis.TRACKER_SYNC = true;
       : '');
   }
 
-  /** Named details summary per item (counts, share of parent in period, last time). */
+  /** Named details summary per item (counts, share of the days with one of them, last time). */
   function detailsTables(what) {
     var dates = what.dates;
     var ref = dates.length > 0 && dates[dates.length - 1] < what.today ? dates[dates.length - 1] : what.today;
@@ -12439,7 +12461,7 @@ globalThis.TRACKER_SYNC = true;
               b.item.input_type === 'boolean' ? '—' : num(b.avgIntensity, 1) + ' / ' + Analytics.scaleMax(b.item)];
           }), 'with-bars') + pick(['focus']) + episodesTable(what))
         : '') +
-      section(tr('Details'), '', detailsTables(what)) +
+      section(tr('Details'), tr('The percentage is of the days with at least one detail marked, from when that one was added'), detailsTables(what)) +
       section(tr('Month by month'), tr('Average of the days that have a value'), monthsTable(what)) +
       section(tr('Notes'), '', notesHtml(what)) +
       '<p class="print-foot">Habit Tracker · ' + tr('Generated on {date}', { date: esc(Analytics.dayText(what.today)) }) + '</p>'
@@ -17733,6 +17755,17 @@ globalThis.TRACKER_SYNC = true;
     }), rep.children.length > 0 && !q ? 0 : 6);
   }
 
+  /**
+   * The mood of the days with an option against those with the others; nothing when the days are too few. No color, no
+   * arrow and no order by mood: options may be the names of people, and this is not a ranking of them.
+   */
+  function optionMoodText(m) {
+    if (m.lowSample) return '';
+    return m.isClear
+      ? tr('mood {a}, {b} with the others ({n} and {m} days)', { a: num(m.meanWith, 1), b: num(m.meanWithout, 1), n: m.nWith, m: m.nWithout })
+      : tr('no clear difference in mood');
+  }
+
   /** Card showing counts, recency ("days since last time") and entry log for any item with details. */
   function renderItemDetailsCard(range) {
     var pick = getDetailsItem();
@@ -17792,23 +17825,21 @@ globalThis.TRACKER_SYNC = true;
           tr('{n}× this week', { n: c.weekCount }),
           tr('{n} total', { n: c.totalCount })
         ];
-        if (c.totalCount > 0 && rep.parentTotalCount > 0) {
-          meta.push(tr('{pct}% of {name}', { pct: c.shareOfParentTotalPct, name: chosen.name }));
+        if (c.totalCount > 0) {
+          meta.push(trn(c.shareTotalDays, '{pct}% of the only day with one of these', '{pct}% of the {n} days with one of these', { pct: c.shareOfParentTotalPct }));
         }
         if (c.totalCount >= 3 && c.avgGapDays !== null) {
           meta.push(tr('every ~{n} days', { n: num(c.avgGapDays, 1) }));
         }
-        if (c.moodCount >= 3 && c.avgMood !== null) {
-          meta.push(tr('mood {n}', { n: num(c.avgMood, 1) }));
-        }
+        var mood = optionMoodText(c.mood);
         return (
           '<div class="detail-stat-row">' +
           '<div class="detail-stat-main"><strong>' + esc(c.name) + (c.active ? '' : ' (' + tr('hidden') + ')') + '</strong>' +
-          '<small>' + esc(meta.join(' · ')) + '</small></div>' +
+          '<small>' + esc(meta.join(' · ')) + '</small>' + (mood ? '<small>' + mood + '</small>' : '') + '</div>' +
           '<div class="detail-stat-right">' +
           '<span class="pill-badge' + (overdue ? ' warn' : c.daysSince === 0 ? ' positive' : '') + '">' + esc(formatDaysAgo(c.daysSince)) +
           (c.lastDate && c.daysSince >= 2 ? ' · ' + esc(formatShortDate(c.lastDate)) : '') + '</span>' +
-          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 && rep.parentPeriodCount > 0 ? ' (' + c.shareOfParentPct + '%)' : '') + '</small>' : '') +
+          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 ? ' (' + tr('{pct}% of {n}', { pct: c.shareOfParentPct, n: c.shareDays }) + ')' : '') + '</small>' : '') +
           '</div>' +
           '</div>'
         );
@@ -17821,7 +17852,9 @@ globalThis.TRACKER_SYNC = true;
         '<button type="button" class="btn btn-sm' + (state.detailsSort === 'recency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="recency" aria-pressed="' + (state.detailsSort === 'recency') + '">' + tr('Longest since last time') + '</button>' +
         '<button type="button" class="btn btn-sm' + (state.detailsSort === 'frequency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="frequency" aria-pressed="' + (state.detailsSort === 'frequency') + '">' + tr('Most frequent') + '</button>' +
         '</div></div>' +
-        limitRows('detailKids', childRows, 8);
+        limitRows('detailKids', childRows, 8) +
+        (rep.children.some(function (c) { return !c.mood.lowSample && !c.mood.isClear; })
+          ? '<div class="card-subtitle details-note">' + tr('“No clear difference” means there is not enough to tell, not that it has no effect.') + '</div>' : '');
     }
 
     var entriesHtml = '';

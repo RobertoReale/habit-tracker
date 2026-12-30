@@ -906,6 +906,17 @@
     }), rep.children.length > 0 && !q ? 0 : 6);
   }
 
+  /**
+   * The mood of the days with an option against those with the others; nothing when the days are too few. No color, no
+   * arrow and no order by mood: options may be the names of people, and this is not a ranking of them.
+   */
+  function optionMoodText(m) {
+    if (m.lowSample) return '';
+    return m.isClear
+      ? tr('mood {a}, {b} with the others ({n} and {m} days)', { a: num(m.meanWith, 1), b: num(m.meanWithout, 1), n: m.nWith, m: m.nWithout })
+      : tr('no clear difference in mood');
+  }
+
   /** Card showing counts, recency ("days since last time") and entry log for any item with details. */
   function renderItemDetailsCard(range) {
     var pick = getDetailsItem();
@@ -965,23 +976,21 @@
           tr('{n}× this week', { n: c.weekCount }),
           tr('{n} total', { n: c.totalCount })
         ];
-        if (c.totalCount > 0 && rep.parentTotalCount > 0) {
-          meta.push(tr('{pct}% of {name}', { pct: c.shareOfParentTotalPct, name: chosen.name }));
+        if (c.totalCount > 0) {
+          meta.push(trn(c.shareTotalDays, '{pct}% of the only day with one of these', '{pct}% of the {n} days with one of these', { pct: c.shareOfParentTotalPct }));
         }
         if (c.totalCount >= 3 && c.avgGapDays !== null) {
           meta.push(tr('every ~{n} days', { n: num(c.avgGapDays, 1) }));
         }
-        if (c.moodCount >= 3 && c.avgMood !== null) {
-          meta.push(tr('mood {n}', { n: num(c.avgMood, 1) }));
-        }
+        var mood = optionMoodText(c.mood);
         return (
           '<div class="detail-stat-row">' +
           '<div class="detail-stat-main"><strong>' + esc(c.name) + (c.active ? '' : ' (' + tr('hidden') + ')') + '</strong>' +
-          '<small>' + esc(meta.join(' · ')) + '</small></div>' +
+          '<small>' + esc(meta.join(' · ')) + '</small>' + (mood ? '<small>' + mood + '</small>' : '') + '</div>' +
           '<div class="detail-stat-right">' +
           '<span class="pill-badge' + (overdue ? ' warn' : c.daysSince === 0 ? ' positive' : '') + '">' + esc(formatDaysAgo(c.daysSince)) +
           (c.lastDate && c.daysSince >= 2 ? ' · ' + esc(formatShortDate(c.lastDate)) : '') + '</span>' +
-          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 && rep.parentPeriodCount > 0 ? ' (' + c.shareOfParentPct + '%)' : '') + '</small>' : '') +
+          (state.statsPeriod !== 'all' ? '<small>' + tr('{n}× in period', { n: c.periodCount }) + (c.periodCount > 0 ? ' (' + tr('{pct}% of {n}', { pct: c.shareOfParentPct, n: c.shareDays }) + ')' : '') + '</small>' : '') +
           '</div>' +
           '</div>'
         );
@@ -994,7 +1003,9 @@
         '<button type="button" class="btn btn-sm' + (state.detailsSort === 'recency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="recency" aria-pressed="' + (state.detailsSort === 'recency') + '">' + tr('Longest since last time') + '</button>' +
         '<button type="button" class="btn btn-sm' + (state.detailsSort === 'frequency' ? ' btn-primary' : '') + '" data-action="details-sort" data-sort="frequency" aria-pressed="' + (state.detailsSort === 'frequency') + '">' + tr('Most frequent') + '</button>' +
         '</div></div>' +
-        limitRows('detailKids', childRows, 8);
+        limitRows('detailKids', childRows, 8) +
+        (rep.children.some(function (c) { return !c.mood.lowSample && !c.mood.isClear; })
+          ? '<div class="card-subtitle details-note">' + tr('“No clear difference” means there is not enough to tell, not that it has no effect.') + '</div>' : '');
     }
 
     var entriesHtml = '';

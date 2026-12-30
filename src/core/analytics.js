@@ -910,8 +910,9 @@
   }
 
   /**
-   * Analytics for an item's details: named child options (count in period / week / total, % of parent,
-   * days since last time, usual interval, mood) and chronological log of entries with tags or text notes.
+   * Analytics for an item's details: named child options (count in period / week / total, days since last time, usual
+   * interval) and chronological log of entries with tags or text notes. The share of each one, and its mood against that
+   * of the others in the period, are on the days with the habit on which it was in the list and some option was chosen.
    */
   function computeItemDetailsReport(itemId, dates, refDateYMD, configItems, coreMap, logMap, detailMap, includeHidden) {
     var byId = {};
@@ -934,31 +935,36 @@
     var parentPeriodCount = periodDates.filter(parentDone).length;
     var parentTotalCount = allHistDates.filter(parentDone).length;
 
-    var kids = getFilteredItems(configItems, { includeHidden: includeHidden, includeChildren: true })
+    var allKids = getFilteredItems(configItems, { includeHidden: true, includeChildren: true })
       .filter(function (v) { return v.parent_id === itemId; });
+    var kids = allKids.filter(function (v) { return includeHidden || v.active; });
+
+    // A day with the habit and none of its options, hidden ones too, says nothing about them: maybe nobody noted it.
+    var chosenDates = allHistDates.filter(function (d) {
+      return parentDone(d) && allKids.some(function (k) { return Number(logMap[d][k.item_id]) > 0; });
+    });
 
     var children = kids.map(function (kid) {
       var kidDates = [];
       var periodCount = 0;
       var weekCount = 0;
-      var moodSum = 0;
-      var moodCount = 0;
+      var shareDays = 0;
+      var shareTotalDays = 0;
+      var moodDays = [];
 
-      for (var i = 0; i < allHistDates.length; i++) {
-        var d = allHistDates[i];
-        if (!parentDone(d) || !(Number(logMap[d][kid.item_id]) > 0)) continue;
+      chosenDates.forEach(function (d) {
+        // Before it was in the list it could not be chosen: those days were not without it.
+        if (!wasTracked(kid.item_id, d)) return;
+        var isWith = Number(logMap[d][kid.item_id]) > 0;
+        shareTotalDays++;
+        if (periodSet[d]) shareDays++;
+        var mood = Number((coreMap && coreMap[d] && coreMap[d].mood) || 0);
+        if (periodSet[d] && mood >= 1 && mood <= 5) moodDays.push({ at: dayNumber(d), isWith: isWith, value: mood });
+        if (!isWith) return;
         kidDates.push(d);
         if (periodSet[d]) periodCount++;
         if (weekSet[d]) weekCount++;
-        var core = coreMap && coreMap[d];
-        if (core && hasValue(core.mood)) {
-          var mv = Number(core.mood);
-          if (mv >= 1 && mv <= 5) {
-            moodSum += mv;
-            moodCount++;
-          }
-        }
-      }
+      });
 
       var lastDate = kidDates.length > 0 ? kidDates[kidDates.length - 1] : '';
       var firstDate = kidDates.length > 0 ? kidDates[0] : '';
@@ -970,16 +976,19 @@
         periodCount: periodCount,
         weekCount: weekCount,
         totalCount: kidDates.length,
-        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodCount / parentPeriodCount) * 100) : 0,
-        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((kidDates.length / parentTotalCount) * 100) : 0,
+        shareDays: shareDays,
+        shareTotalDays: shareTotalDays,
+        shareOfParentPct: shareDays > 0 ? Math.round((periodCount / shareDays) * 100) : null,
+        shareOfParentTotalPct: shareTotalDays > 0 ? Math.round((kidDates.length / shareTotalDays) * 100) : null,
         lastDate: lastDate,
         firstDate: firstDate,
         daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
         avgGapDays: averageGapDays(kidDates),
-        avgMood: moodCount > 0 ? moodSum / moodCount : null,
-        moodCount: moodCount
+        mood: compareDays(moodDays)
       };
     });
+    // Only among themselves: the days are all days with the habit, so what the habit does is on both sides.
+    markClear(children.map(function (c) { return c.mood; }));
 
     var allEntries = [];
     for (var hi = allHistDates.length - 1; hi >= 0; hi--) {
