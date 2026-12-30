@@ -112,6 +112,7 @@
             btnCls += ' grid-mark-dot';
           }
           if (detText) btnCls += ' has-detail';
+          if (state.restoredFlash && state.restoredFlash.date === d && state.restoredFlash.itemId === item.item_id) btnCls += ' just-restored';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
           var hasCellDetails = !item.parent_id && (

@@ -227,8 +227,9 @@
           var isOff = value === 0 && Analytics.isPaused(h, d);
           var hasDet = value > 0 && (Boolean(state.detailMap[d] && state.detailMap[d][h.item_id]) ||
             kids.some(function (k) { return habitValue(k.item_id, d) > 0; }));
+          var isRestored = Boolean(state.restoredFlash && state.restoredFlash.date === d && state.restoredFlash.itemId === h.item_id);
           return (
-            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + (isRestored ? ' just-restored' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
             esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +

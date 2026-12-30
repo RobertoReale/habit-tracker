@@ -112,7 +112,24 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!isModalOpen()) return;
+      if (!isModalOpen()) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !state.loading && !state.picker && !state.phoneStep && !state.tour) {
+          var activeEl = document.activeElement;
+          var inText = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'TEXTAREA' ||
+            (activeEl.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset)$/i.test(activeEl.type)));
+          if (!inText) {
+            var key = String(e.key || '').toLowerCase();
+            if (key === 'z' && !e.shiftKey && state.undoStack.length > 0) {
+              e.preventDefault();
+              undoLast();
+            } else if (((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)) && state.redoStack.length > 0) {
+              e.preventDefault();
+              redoLast();
+            }
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         if (state.promptDialog) resolveDialog(false);
         else closeModal();
@@ -193,13 +210,20 @@
         return;
       }
       if (isMetric) {
+        var mId = el.getAttribute('data-metric-id');
         var patch = {};
-        patch[el.getAttribute('data-metric-id')] = Analytics.numberToLog(val);
-        setLogValues(ymd, patch, null, true);
+        patch[mId] = Analytics.numberToLog(val);
+        withUndo(ymd, { kind: 'item', itemId: mId }, function () {
+          setLogValues(ymd, patch, null, true);
+        });
       } else if (el.id === 'sleep-input') {
-        setCoreFields(ymd, { sleep_hours: val, sleep_source: 'manual' }, true);
+        withUndo(ymd, { kind: 'sleep' }, function () {
+          setCoreFields(ymd, { sleep_hours: val, sleep_source: 'manual' }, true);
+        });
       } else {
-        setCoreFields(ymd, { screen_hours: val }, true);
+        withUndo(ymd, { kind: 'screen', itemId: 'met_screen' }, function () {
+          setCoreFields(ymd, { screen_hours: val }, true);
+        });
       }
       // No render(): this event fires while another button is already being tapped, and
       // replacing the HTML at that moment would lose the tap.
@@ -451,6 +475,7 @@
         if (existing) {
           ready = changeInputType([existing], type).then(function (ok) {
             if (!ok) return false;
+            if (existing.block !== block || existing.input_type !== type) clearUndoForItems([existing.item_id]);
             existing.name = name;
             if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
             if (existing.block !== block) existing.order = newItem(block, name).order;

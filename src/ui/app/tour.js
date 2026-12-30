@@ -21,6 +21,7 @@
   }
 
   function startTour(step) {
+    clearUndoHistory();
     state.picker = null;
     state.welcome = false;
     state.tour = { step: 0 };

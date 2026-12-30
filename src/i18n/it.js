@@ -1033,7 +1033,18 @@
     'Needs 1 more day with it (min {min})': 'Serve ancora 1 giorno con (min {min})',
     'Needs {n} more days with it (min {min})': 'Servono altri {n} giorni con (min {min})',
     'Needs 1 more day without it (min {min})': 'Serve ancora 1 giorno senza (min {min})',
-    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})'
+    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})',
+
+    /* Session Undo / Redo */
+    'empty': 'vuoto',
+    'Redo': 'Ripeti',
+    'Undo last change': 'Annulla l’ultima modifica',
+    'Undo: {what}': 'Annulla: {what}',
+    'Restored: {what}': 'Ripristinato: {what}',
+    'Reapplied: {what}': 'Riapplicato: {what}',
+    'No symptoms': 'Nessun sintomo',
+    '1 habit updated': '1 abitudine aggiornata',
+    '{n} habits updated': '{n} abitudini aggiornate'
   };
 
   root.TrackerItalian = TEXTS;

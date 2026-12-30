@@ -1838,6 +1838,7 @@ a {
   .mobile-nav,
   .app-main,
   .tour-card,
+  .undo-toast-root,
   .modal-backdrop {
     display: none !important;
   }
@@ -2243,7 +2244,9 @@ a {
 /* Item picker */
 body.picking .desktop-nav,
 body.picking .mobile-nav,
-body.picking [data-nav="settings"] {
+body.picking [data-nav="settings"],
+body.picking #undo-btn,
+body.picking .undo-toast-root {
   display: none;
 }
 
@@ -4624,5 +4627,83 @@ button.habit-name:hover i {
 @media (pointer: coarse) {
   .pulse-btn {
     min-height: 44px;
+  }
+}
+
+/* Session Undo / Redo toast & cell highlight */
+.undo-toast-root {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 48;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .undo-toast-root {
+    bottom: 20px;
+  }
+}
+
+.undo-toast {
+  pointer-events: auto;
+  max-width: min(540px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--accent-border);
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--text);
+  animation: undo-toast-in 0.16s ease-out;
+}
+
+.undo-toast-text {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.undo-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@keyframes undo-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.day-cell.just-restored > span,
+.grid-cell-btn.just-restored {
+  animation: undo-cell-pulse 1.1s ease-out;
+}
+
+@keyframes undo-cell-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent); }
+  30% { box-shadow: 0 0 0 3px var(--accent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast {
+    animation: none;
+  }
+  .day-cell.just-restored > span,
+  .grid-cell-btn.just-restored {
+    animation: none;
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 }

@@ -113,6 +113,7 @@
     var days = daysLogged(item);
     function finishDelete() {
       var ids = withDetails(item);
+      clearUndoForItems(ids);
       var byDate = {};
       state.dailyLog.forEach(function (row) {
         if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;

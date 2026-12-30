@@ -1852,6 +1852,7 @@ a {
   .mobile-nav,
   .app-main,
   .tour-card,
+  .undo-toast-root,
   .modal-backdrop {
     display: none !important;
   }
@@ -2257,7 +2258,9 @@ a {
 /* Item picker */
 body.picking .desktop-nav,
 body.picking .mobile-nav,
-body.picking [data-nav="settings"] {
+body.picking [data-nav="settings"],
+body.picking #undo-btn,
+body.picking .undo-toast-root {
   display: none;
 }
 
@@ -4641,6 +4644,84 @@ button.habit-name:hover i {
   }
 }
 
+/* Session Undo / Redo toast & cell highlight */
+.undo-toast-root {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  z-index: 48;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .undo-toast-root {
+    bottom: 20px;
+  }
+}
+
+.undo-toast {
+  pointer-events: auto;
+  max-width: min(540px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--accent-border);
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--text);
+  animation: undo-toast-in 0.16s ease-out;
+}
+
+.undo-toast-text {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.undo-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@keyframes undo-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.day-cell.just-restored > span,
+.grid-cell-btn.just-restored {
+  animation: undo-cell-pulse 1.1s ease-out;
+}
+
+@keyframes undo-cell-pulse {
+  0% { box-shadow: 0 0 0 0 var(--accent); }
+  30% { box-shadow: 0 0 0 3px var(--accent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast {
+    animation: none;
+  }
+  .day-cell.just-restored > span,
+  .grid-cell-btn.just-restored {
+    animation: none;
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -4660,6 +4741,9 @@ button.habit-name:hover i {
 
       <div class="header-actions">
         <button type="button" id="sync-status-btn" class="sync-badge saved" hidden></button>
+        <button type="button" id="undo-btn" class="icon-btn" data-action="undo-change" data-tr-label="Undo last change" aria-label="Undo last change" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        </button>
         <button type="button" class="icon-btn" data-nav="settings" data-tr-label="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
@@ -4672,6 +4756,7 @@ button.habit-name:hover i {
   </main>
 
   <div id="print-report-area" aria-hidden="true"></div>
+  <div id="undo-toast-root" class="undo-toast-root" aria-live="polite"></div>
   <div id="modal-root"></div>
   <div id="dialog-root"></div>
   <div id="tour-root"></div>
@@ -5748,7 +5833,18 @@ globalThis.TRACKER_SYNC = true;
     'Needs 1 more day with it (min {min})': 'Serve ancora 1 giorno con (min {min})',
     'Needs {n} more days with it (min {min})': 'Servono altri {n} giorni con (min {min})',
     'Needs 1 more day without it (min {min})': 'Serve ancora 1 giorno senza (min {min})',
-    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})'
+    'Needs {n} more days without it (min {min})': 'Servono altri {n} giorni senza (min {min})',
+
+    /* Session Undo / Redo */
+    'empty': 'vuoto',
+    'Redo': 'Ripeti',
+    'Undo last change': 'Annulla l’ultima modifica',
+    'Undo: {what}': 'Annulla: {what}',
+    'Restored: {what}': 'Ripristinato: {what}',
+    'Reapplied: {what}': 'Riapplicato: {what}',
+    'No symptoms': 'Nessun sintomo',
+    '1 habit updated': '1 abitudine aggiornata',
+    '{n} habits updated': '{n} abitudini aggiornate'
   };
 
   root.TrackerItalian = TEXTS;
@@ -14149,6 +14245,10 @@ globalThis.TRACKER_SYNC = true;
     pulseError: '',
     pulseSent: false,
     undo: null,
+    undoStack: [],
+    redoStack: [],
+    undoToast: null,
+    restoredFlash: null,
     remindAt: '21:00',
     checking: false,
     checkedAt: 0,
@@ -14800,6 +14900,501 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
+  /* ================= SESSION UNDO / REDO ================= */
+
+  var UNDO_MAX = 30;
+  var UNDO_CORE_FIELDS = ['mood', 'sleep_hours', 'sleep_source', 'screen_hours', 'no_symptoms_confirmed', 'symptom_time', 'symptom_context', 'auto'];
+  var undoSeq = 0;
+  var undoToastTimer = null;
+  var restoredFlashTimer = null;
+
+  function coreFieldValue(core, key) {
+    if (!core || core[key] === undefined || core[key] === null) {
+      if (key === 'no_symptoms_confirmed') return false;
+      if (key === 'sleep_source') return 'manual';
+      return '';
+    }
+    return key === 'no_symptoms_confirmed' ? Boolean(core[key]) : core[key];
+  }
+
+  function snapshotDay(ymd) {
+    var core = state.coreMap[ymd];
+    var coreSnap = {};
+    UNDO_CORE_FIELDS.forEach(function (k) {
+      coreSnap[k] = coreFieldValue(core, k);
+    });
+    var logSnap = {};
+    var dayLog = state.logMap[ymd] || {};
+    var dayDet = state.detailMap[ymd] || {};
+    Object.keys(dayLog).forEach(function (id) {
+      var val = Number(dayLog[id] || 0);
+      if (val !== 0) {
+        logSnap[id] = { value: val, detail: val > 0 ? String(dayDet[id] || '') : '' };
+      }
+    });
+    return { core: coreSnap, log: logSnap };
+  }
+
+  function diffDaySnapshots(before, after) {
+    var coreBefore = {};
+    var coreAfter = {};
+    UNDO_CORE_FIELDS.forEach(function (k) {
+      if (before.core[k] !== after.core[k]) {
+        coreBefore[k] = before.core[k];
+        coreAfter[k] = after.core[k];
+      }
+    });
+    var logBefore = {};
+    var logAfter = {};
+    var seen = {};
+    Object.keys(before.log).concat(Object.keys(after.log)).forEach(function (id) {
+      if (seen[id]) return;
+      seen[id] = true;
+      var b = before.log[id] || { value: 0, detail: '' };
+      var a = after.log[id] || { value: 0, detail: '' };
+      if (b.value !== a.value || b.detail !== a.detail) {
+        logBefore[id] = { value: b.value, detail: b.detail };
+        logAfter[id] = { value: a.value, detail: a.detail };
+      }
+    });
+    return {
+      hasChange: Object.keys(coreBefore).length > 0 || Object.keys(logBefore).length > 0,
+      coreBefore: coreBefore,
+      coreAfter: coreAfter,
+      logBefore: logBefore,
+      logAfter: logAfter
+    };
+  }
+
+  function formatUndoDate(ymd) {
+    if (!ymd || ymd === state.today) return '';
+    if (ymd === Analytics.addDays(state.today, -1)) return tr('Yesterday');
+    return formatShortDate(ymd);
+  }
+
+  function formatUndoTitle(name, ymd) {
+    var d = formatUndoDate(ymd);
+    return d ? name + ' · ' + d : name;
+  }
+
+  function formatItemUndoValue(item, val) {
+    var n = Number(val || 0);
+    if (!item) return n === 0 ? tr('empty') : String(n);
+    if (item.item_id === 'met_screen') {
+      if (!Analytics.hasValue(val)) return tr('empty');
+      if (item.input_type === 'boolean') return Number(val) > 0 ? tr('Yes') : tr('No');
+      return formatDuration(Number(val));
+    }
+    if (item.block === 'metrics' && item.input_type === 'number') {
+      var logged = Analytics.loggedNumber(n);
+      return logged === null ? tr('empty') : formatHoursValue(logged);
+    }
+    if (item.block === 'habits') {
+      if (item.parent_id) return n > 0 ? '✓' : tr('empty');
+      if (n === 0) return tr('empty');
+      if (n < 0) return '✗';
+      return isScale(item) ? String(n) : '✓';
+    }
+    if (item.block === 'symptoms') {
+      if (n <= 0) return tr('none');
+      if (item.input_type === 'scale_0_3') return tr(Seed.SCALE_0_3_LABELS.negative[n] || String(n));
+      if (item.input_type === 'scale_0_10') return n + '/10';
+      return '✓';
+    }
+    return n > 0 ? '✓' : tr('empty');
+  }
+
+  function describeUndoChange(ymd, opts, diff) {
+    var kind = opts.kind || 'item';
+    var title;
+    var b;
+    var a;
+    if (kind === 'fill') {
+      var count = Object.keys(diff.logAfter).length;
+      title = formatUndoTitle(trn(count, '1 habit updated', '{n} habits updated'), ymd);
+      return {
+        label: title,
+        undoneLabel: tr('Restored: {what}', { what: title }),
+        redoneLabel: tr('Reapplied: {what}', { what: title })
+      };
+    }
+    if (kind === 'calm') {
+      title = formatUndoTitle(tr('Symptoms'), ymd);
+      var label = diff.coreAfter.no_symptoms_confirmed ? formatUndoTitle(tr('No symptoms'), ymd) : title;
+      return {
+        label: label,
+        undoneLabel: tr('Restored: {what}', { what: title }),
+        redoneLabel: tr('Reapplied: {what}', { what: label })
+      };
+    }
+    if (kind === 'mood') {
+      title = formatUndoTitle(tr('Mood'), ymd);
+      b = Seed.MOOD_BY_VALUE[diff.coreBefore.mood] ? tr(Seed.MOOD_BY_VALUE[diff.coreBefore.mood].label) : tr('empty');
+      a = Seed.MOOD_BY_VALUE[diff.coreAfter.mood] ? tr(Seed.MOOD_BY_VALUE[diff.coreAfter.mood].label) : tr('empty');
+      return {
+        label: title + ': ' + b + ' → ' + a,
+        undoneLabel: tr('Restored: {what}', { what: title + ' → ' + b }),
+        redoneLabel: tr('Reapplied: {what}', { what: title + ' → ' + a })
+      };
+    }
+    if (kind === 'sleep') {
+      title = formatUndoTitle(tr('Sleep'), ymd);
+      b = Analytics.hasValue(diff.coreBefore.sleep_hours) ? formatDuration(diff.coreBefore.sleep_hours) : tr('empty');
+      a = Analytics.hasValue(diff.coreAfter.sleep_hours) ? formatDuration(diff.coreAfter.sleep_hours) : tr('empty');
+      return {
+        label: title + ': ' + b + ' → ' + a,
+        undoneLabel: tr('Restored: {what}', { what: title + ' → ' + b }),
+        redoneLabel: tr('Reapplied: {what}', { what: title + ' → ' + a })
+      };
+    }
+    if (kind === 'screen') {
+      var screenCfg = getItemById('met_screen');
+      title = formatUndoTitle(screenCfg ? screenCfg.name : tr('Screen time'), ymd);
+      b = formatItemUndoValue(screenCfg, diff.coreBefore.screen_hours);
+      a = formatItemUndoValue(screenCfg, diff.coreAfter.screen_hours);
+      return {
+        label: title + ': ' + b + ' → ' + a,
+        undoneLabel: tr('Restored: {what}', { what: title + ' → ' + b }),
+        redoneLabel: tr('Reapplied: {what}', { what: title + ' → ' + a })
+      };
+    }
+    if (kind === 'symptom-time') {
+      var symItem = getItemById(opts.itemId);
+      title = formatUndoTitle(symItem ? symItem.name : tr('Symptoms'), ymd);
+      b = opts.beforeTime ? timeLabel(opts.beforeTime) : tr('empty');
+      a = opts.afterTime ? timeLabel(opts.afterTime) : tr('empty');
+      return {
+        label: title + ': ' + b + ' → ' + a,
+        undoneLabel: tr('Restored: {what}', { what: title + ' → ' + b }),
+        redoneLabel: tr('Reapplied: {what}', { what: title + ' → ' + a })
+      };
+    }
+    var itemId = opts.itemId || Object.keys(diff.logAfter)[0] || '';
+    var item = getItemById(itemId);
+    title = formatUndoTitle(item ? item.name : tr('Item'), ymd);
+    var bSnap = diff.logBefore[itemId];
+    var aSnap = diff.logAfter[itemId];
+    var bVal = bSnap ? bSnap.value : 0;
+    var aVal = aSnap ? aSnap.value : 0;
+    if (bVal !== aVal) {
+      b = formatItemUndoValue(item, bVal);
+      a = formatItemUndoValue(item, aVal);
+      return {
+        label: title + ': ' + b + ' → ' + a,
+        undoneLabel: tr('Restored: {what}', { what: title + ' → ' + b }),
+        redoneLabel: tr('Reapplied: {what}', { what: title + ' → ' + a })
+      };
+    }
+    return {
+      label: title,
+      undoneLabel: tr('Restored: {what}', { what: title }),
+      redoneLabel: tr('Reapplied: {what}', { what: title })
+    };
+  }
+
+  /**
+   * Show the floating toast when a user overwrites/clears an existing value, touches a past day, or clears symptoms;
+   * quiet new ticks on today still go into the header Undo button without cluttering the screen.
+   */
+  function isImportantUndoChange(ymd, opts, diff) {
+    if (opts.suppressToast) return false;
+    if (opts.forceToast) return true;
+    if (ymd !== state.today) return true;
+    var logIds = Object.keys(diff.logBefore);
+    for (var i = 0; i < logIds.length; i++) {
+      var snap = diff.logBefore[logIds[i]];
+      if (snap.value !== 0 || snap.detail !== '') return true;
+    }
+    var coreKeys = Object.keys(diff.coreBefore);
+    for (var j = 0; j < coreKeys.length; j++) {
+      var k = coreKeys[j];
+      if (k === 'sleep_source' || k === 'auto') continue;
+      var v = diff.coreBefore[k];
+      if (typeof v === 'boolean' ? v : Analytics.hasValue(v)) return true;
+    }
+    return false;
+  }
+
+  function showUndoToast(toast, ms) {
+    if (undoToastTimer) clearTimeout(undoToastTimer);
+    state.undoToast = toast;
+    updateUndoUi();
+    undoToastTimer = setTimeout(function () {
+      undoToastTimer = null;
+      state.undoToast = null;
+      updateUndoUi();
+    }, ms || 6000);
+  }
+
+  function hideUndoToast() {
+    if (undoToastTimer) {
+      clearTimeout(undoToastTimer);
+      undoToastTimer = null;
+    }
+    if (!state.undoToast) return;
+    state.undoToast = null;
+    updateUndoUi();
+  }
+
+  function flashRestored(ymd, itemId) {
+    if (restoredFlashTimer) clearTimeout(restoredFlashTimer);
+    state.restoredFlash = itemId ? { date: ymd, itemId: itemId } : null;
+    if (!state.restoredFlash) return;
+    restoredFlashTimer = setTimeout(function () {
+      restoredFlashTimer = null;
+      state.restoredFlash = null;
+      Array.prototype.forEach.call(document.querySelectorAll('.just-restored'), function (el) {
+        el.classList.remove('just-restored');
+      });
+    }, 1200);
+  }
+
+  /** Wraps a discrete daily mutation so it can be cleanly undone and redone. */
+  function withUndo(ymd, opts, fn) {
+    var cfg = opts || {};
+    var before = snapshotDay(ymd);
+    var res = fn();
+    var after = snapshotDay(ymd);
+    var diff = diffDaySnapshots(before, after);
+    if (!diff.hasChange) return res;
+    var desc = describeUndoChange(ymd, cfg, diff);
+    var entry = {
+      id: ++undoSeq,
+      date: ymd,
+      itemId: cfg.itemId || '',
+      coreBefore: diff.coreBefore,
+      coreAfter: diff.coreAfter,
+      logBefore: diff.logBefore,
+      logAfter: diff.logAfter,
+      label: desc.label,
+      undoneLabel: desc.undoneLabel,
+      redoneLabel: desc.redoneLabel,
+      isFill: Boolean(cfg.isFill)
+    };
+    state.undoStack.push(entry);
+    if (state.undoStack.length > UNDO_MAX) state.undoStack.shift();
+    state.redoStack = [];
+    if (entry.isFill && state.undo) state.undo.entryId = entry.id;
+    if (isImportantUndoChange(ymd, cfg, diff)) {
+      showUndoToast({ kind: 'change', text: entry.label, entryId: entry.id }, 6000);
+    } else if (state.undoToast) {
+      hideUndoToast();
+    } else {
+      updateUndoUi();
+    }
+    return res;
+  }
+
+  /** Applies an exact core + log + detail snapshot to `ymd` without side effects or pushing to undoStack. */
+  function applyDaySnapshot(ymd, corePatch, logSnapshot) {
+    var nowIso = new Date().toISOString();
+    var coreOut = null;
+    if (corePatch && Object.keys(corePatch).length > 0) {
+      var rec = getOrCreateCore(ymd);
+      Object.assign(rec, corePatch, { updated_at: nowIso });
+      coreOut = corePatch;
+      if (corePatch.no_symptoms_confirmed === true) delete state.symptomsExpandedOverride[ymd];
+    }
+
+    var logOut = {};
+    var detailOut = {};
+    var hasLog = false;
+    var hasDetail = false;
+    var ids = Object.keys(logSnapshot || {});
+    if (ids.length > 0) {
+      if (!state.logMap[ymd]) state.logMap[ymd] = {};
+      for (var i = 0; i < ids.length; i++) {
+        var itemId = ids[i];
+        if (!getItemById(itemId)) continue;
+        var snap = logSnapshot[itemId];
+        var val = Number(snap.value || 0);
+        if (Number.isNaN(val)) val = 0;
+        var det = val > 0 ? String(snap.detail || '') : '';
+        logOut[itemId] = val;
+        hasLog = true;
+
+        if (val !== 0) {
+          state.logMap[ymd][itemId] = val;
+          var row = null;
+          for (var j = 0; j < state.dailyLog.length; j++) {
+            if (state.dailyLog[j].date === ymd && state.dailyLog[j].item_id === itemId) {
+              row = state.dailyLog[j];
+              break;
+            }
+          }
+          if (!row) {
+            row = { date: ymd, item_id: itemId, value: val, updated_at: nowIso };
+            state.dailyLog.push(row);
+          } else {
+            row.value = val;
+            row.updated_at = nowIso;
+          }
+          if (val > 0 && det.trim() !== '') {
+            row.detail = det;
+            if (!state.detailMap[ymd]) state.detailMap[ymd] = {};
+            state.detailMap[ymd][itemId] = det;
+            detailOut[itemId] = det;
+            hasDetail = true;
+          } else {
+            delete row.detail;
+            if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
+            if (val > 0) {
+              detailOut[itemId] = '';
+              hasDetail = true;
+            }
+          }
+        } else {
+          delete state.logMap[ymd][itemId];
+          if (state.detailMap[ymd]) delete state.detailMap[ymd][itemId];
+          state.dailyLog = state.dailyLog.filter(function (r) {
+            return !(r.date === ymd && r.item_id === itemId);
+          });
+        }
+      }
+    }
+
+    if (coreOut || hasLog || hasDetail) {
+      adapter.queueDayPatch(ymd, coreOut, hasLog ? logOut : null, hasDetail ? detailOut : null);
+      tellLogged();
+    }
+  }
+
+  function undoLast() {
+    if (!state.undoStack.length) return;
+    var entry = state.undoStack.pop();
+    state.redoStack.push(entry);
+    if (state.redoStack.length > UNDO_MAX) state.redoStack.shift();
+    if (state.undo && state.undo.entryId === entry.id) state.undo = null;
+    applyDaySnapshot(entry.date, entry.coreBefore, entry.logBefore);
+    flashRestored(entry.date, entry.itemId);
+    showUndoToast({
+      kind: 'undone',
+      text: entry.undoneLabel,
+      canUndoMore: state.undoStack.length > 0,
+      canRedo: true
+    }, 5000);
+    render();
+    if (state.cellEdit) renderModal();
+  }
+
+  function redoLast() {
+    if (!state.redoStack.length) return;
+    var entry = state.redoStack.pop();
+    state.undoStack.push(entry);
+    if (state.undoStack.length > UNDO_MAX) state.undoStack.shift();
+    applyDaySnapshot(entry.date, entry.coreAfter, entry.logAfter);
+    flashRestored(entry.date, entry.itemId);
+    showUndoToast({
+      kind: 'redone',
+      text: entry.redoneLabel,
+      canUndoMore: true,
+      canRedo: state.redoStack.length > 0
+    }, 4500);
+    render();
+    if (state.cellEdit) renderModal();
+  }
+
+  function undoFill() {
+    if (!state.undo) return;
+    var top = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
+    if (state.undo.entryId && top && top.id === state.undo.entryId) {
+      undoLast();
+      return;
+    }
+    var ymd = state.undo.date;
+    var cleared = {};
+    state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+    state.undo = null;
+    setLogValues(ymd, cleared, null);
+  }
+
+  function clearUndoHistory() {
+    state.undo = null;
+    state.undoStack = [];
+    state.redoStack = [];
+    state.restoredFlash = null;
+    if (restoredFlashTimer) {
+      clearTimeout(restoredFlashTimer);
+      restoredFlashTimer = null;
+    }
+    hideUndoToast();
+    updateUndoUi();
+  }
+
+  function clearUndoForItems(itemIds) {
+    if (!itemIds || !itemIds.length) return;
+    var hasRemoved = false;
+    function touches(entry) {
+      if (itemIds.indexOf(entry.itemId) !== -1) return true;
+      return itemIds.some(function (id) {
+        return Object.prototype.hasOwnProperty.call(entry.logBefore, id) ||
+          Object.prototype.hasOwnProperty.call(entry.logAfter, id);
+      });
+    }
+    state.undoStack = state.undoStack.filter(function (e) {
+      if (touches(e)) {
+        hasRemoved = true;
+        return false;
+      }
+      return true;
+    });
+    state.redoStack = state.redoStack.filter(function (e) { return !touches(e); });
+    if (hasRemoved && state.undoToast && state.undoToast.entryId) hideUndoToast();
+    updateUndoUi();
+  }
+
+  function updateUndoUi() {
+    var btn = document.getElementById('undo-btn');
+    var canUse = !state.loading && !state.picker && !state.phoneStep && !state.tour;
+    if (btn) {
+      var showBtn = canUse && state.undoStack.length > 0;
+      btn.hidden = !showBtn;
+      if (showBtn) {
+        var top = state.undoStack[state.undoStack.length - 1];
+        var label = tr('Undo: {what}', { what: top.label });
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+      }
+    }
+
+    var box = document.getElementById('undo-toast-root');
+    if (!box) return;
+    var t = state.undoToast;
+    var showToast = Boolean(t) && canUse && !isModalOpen();
+    if (!showToast) {
+      if (box.innerHTML !== '') box.innerHTML = '';
+      return;
+    }
+    var actions = '';
+    if (t.kind === 'change') {
+      actions =
+        '<button type="button" class="btn btn-sm btn-primary" data-action="undo-change">' + tr('Undo') + '</button>' +
+        '<button type="button" class="btn btn-sm" data-action="dismiss-undo" aria-label="' + tr('Close') + '">✕</button>';
+    } else {
+      actions =
+        (t.canUndoMore ? '<button type="button" class="btn btn-sm btn-primary" data-action="undo-change">' + tr('Undo') + '</button>' : '') +
+        (t.canRedo ? '<button type="button" class="btn btn-sm" data-action="redo-change">' + tr('Redo') + '</button>' : '') +
+        '<button type="button" class="btn btn-sm" data-action="dismiss-undo" aria-label="' + tr('Close') + '">✕</button>';
+    }
+    var html =
+      '<div class="undo-toast">' +
+      '<span class="undo-toast-text" role="status">' + esc(t.text) + '</span>' +
+      '<div class="undo-toast-actions">' + actions + '</div>' +
+      '</div>';
+    if (box.innerHTML === html) return;
+    var active = document.activeElement;
+    var wasInside = active && box.contains(active);
+    var prevAction = wasInside ? active.getAttribute('data-action') : '';
+    box.innerHTML = html;
+    if (wasInside) {
+      var target = (prevAction && box.querySelector('[data-action="' + CSS.escape(prevAction) + '"]')) ||
+        box.querySelector('[data-action="undo-change"]') ||
+        box.querySelector('[data-action="redo-change"]') ||
+        box.querySelector('[data-action="dismiss-undo"]');
+      if (target) target.focus({ preventScroll: true });
+    }
+  }
+
   /* ================= NEW VERSIONS ================= */
 
   var UPDATE_EVERY = 3600000;
@@ -15414,8 +16009,9 @@ globalThis.TRACKER_SYNC = true;
           var isOff = value === 0 && Analytics.isPaused(h, d);
           var hasDet = value > 0 && (Boolean(state.detailMap[d] && state.detailMap[d][h.item_id]) ||
             kids.some(function (k) { return habitValue(k.item_id, d) > 0; }));
+          var isRestored = Boolean(state.restoredFlash && state.restoredFlash.date === d && state.restoredFlash.itemId === h.item_id);
           return (
-            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
+            '<button type="button" class="day-cell' + (isOff ? ' off' : habitClass(h, value, d)) + (d === ymd ? ' selected' : '') + (hasDet ? ' has-detail' : '') + (isRestored ? ' just-restored' : '') + '" data-action="cycle-habit" data-id="' + esc(h.item_id) + '" data-date="' + d + '" aria-label="' +
             esc(h.name + ', ' + formatDisplayDate(d) + ': ' + (isOff ? tr('on pause') : habitAnswerText(h, value))) + '"><span>' + (isOff ? '–' : habitMark(h, value)) + '</span></button>'
           );
         }).join('') +
@@ -15833,6 +16429,7 @@ globalThis.TRACKER_SYNC = true;
             btnCls += ' grid-mark-dot';
           }
           if (detText) btnCls += ' has-detail';
+          if (state.restoredFlash && state.restoredFlash.date === d && state.restoredFlash.itemId === item.item_id) btnCls += ' just-restored';
 
           var tdCls = 'grid-cell' + (isWeekend ? ' weekend' : '') + (isTodayCol ? ' today-col' : '');
           var hasCellDetails = !item.parent_id && (
@@ -17823,6 +18420,7 @@ globalThis.TRACKER_SYNC = true;
     var days = daysLogged(item);
     function finishDelete() {
       var ids = withDetails(item);
+      clearUndoForItems(ids);
       var byDate = {};
       state.dailyLog.forEach(function (row) {
         if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
@@ -18054,6 +18652,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function startTour(step) {
+    clearUndoHistory();
     state.picker = null;
     state.welcome = false;
     state.tour = { step: 0 };
@@ -18512,6 +19111,7 @@ globalThis.TRACKER_SYNC = true;
     state.locking = null;
     state.feedback = null;
     renderModal();
+    updateUndoUi();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
     if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
@@ -18563,6 +19163,7 @@ globalThis.TRACKER_SYNC = true;
     var d = state.promptDialog;
     if (!d) {
       rootEl.innerHTML = '';
+      updateUndoUi();
       return;
     }
     var paragraphs = d.message.split(/\n\n+/).map(function (p) {
@@ -18580,6 +19181,7 @@ globalThis.TRACKER_SYNC = true;
       '</div></div></div>';
     var focusTarget = rootEl.querySelector(d.kind === 'confirm' && d.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-ok"]');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
+    updateUndoUi();
   }
 
   function resolveDialog(accepted) {
@@ -18636,7 +19238,7 @@ globalThis.TRACKER_SYNC = true;
         closeModal();
         state.phoneStep = false;
         state.remindAt = '21:00';
-        state.undo = null;
+        clearUndoHistory();
         state.autoEdit = {};
         state.expanded = {};
         state.focusSymptomId = '';
@@ -18860,14 +19462,18 @@ globalThis.TRACKER_SYNC = true;
     }
     closeModal();
     if (isScreen) {
-      setCoreFields(pick.date, { screen_hours: val });
+      withUndo(pick.date, { kind: 'screen', itemId: 'met_screen' }, function () {
+        setCoreFields(pick.date, { screen_hours: val });
+      });
     } else {
       var patch = {};
       patch[pick.id] = Analytics.numberToLog(val);
-      setLogValues(pick.date, patch, null);
-      if (detText !== null && val !== '' && Number(val) > 0) {
-        setLogDetail(pick.date, pick.id, detText);
-      }
+      withUndo(pick.date, { kind: 'item', itemId: pick.id }, function () {
+        setLogValues(pick.date, patch, null);
+        if (detText !== null && val !== '' && Number(val) > 0) {
+          setLogDetail(pick.date, pick.id, detText);
+        }
+      });
     }
   }
 
@@ -18920,6 +19526,7 @@ globalThis.TRACKER_SYNC = true;
         : tr('The values already logged ({days}) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { days: trn(days, '{n} day', '{n} days') });
       return showConfirm(rule).then(function (yes) {
         if (!yes) return false;
+        clearUndoForItems(items.map(function (v) { return v.item_id; }));
         state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
         rebuildMaps();
         items.forEach(function (item) { item.input_type = newType; });
@@ -18934,6 +19541,7 @@ globalThis.TRACKER_SYNC = true;
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
     if (!rootEl.firstChild) state.modalFrom = focusSelector(document.activeElement);
+    updateUndoUi();
     if (state.restoring) {
       renderRestoreChoice(rootEl);
       return;
@@ -19607,6 +20215,7 @@ globalThis.TRACKER_SYNC = true;
   function renderContent() {
     renderNavState();
     updateSyncBadge();
+    updateUndoUi();
     var rootEl = document.getElementById('app-root');
     if (!rootEl) return;
 
@@ -19643,6 +20252,7 @@ globalThis.TRACKER_SYNC = true;
     if (tab === 'settings' && state.activeTab !== 'settings') state.previousTab = state.activeTab;
     state.activeTab = tab;
     state.itemQuery = '';
+    hideUndoToast();
     render();
     window.scrollTo(0, 0);
   }
@@ -19676,9 +20286,22 @@ globalThis.TRACKER_SYNC = true;
   function handleAction(action, el) {
     var ymd = state.selectedDate;
     // Looking into a menu changes nothing: “Undo” is still on the screen, and still works.
-    if (['undo-fill', 'item-menu', 'open-add-item', 'open-edit-item', 'pause-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
+    if (['undo-fill', 'undo-change', 'redo-change', 'dismiss-undo', 'item-menu', 'open-add-item', 'open-edit-item', 'pause-item', 'close-modal'].indexOf(action) === -1) state.undo = null;
     var core = state.coreMap[ymd] || {};
     var dayLog = state.logMap[ymd] || {};
+
+    if (action === 'undo-change') {
+      undoLast();
+      return;
+    }
+    if (action === 'redo-change') {
+      redoLast();
+      return;
+    }
+    if (action === 'dismiss-undo') {
+      hideUndoToast();
+      return;
+    }
 
     if (action === 'edit-auto') {
       state.autoEdit[ymd + ' ' + el.getAttribute('data-field')] = true;
@@ -19714,7 +20337,9 @@ globalThis.TRACKER_SYNC = true;
       var metricNext = Math.round(((metricNow || 0) + Number(el.getAttribute('data-delta'))) * 1000) / 1000;
       // Below zero there is only "no answer", unless there was none: then the first tap on − is the quick way to say zero.
       metricPatch[metricId] = Analytics.numberToLog(metricNext >= 0 ? metricNext : metricNow === 0 ? '' : 0);
-      setLogValues(ymd, metricPatch, null);
+      withUndo(ymd, { kind: 'item', itemId: metricId }, function () {
+        setLogValues(ymd, metricPatch, null);
+      });
     } else if (action === 'reload-data') {
       state.loading = true;
       state.loadError = '';
@@ -19746,21 +20371,31 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'set-mood') {
       var mv = Number(el.getAttribute('data-mood'));
       var nextMood = Number(core.mood) === mv ? '' : mv;
-      setCoreFields(ymd, { mood: nextMood });
+      withUndo(ymd, { kind: 'mood' }, function () {
+        setCoreFields(ymd, { mood: nextMood });
+      });
     } else if (action === 'set-sleep') {
       var sleepChip = Number(el.getAttribute('data-val'));
-      setSleep(ymd, Analytics.hasValue(core.sleep_hours) && Number(core.sleep_hours) === sleepChip ? '' : sleepChip);
+      withUndo(ymd, { kind: 'sleep' }, function () {
+        setSleep(ymd, Analytics.hasValue(core.sleep_hours) && Number(core.sleep_hours) === sleepChip ? '' : sleepChip);
+      });
     } else if (action === 'step-sleep') {
       var curS = Analytics.hasValue(core.sleep_hours) ? Number(core.sleep_hours) : 7;
       var nextS = Math.max(0, Math.min(24, Math.round((curS + Number(el.getAttribute('data-delta'))) * 4) / 4));
-      setSleep(ymd, nextS);
+      withUndo(ymd, { kind: 'sleep' }, function () {
+        setSleep(ymd, nextS);
+      });
     } else if (action === 'set-screen') {
       var screenChip = Number(el.getAttribute('data-val'));
-      setCoreFields(ymd, { screen_hours: Analytics.hasValue(core.screen_hours) && Number(core.screen_hours) === screenChip ? '' : screenChip });
+      withUndo(ymd, { kind: 'screen', itemId: 'met_screen' }, function () {
+        setCoreFields(ymd, { screen_hours: Analytics.hasValue(core.screen_hours) && Number(core.screen_hours) === screenChip ? '' : screenChip });
+      });
     } else if (action === 'step-screen') {
       var curY = Analytics.hasValue(core.screen_hours) ? Number(core.screen_hours) : 0;
       var nextY = Math.max(0, Math.min(24, Math.round((curY + Number(el.getAttribute('data-delta'))) * 4) / 4));
-      setCoreFields(ymd, { screen_hours: nextY });
+      withUndo(ymd, { kind: 'screen', itemId: 'met_screen' }, function () {
+        setCoreFields(ymd, { screen_hours: nextY });
+      });
 
     } else if (action === 'toggle-item') {
       var itemId = el.getAttribute('data-id');
@@ -19783,7 +20418,9 @@ globalThis.TRACKER_SYNC = true;
       }
       var extraCore = cfg && cfg.block === 'symptoms' && nextVal > 0 ? { no_symptoms_confirmed: false } : null;
       if (extraCore) state.symptomsExpandedOverride[ymd] = true;
-      setLogValues(ymd, patch, extraCore);
+      withUndo(ymd, { kind: 'item', itemId: itemId }, function () {
+        setLogValues(ymd, patch, extraCore);
+      });
     } else if (action === 'cycle-habit') {
       var cycleDate = el.getAttribute('data-date');
       var cycleItem = getItemById(el.getAttribute('data-id'));
@@ -19804,24 +20441,28 @@ globalThis.TRACKER_SYNC = true;
         share('tipDone', true);
         adapter.savePrefs(prefs);
       }
-      setLogValues(cycleDate, cyclePatch, null);
+      withUndo(cycleDate, { kind: 'item', itemId: cycleItem.item_id }, function () {
+        setLogValues(cycleDate, cyclePatch, null);
+      });
     } else if (action === 'fill-no' || action === 'fill-yes') {
       var fill = {};
       Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).forEach(function (h) {
         if (habitValue(h.item_id, ymd) === 0 && !Analytics.isPaused(h, ymd) && (action === 'fill-no' || canFill(h))) fill[h.item_id] = action === 'fill-no' || Analytics.isAvoid(h) ? -1 : 1;
       });
-      state.undo = { date: ymd, ids: Object.keys(fill) };
-      if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
-        prefs.tipDone = true;
-        share('tipDone', true);
-        adapter.savePrefs(prefs);
+      var fillIds = Object.keys(fill);
+      if (fillIds.length > 0) {
+        state.undo = { date: ymd, ids: fillIds };
+        if (!prefs.tipDone && !state.demo) { // whoever logs this way may never tap a box
+          prefs.tipDone = true;
+          share('tipDone', true);
+          adapter.savePrefs(prefs);
+        }
+        withUndo(ymd, { kind: 'fill', isFill: true, suppressToast: true }, function () {
+          setLogValues(ymd, fill, null);
+        });
       }
-      setLogValues(ymd, fill, null);
     } else if (action === 'undo-fill') {
-      var cleared = {};
-      if (state.undo) state.undo.ids.forEach(function (id) { cleared[id] = 0; });
-      state.undo = null;
-      setLogValues(ymd, cleared, null);
+      undoFill();
     } else if (action === 'toggle-details') {
       prefs.moreOpen = !prefs.moreOpen;
       adapter.savePrefs(prefs);
@@ -19835,7 +20476,9 @@ globalThis.TRACKER_SYNC = true;
       if (sVal <= 0 && sCfg && !sCfg.parent_id) {
         Object.assign(sPatch, clearChildrenPatch(ymd, sId));
       }
-      setLogValues(ymd, sPatch, sCfg && sCfg.block === 'symptoms' && sVal > 0 ? { no_symptoms_confirmed: false } : null);
+      withUndo(ymd, { kind: 'item', itemId: sId }, function () {
+        setLogValues(ymd, sPatch, sCfg && sCfg.block === 'symptoms' && sVal > 0 ? { no_symptoms_confirmed: false } : null);
+      });
     } else if (action === 'toggle-subtheme') {
       var kId = el.getAttribute('data-id');
       var pId = el.getAttribute('data-parent');
@@ -19852,7 +20495,9 @@ globalThis.TRACKER_SYNC = true;
       if (kCur === 0 && Number(subLog[pId] || 0) <= 0) {
         subPatch[pId] = 1;
       }
-      setLogValues(subDate, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      withUndo(subDate, { kind: 'item', itemId: kId }, function () {
+        setLogValues(subDate, subPatch, kCur === 0 && pCfg && pCfg.block === 'symptoms' ? { no_symptoms_confirmed: false } : null);
+      });
       if (state.cellEdit) renderModal();
     } else if (action === 'quick-detail-open') {
       var qId = el.getAttribute('data-id');
@@ -19864,7 +20509,9 @@ globalThis.TRACKER_SYNC = true;
         if (qInput) qInput.focus();
       }
     } else if (action === 'all-calm-today' && core.no_symptoms_confirmed && symptomsOf(ymd).length === 0) {
-      setCoreFields(ymd, { no_symptoms_confirmed: false }); // tapped by mistake: tapped again it is taken back
+      withUndo(ymd, { kind: 'calm' }, function () {
+        setCoreFields(ymd, { no_symptoms_confirmed: false }); // tapped by mistake: tapped again it is taken back
+      });
     } else if (action === 'all-calm-today') {
       var calmPatch = {};
       state.configItems.forEach(function (v) {
@@ -19872,11 +20519,14 @@ globalThis.TRACKER_SYNC = true;
           calmPatch[v.item_id] = 0;
         }
       });
+      var clearedSyms = Object.keys(calmPatch).length > 0 || Boolean(core.symptom_time || core.symptom_context);
       delete state.symptomsExpandedOverride[ymd];
-      setLogValues(ymd, calmPatch, {
-        no_symptoms_confirmed: true,
-        symptom_time: '',
-        symptom_context: ''
+      withUndo(ymd, { kind: 'calm', forceToast: clearedSyms }, function () {
+        setLogValues(ymd, calmPatch, {
+          no_symptoms_confirmed: true,
+          symptom_time: '',
+          symptom_context: ''
+        });
       });
     } else if (action === 'expand-symptoms') {
       state.symptomsExpandedOverride[ymd] = true;
@@ -19884,9 +20534,12 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'set-symptom-time') {
       var mom = el.getAttribute('data-moment');
       var timedId = el.getAttribute('data-id');
-      setCoreFields(ymd, {
-        symptom_time: Analytics.withSymptomTime(core, timedId, Analytics.symptomTime(core, timedId) === mom ? '' : mom,
-          symptomsOf(ymd))
+      var beforeMom = Analytics.symptomTime(core, timedId);
+      var afterMom = beforeMom === mom ? '' : mom;
+      withUndo(ymd, { kind: 'symptom-time', itemId: timedId, beforeTime: beforeMom, afterTime: afterMom }, function () {
+        setCoreFields(ymd, {
+          symptom_time: Analytics.withSymptomTime(core, timedId, afterMom, symptomsOf(ymd))
+        });
       });
 
     } else if (action === 'grid-shift-month') {
@@ -19912,7 +20565,9 @@ globalThis.TRACKER_SYNC = true;
         if (state.quickDetailFor === cEdit.id) state.quickDetailFor = '';
       }
       if (cNext > 0 && cItem.block === 'symptoms') state.symptomsExpandedOverride[cEdit.date] = true;
-      setLogValues(cEdit.date, cPatch, cItem.block === 'symptoms' && cNext > 0 ? { no_symptoms_confirmed: false } : null);
+      withUndo(cEdit.date, { kind: 'item', itemId: cEdit.id }, function () {
+        setLogValues(cEdit.date, cPatch, cItem.block === 'symptoms' && cNext > 0 ? { no_symptoms_confirmed: false } : null);
+      });
       renderModal();
     } else if (action === 'step-grid-number') {
       var numPick = state.numberPick;
@@ -19951,11 +20606,15 @@ globalThis.TRACKER_SYNC = true;
       if (!clrPick) return;
       closeModal();
       if (clrPick.id === 'met_screen') {
-        setCoreFields(clrPick.date, { screen_hours: '' });
+        withUndo(clrPick.date, { kind: 'screen', itemId: 'met_screen' }, function () {
+          setCoreFields(clrPick.date, { screen_hours: '' });
+        });
       } else {
         var clrPatch = {};
         clrPatch[clrPick.id] = 0;
-        setLogValues(clrPick.date, clrPatch, null);
+        withUndo(clrPick.date, { kind: 'item', itemId: clrPick.id }, function () {
+          setLogValues(clrPick.date, clrPatch, null);
+        });
       }
     } else if (action === 'grid-toggle' && usesPad(getItemById(el.getAttribute('data-id')))) {
       openScalePad(el.getAttribute('data-id'), el.getAttribute('data-date'));
@@ -19966,7 +20625,9 @@ globalThis.TRACKER_SYNC = true;
       var gCfg = getItemById(gid);
       if (!pad && gid === 'met_screen') {
         var curScreen = Number((state.coreMap[gd] && state.coreMap[gd].screen_hours) || 0);
-        setCoreFields(gd, { screen_hours: curScreen > 0 ? '' : 1 });
+        withUndo(gd, { kind: 'screen', itemId: 'met_screen' }, function () {
+          setCoreFields(gd, { screen_hours: curScreen > 0 ? '' : 1 });
+        });
         return;
       }
       var gCur = Number((state.logMap[gd] && state.logMap[gd][gid]) || 0);
@@ -19990,7 +20651,9 @@ globalThis.TRACKER_SYNC = true;
       if (gNext <= 0 && gCfg && !gCfg.parent_id) {
         Object.assign(gPatch, clearChildrenPatch(gd, gid));
       }
-      setLogValues(gd, gPatch, gCfg && gCfg.block === 'symptoms' && gNext > 0 ? { no_symptoms_confirmed: false } : null);
+      withUndo(gd, { kind: 'item', itemId: gid }, function () {
+        setLogValues(gd, gPatch, gCfg && gCfg.block === 'symptoms' && gNext > 0 ? { no_symptoms_confirmed: false } : null);
+      });
     } else if (action === 'stats-subtab') {
       state.statsSubtab = el.getAttribute('data-subtab');
       render();
@@ -20106,7 +20769,9 @@ globalThis.TRACKER_SYNC = true;
       answer[ansId] = ansVal;
       if (ansVal <= 0) Object.assign(answer, clearChildrenPatch(ymd, ansId));
       closeModal();
-      setLogValues(ymd, answer, null);
+      withUndo(ymd, { kind: 'item', itemId: ansId }, function () {
+        setLogValues(ymd, answer, null);
+      });
     } else if (action === 'item-menu') {
       state.itemMenu = el.getAttribute('data-id');
       renderModal();
@@ -20253,6 +20918,7 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'tour-end') {
       endTour();
     } else if (action === 'load-demo') {
+      clearUndoHistory();
       state.picker = null;
       state.tour = null;
       delete prefs.tourStep;
@@ -20275,7 +20941,10 @@ globalThis.TRACKER_SYNC = true;
       finishRestore(action === 'restore-merge');
     } else if (action === 'restore-list') {
       showConfirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.')).then(function (yes) {
-        if (yes) restoreInitialList();
+        if (yes) {
+          clearUndoHistory();
+          restoreInitialList();
+        }
       });
     } else if (action === 'stop-demo') {
       if (state.tour) endTour();
@@ -20301,6 +20970,7 @@ globalThis.TRACKER_SYNC = true;
         .then(function (yes) {
           if (!yes) return;
           replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
+            clearUndoHistory();
             reloadFrom(adapter.resetLocalData());
             tellLogged();
           }).catch(notDeleted);
@@ -20425,7 +21095,24 @@ globalThis.TRACKER_SYNC = true;
     });
 
     document.addEventListener('keydown', function (e) {
-      if (!isModalOpen()) return;
+      if (!isModalOpen()) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !state.loading && !state.picker && !state.phoneStep && !state.tour) {
+          var activeEl = document.activeElement;
+          var inText = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'TEXTAREA' ||
+            (activeEl.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset)$/i.test(activeEl.type)));
+          if (!inText) {
+            var key = String(e.key || '').toLowerCase();
+            if (key === 'z' && !e.shiftKey && state.undoStack.length > 0) {
+              e.preventDefault();
+              undoLast();
+            } else if (((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)) && state.redoStack.length > 0) {
+              e.preventDefault();
+              redoLast();
+            }
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         if (state.promptDialog) resolveDialog(false);
         else closeModal();
@@ -20506,13 +21193,20 @@ globalThis.TRACKER_SYNC = true;
         return;
       }
       if (isMetric) {
+        var mId = el.getAttribute('data-metric-id');
         var patch = {};
-        patch[el.getAttribute('data-metric-id')] = Analytics.numberToLog(val);
-        setLogValues(ymd, patch, null, true);
+        patch[mId] = Analytics.numberToLog(val);
+        withUndo(ymd, { kind: 'item', itemId: mId }, function () {
+          setLogValues(ymd, patch, null, true);
+        });
       } else if (el.id === 'sleep-input') {
-        setCoreFields(ymd, { sleep_hours: val, sleep_source: 'manual' }, true);
+        withUndo(ymd, { kind: 'sleep' }, function () {
+          setCoreFields(ymd, { sleep_hours: val, sleep_source: 'manual' }, true);
+        });
       } else {
-        setCoreFields(ymd, { screen_hours: val }, true);
+        withUndo(ymd, { kind: 'screen', itemId: 'met_screen' }, function () {
+          setCoreFields(ymd, { screen_hours: val }, true);
+        });
       }
       // No render(): this event fires while another button is already being tapped, and
       // replacing the HTML at that moment would lose the tap.
@@ -20764,6 +21458,7 @@ globalThis.TRACKER_SYNC = true;
         if (existing) {
           ready = changeInputType([existing], type).then(function (ok) {
             if (!ok) return false;
+            if (existing.block !== block || existing.input_type !== type) clearUndoForItems([existing.item_id]);
             existing.name = name;
             if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
             if (existing.block !== block) existing.order = newItem(block, name).order;
@@ -20801,6 +21496,7 @@ globalThis.TRACKER_SYNC = true;
 
   function leaveDemo() {
     if (!state.demo) return;
+    clearUndoHistory();
     delete prefs.tourStep;
     adapter.savePrefs(prefs);
     reloadFrom(adapter.stopDemo());
@@ -20907,6 +21603,7 @@ globalThis.TRACKER_SYNC = true;
   /** `isCopy`: what is here is now the same as the file. */
   function putBackup(backup, isCopy) {
     return adapter.importBackup(backup).then(function (data) {
+      clearUndoHistory();
       state.picker = null;
       prefs.setupDone = true;
       reloadFrom(data);
@@ -20965,7 +21662,10 @@ globalThis.TRACKER_SYNC = true;
       return showConfirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
           (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))
         .then(function (yes) {
-          if (yes) reloadFrom(adapter.importSleepEntries(entries));
+          if (yes) {
+            clearUndoHistory();
+            reloadFrom(adapter.importSleepEntries(entries));
+          }
         });
     }).catch(function (err) {
       showAlert(tr('Import failed:') + ' ' + tr(err.message));
@@ -21024,6 +21724,7 @@ globalThis.TRACKER_SYNC = true;
             localizeItems(state.configItems);
             adapter.saveConfigItems(state.configItems);
           }
+          clearUndoHistory();
           reloadFrom(adapter.queueAutoValues(summary.toQueue));
         });
     }).catch(function (err) {
@@ -21055,6 +21756,7 @@ globalThis.TRACKER_SYNC = true;
           if (!yes) return;
           var byDate = {};
           parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
+          clearUndoHistory();
           reloadFrom(adapter.queueAutoValues(byDate));
         });
     }).catch(function (err) {

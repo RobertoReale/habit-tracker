@@ -91,6 +91,7 @@
     state.locking = null;
     state.feedback = null;
     renderModal();
+    updateUndoUi();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
     if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
@@ -142,6 +143,7 @@
     var d = state.promptDialog;
     if (!d) {
       rootEl.innerHTML = '';
+      updateUndoUi();
       return;
     }
     var paragraphs = d.message.split(/\n\n+/).map(function (p) {
@@ -159,6 +161,7 @@
       '</div></div></div>';
     var focusTarget = rootEl.querySelector(d.kind === 'confirm' && d.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-ok"]');
     if (focusTarget) focusTarget.focus({ preventScroll: true });
+    updateUndoUi();
   }
 
   function resolveDialog(accepted) {
@@ -215,7 +218,7 @@
         closeModal();
         state.phoneStep = false;
         state.remindAt = '21:00';
-        state.undo = null;
+        clearUndoHistory();
         state.autoEdit = {};
         state.expanded = {};
         state.focusSymptomId = '';
@@ -439,14 +442,18 @@
     }
     closeModal();
     if (isScreen) {
-      setCoreFields(pick.date, { screen_hours: val });
+      withUndo(pick.date, { kind: 'screen', itemId: 'met_screen' }, function () {
+        setCoreFields(pick.date, { screen_hours: val });
+      });
     } else {
       var patch = {};
       patch[pick.id] = Analytics.numberToLog(val);
-      setLogValues(pick.date, patch, null);
-      if (detText !== null && val !== '' && Number(val) > 0) {
-        setLogDetail(pick.date, pick.id, detText);
-      }
+      withUndo(pick.date, { kind: 'item', itemId: pick.id }, function () {
+        setLogValues(pick.date, patch, null);
+        if (detText !== null && val !== '' && Number(val) > 0) {
+          setLogDetail(pick.date, pick.id, detText);
+        }
+      });
     }
   }
 
@@ -499,6 +506,7 @@
         : tr('The values already logged ({days}) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { days: trn(days, '{n} day', '{n} days') });
       return showConfirm(rule).then(function (yes) {
         if (!yes) return false;
+        clearUndoForItems(items.map(function (v) { return v.item_id; }));
         state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
         rebuildMaps();
         items.forEach(function (item) { item.input_type = newType; });
@@ -513,6 +521,7 @@
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
     if (!rootEl.firstChild) state.modalFrom = focusSelector(document.activeElement);
+    updateUndoUi();
     if (state.restoring) {
       renderRestoreChoice(rootEl);
       return;

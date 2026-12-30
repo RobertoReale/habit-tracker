@@ -1,5 +1,6 @@
   function leaveDemo() {
     if (!state.demo) return;
+    clearUndoHistory();
     delete prefs.tourStep;
     adapter.savePrefs(prefs);
     reloadFrom(adapter.stopDemo());
@@ -106,6 +107,7 @@
   /** `isCopy`: what is here is now the same as the file. */
   function putBackup(backup, isCopy) {
     return adapter.importBackup(backup).then(function (data) {
+      clearUndoHistory();
       state.picker = null;
       prefs.setupDone = true;
       reloadFrom(data);
@@ -164,7 +166,10 @@
       return showConfirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
           (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))
         .then(function (yes) {
-          if (yes) reloadFrom(adapter.importSleepEntries(entries));
+          if (yes) {
+            clearUndoHistory();
+            reloadFrom(adapter.importSleepEntries(entries));
+          }
         });
     }).catch(function (err) {
       showAlert(tr('Import failed:') + ' ' + tr(err.message));
@@ -223,6 +228,7 @@
             localizeItems(state.configItems);
             adapter.saveConfigItems(state.configItems);
           }
+          clearUndoHistory();
           reloadFrom(adapter.queueAutoValues(summary.toQueue));
         });
     }).catch(function (err) {
@@ -254,6 +260,7 @@
           if (!yes) return;
           var byDate = {};
           parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
+          clearUndoHistory();
           reloadFrom(adapter.queueAutoValues(byDate));
         });
     }).catch(function (err) {
