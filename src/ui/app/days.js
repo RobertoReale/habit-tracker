@@ -53,7 +53,22 @@
     if (!skipRender) render();
   }
 
-  function setLogValues(ymd, logPatch, extraCorePatch, skipRender) {
+  /**
+   * The same changes, which also delete the options left behind on that day (see dropLeftovers of analytics.js): they are
+   * not shown, so they must not come back by themselves with the habit they belong to.
+   */
+  function withoutLeftovers(ymd, logPatch) {
+    var out = Object.assign({}, logPatch);
+    state.dailyLog.forEach(function (l) {
+      if (l.date !== ymd || out[l.item_id] !== undefined || Number((state.logMap[ymd] || {})[l.item_id])) return;
+      var item = getItemById(l.item_id);
+      if (item && item.parent_id && logPatch[item.parent_id] !== undefined) out[l.item_id] = 0;
+    });
+    return out;
+  }
+
+  function setLogValues(ymd, changes, extraCorePatch, skipRender) {
+    var logPatch = withoutLeftovers(ymd, changes);
     if (!state.logMap[ymd]) state.logMap[ymd] = {};
     var keys = Object.keys(logPatch);
     var nowIso = new Date().toISOString();

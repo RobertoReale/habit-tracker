@@ -114,7 +114,7 @@
   }
 
   function rebuildMaps() {
-    var built = Analytics.buildMaps(state.dailyCore, state.dailyLog);
+    var built = Analytics.buildMaps(state.dailyCore, state.dailyLog, state.configItems);
     state.coreMap = built.coreMap;
     state.logMap = built.logMap;
     state.detailMap = built.detailMap;

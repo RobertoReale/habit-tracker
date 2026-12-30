@@ -312,10 +312,14 @@
         return;
       }
       if (!db.configItems.some(function (v) { return v.item_id === a.what; })) return; // deleted in the meantime
-      var isLater = function (l) { return l.date === a.day && l.item_id === a.what && l.updated_at > iso; };
+      // Without the habit its options go too, as with a tap in the page. One ticked later says that it was done after all.
+      var goes = {};
+      if (!(a.value > 0)) db.configItems.forEach(function (v) { if (v.parent_id === a.what) goes[v.item_id] = true; });
+      var isLater = function (l) { return l.date === a.day && (l.item_id === a.what || (goes[l.item_id] && l.value > 0)) && l.updated_at > iso; };
       if (db.dailyLog.some(isLater)) return;
       var prevDetail = '';
       db.dailyLog = db.dailyLog.filter(function (l) {
+        if (l.date === a.day && goes[l.item_id]) return false;
         if (l.date === a.day && l.item_id === a.what) {
           if (a.value > 0 && l.detail) prevDetail = l.detail;
           return false;

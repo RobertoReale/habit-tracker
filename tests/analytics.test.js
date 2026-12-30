@@ -1345,7 +1345,7 @@ test('Item details: named children under habits, recency, conditional share, tex
   );
   assert.equal(merged.dailyLog.find(function (l) { return l.date === '2026-12-28' && l.item_id === 'hab_friends'; }).detail, 'Quick chat');
 
-  // Conditional share stays bounded in [0, 100] even if an imported backup has a child tick without its parent.
+  // A child tick without its parent, as an imported backup may have, is not a time it was chosen.
   var orphanMaps = analytics.buildMaps(core, [
     { date: '2026-12-28', item_id: 'hab_friends', value: 1 },
     { date: '2026-12-28', item_id: 'hab_f1', value: 1 },
@@ -1353,6 +1353,8 @@ test('Item details: named children under habits, recency, conditional share, tex
   ]);
   var orphanRep = analytics.computeItemDetailsReport('hab_friends', period, ref, items, orphanMaps.coreMap, orphanMaps.logMap, orphanMaps.detailMap, false);
   var orphanAlex = orphanRep.children.find(function (c) { return c.item_id === 'hab_f1'; });
+  assert.deepEqual([orphanAlex.totalCount, orphanAlex.periodCount, orphanAlex.lastDate], [1, 1, '2026-12-28']);
+  assert.deepEqual(orphanRep.allEntries.map(function (e) { return e.date; }), ['2026-12-28']);
   assert.equal(orphanAlex.shareOfParentPct, 100);
   assert.equal(orphanAlex.shareOfParentTotalPct, 100);
 });

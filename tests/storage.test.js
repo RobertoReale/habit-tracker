@@ -394,6 +394,33 @@ test('The answers given in the notification go among the days at the time they w
   assert.equal(ctx.TrackerStorage.applyAnswers(plain(localChanged), widgetMood, seen).dailyCore[0].mood, 1);
 });
 
+test('An answer that takes a habit away takes its options and its text too, as a tap in the page does', function () {
+  var ctx = { TrackerAuto: Auto };
+  vm.createContext(ctx);
+  SOURCES.forEach(function (src) { vm.runInContext(src, ctx); });
+  var day = '2026-05-02';
+  var before = '2026-05-02T10:00:00.000Z';
+  var db = {
+    configItems: [{ item_id: 'ex' }, { item_id: 'run', parent_id: 'ex' }, { item_id: 'other' }],
+    dailyCore: [],
+    dailyLog: [
+      { date: day, item_id: 'ex', value: 1, detail: 'In the park', updated_at: before }, { date: day, item_id: 'run', value: 1, updated_at: before },
+      { date: day, item_id: 'other', value: 1, updated_at: before }, { date: '2026-05-01', item_id: 'run', value: 1, updated_at: before }
+    ]
+  };
+  function after(value, change) {
+    var from = plain(db);
+    if (change) change(from);
+    return plain(ctx.TrackerStorage.applyAnswers(from, [{ day: day, what: 'ex', value: value, time: Date.parse('2026-05-02T19:30:00.000Z') }])).dailyLog
+      .map(function (l) { return l.date.slice(-1) + ' ' + l.item_id + ' ' + l.value + (l.detail ? ' ' + l.detail : ''); }).sort();
+  }
+  assert.deepEqual(after(-1), ['1 run 1', '2 ex -1', '2 other 1']);
+  assert.deepEqual(after(0), ['1 run 1', '2 other 1']);
+  assert.deepEqual(after(1), ['1 run 1', '2 ex 1 In the park', '2 other 1', '2 run 1']);
+  // An option ticked after the answer says that the habit was done: the answer is the old one.
+  assert.deepEqual(after(-1, function (x) { x.dailyLog[1].updated_at = '2026-05-02T20:00:00.000Z'; }), ['1 run 1', '2 ex 1 In the park', '2 other 1', '2 run 1']);
+});
+
 test('Answers are kept by the app until they are saved', function () {
   var files = { tracker_local_db_v3: JSON.stringify(Pack.packDays({ configItems: [], dailyCore: [], dailyLog: [] })) };
   var full = true;

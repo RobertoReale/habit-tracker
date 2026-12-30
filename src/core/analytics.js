@@ -307,7 +307,32 @@
     return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1);
   }
 
-  function buildMaps(dailyCore, dailyLog) {
+  /** For each option that belongs to something in the list: option → its habit or symptom. */
+  function parentsOf(configItems) {
+    var isThere = {};
+    var parents = {};
+    (configItems || []).forEach(function (v) { isThere[v.item_id] = true; });
+    (configItems || []).forEach(function (v) { if (v.parent_id && isThere[v.parent_id]) parents[v.item_id] = v.parent_id; });
+    return parents;
+  }
+
+  /**
+   * An option means something only on a day with its habit or symptom. One left behind, when that changed on another
+   * device or in the widget, must not count, nor make the day look logged. What is saved stays as it is.
+   */
+  function dropLeftovers(configItems, logMap, detailMap) {
+    var parents = parentsOf(configItems);
+    Object.keys(logMap).forEach(function (d) {
+      Object.keys(logMap[d]).forEach(function (id) {
+        if (!parents[id] || Number(logMap[d][parents[id]]) > 0) return;
+        delete logMap[d][id];
+        if (detailMap[d]) delete detailMap[d][id];
+      });
+    });
+  }
+
+  /** The days by date. With `configItems`, without the options left behind: see dropLeftovers. */
+  function buildMaps(dailyCore, dailyLog, configItems) {
     var coreMap = {};
     var logMap = {};
     var detailMap = {};
@@ -335,6 +360,7 @@
           detailMap[l.date][l.item_id] = String(l.detail);
         }
       }
+      dropLeftovers(configItems, logMap, detailMap);
     } else if (dailyLog && typeof dailyLog === 'object') {
       logMap = dailyLog;
     }
@@ -914,22 +940,15 @@
     var children = kids.map(function (kid) {
       var kidDates = [];
       var periodCount = 0;
-      var periodWithParent = 0;
       var weekCount = 0;
-      var totalWithParent = 0;
       var moodSum = 0;
       var moodCount = 0;
 
       for (var i = 0; i < allHistDates.length; i++) {
         var d = allHistDates[i];
-        if (!(Number((logMap && logMap[d] && logMap[d][kid.item_id]) || 0) > 0)) continue;
+        if (!parentDone(d) || !(Number(logMap[d][kid.item_id]) > 0)) continue;
         kidDates.push(d);
-        var hasP = parentDone(d);
-        if (hasP) totalWithParent++;
-        if (periodSet[d]) {
-          periodCount++;
-          if (hasP) periodWithParent++;
-        }
+        if (periodSet[d]) periodCount++;
         if (weekSet[d]) weekCount++;
         var core = coreMap && coreMap[d];
         if (core && hasValue(core.mood)) {
@@ -951,8 +970,8 @@
         periodCount: periodCount,
         weekCount: weekCount,
         totalCount: kidDates.length,
-        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodWithParent / parentPeriodCount) * 100) : 0,
-        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((totalWithParent / parentTotalCount) * 100) : 0,
+        shareOfParentPct: parentPeriodCount > 0 ? Math.round((periodCount / parentPeriodCount) * 100) : 0,
+        shareOfParentTotalPct: parentTotalCount > 0 ? Math.round((kidDates.length / parentTotalCount) * 100) : 0,
         lastDate: lastDate,
         firstDate: firstDate,
         daysSince: lastDate ? dayNumber(ref) - dayNumber(lastDate) : null,
@@ -965,18 +984,17 @@
     var allEntries = [];
     for (var hi = allHistDates.length - 1; hi >= 0; hi--) {
       var hd = allHistDates[hi];
-      var pVal = Number((logMap && logMap[hd] && logMap[hd][itemId]) || 0);
-      var dayTags = kids.filter(function (k) {
-        return Number((logMap && logMap[hd] && logMap[hd][k.item_id]) || 0) > 0;
-      }).map(function (k) { return { item_id: k.item_id, name: k.name }; });
-      var det = pVal > 0 && detailMap && detailMap[hd] && detailMap[hd][itemId]
+      if (!parentDone(hd)) continue;
+      var dayTags = kids.filter(function (k) { return Number(logMap[hd][k.item_id]) > 0; })
+        .map(function (k) { return { item_id: k.item_id, name: k.name }; });
+      var det = detailMap && detailMap[hd] && detailMap[hd][itemId]
         ? String(detailMap[hd][itemId]).trim()
         : '';
       if (dayTags.length === 0 && !det) continue;
       var hCore = (coreMap && coreMap[hd]) || {};
       allEntries.push({
         date: hd,
-        value: pVal,
+        value: Number(logMap[hd][itemId]),
         mood: hasValue(hCore.mood) ? Number(hCore.mood) : null,
         tags: dayTags,
         detail: det,
@@ -3543,8 +3561,12 @@
     var log = mine.dailyLog.map(function (l) { return Object.assign({}, l); });
     var logByKey = {};
     log.forEach(function (l) { logByKey[l.date + '|' + l.item_id] = l; });
-    other.dailyLog.forEach(function (l) {
+    // The options last: they come only to the days on which, in the end, their habit or symptom is there.
+    var parents = parentsOf(config);
+    var isOption = function (l) { return Boolean(parents[l.item_id]); };
+    other.dailyLog.filter(function (l) { return !isOption(l); }).concat(other.dailyLog.filter(isOption)).forEach(function (l) {
       var existing = logByKey[l.date + '|' + l.item_id];
+      if (isOption(l) && !((logByKey[l.date + '|' + parents[l.item_id]] || {}).value > 0)) return;
       if (existing) {
         if (existing.value > 0 && !existing.detail && l.value > 0 && l.detail) existing.detail = l.detail;
         return;

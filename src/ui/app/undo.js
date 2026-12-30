@@ -401,7 +401,7 @@
     }
     var ymd = state.undo.date;
     var cleared = {};
-    state.undo.ids.forEach(function (id) { cleared[id] = 0; });
+    state.undo.ids.forEach(function (id) { Object.assign(cleared, clearChildrenPatch(ymd, id))[id] = 0; });
     state.undo = null;
     setLogValues(ymd, cleared, null);
   }

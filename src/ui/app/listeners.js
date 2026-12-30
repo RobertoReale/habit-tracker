@@ -484,7 +484,12 @@
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
           ready = changeInputType([existing], type).then(function (ok) {
-            if (!ok) return false;
+            return ok && changeParent(existing, parentId);
+          }).then(function (ok) {
+            if (!ok) {
+              adapter.saveConfigItems(state.configItems); // the first question may have been accepted
+              return false;
+            }
             if (existing.block !== block || existing.input_type !== type) clearUndoForItems([existing.item_id]);
             existing.name = name;
             if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
@@ -495,7 +500,6 @@
             existing.polarity = polarity;
             existing.weekly_goal = goal;
             existing.daily_goal = limitValue;
-            existing.parent_id = parentId;
             existing.detail_mode = detailMode;
             existing.detail_prompt = detailPrompt;
             return true;

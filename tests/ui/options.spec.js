@@ -1,0 +1,41 @@
+'use strict';
+
+/** The named options of a habit or symptom: when they count, renaming them, their place in Month and in Stats. */
+const { test, expect, start, go, saved, restore, acceptDialog, daysAgo } = require('./page.js');
+
+const item = (id, name, more) => Object.assign({
+  item_id: id, name, block: 'habits', input_type: 'boolean', active: true, order: 1, polarity: 'positive', parent_id: '', created_at: '2026-01-01T00:00:00.000Z'
+}, more);
+const EXERCISE = [item('ex', 'Exercise', { detail_mode: 'tags' }), item('run', 'Running', { parent_id: 'ex', order: 2 }), item('wei', 'Weights', { parent_id: 'ex', order: 3 })];
+
+/** "ex=1 run=1" on that day. */
+const day = (date, text) => text.split(' ').map((p) => ({ date, item_id: p.split('=')[0], value: Number(p.split('=')[1]) }));
+const values = async (page) => (await saved(page)).dailyLog.map((l) => l.date + ' ' + l.item_id + '=' + l.value).sort();
+
+test('An option left behind is not shown, and does not come back when the habit is ticked again', async ({ page }) => {
+  await start(page);
+  const d1 = await daysAgo(page, 1);
+  await restore(page, { configItems: EXERCISE, dailyCore: [], dailyLog: day(d1, 'run=1') });
+  await go(page, 'month');
+  await page.locator('.grid-cell-btn[data-id=ex][data-date="' + d1 + '"]').click();
+  await page.locator('.modal-card [data-action=cell-set-val][data-val="1"]').click();
+  await expect(page.locator('.modal-card [data-action=toggle-subtheme][data-id=run]')).toHaveAttribute('aria-pressed', 'false');
+  expect(await values(page)).toEqual([d1 + ' ex=1']);
+});
+
+test('A habit that becomes an option of another keeps its days', async ({ page }) => {
+  await start(page);
+  const [d1, d2, d3] = await Promise.all([1, 2, 3].map((n) => daysAgo(page, n)));
+  await restore(page, {
+    configItems: [EXERCISE[0], item('swim', 'Swimming', { order: 5 })], dailyCore: [],
+    dailyLog: day(d1, 'swim=1').concat(day(d2, 'swim=1 ex=1'), day(d3, 'swim=1 ex=-1'))
+  });
+  await go(page, 'list');
+  await page.locator('[data-item=swim] [data-action=list-open]:visible').click({ timeout: 1000 }).catch(() => {});
+  await page.locator('[data-item=swim] [data-action=open-edit-item]').first().click();
+  await page.locator('#m-parent').selectOption('ex');
+  await page.locator('#item-modal-form [type=submit]').click();
+  expect(await acceptDialog(page)).toContain('“Exercise” will also be marked on 1 day');
+  await expect(page.locator('.detail-chip')).toContainText('Swimming');
+  expect(await values(page)).toEqual([d1 + ' ex=1', d1 + ' swim=1', d2 + ' ex=1', d2 + ' swim=1', d3 + ' ex=-1', d3 + ' swim=1'].sort());
+});

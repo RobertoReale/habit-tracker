@@ -520,6 +520,33 @@
     return Promise.resolve(true);
   }
 
+  /**
+   * An item becomes an option of this one, or of none (`parentId` empty). An option counts only on the days with its
+   * habit or symptom, so where that has no answer it is marked too, as when an option is ticked. False if the user cancels.
+   */
+  function changeParent(item, parentId) {
+    var parent = parentId && parentId !== item.parent_id ? getItemById(parentId) : null;
+    var byDate = {};
+    if (parent) {
+      var answered = {};
+      state.dailyLog.forEach(function (l) { if (l.item_id === parentId && Number(l.value)) answered[l.date] = true; });
+      state.dailyLog.forEach(function (l) {
+        if (l.item_id === item.item_id && Number(l.value) > 0 && !answered[l.date]) (byDate[l.date] = {})[parentId] = 1;
+      });
+    }
+    var days = Object.keys(byDate).length;
+    return (days === 0 ? Promise.resolve(true) : showConfirm(tr('“{parent}” will also be marked on {days} when only “{name}” is. Continue?', {
+      parent: parent.name, name: item.name, days: trn(days, '{n} day', '{n} days')
+    }))).then(function (yes) {
+      if (!yes) return false;
+      if (item.parent_id !== parentId) clearUndoForItems([item.item_id, parentId]);
+      if (days > 0) state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+      item.parent_id = parentId;
+      rebuildMaps();
+      return true;
+    });
+  }
+
   function renderModal() {
     var rootEl = document.getElementById('modal-root');
     if (!rootEl) return;
