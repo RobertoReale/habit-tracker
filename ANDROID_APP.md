@@ -1,6 +1,6 @@
 # The Android app
 
-For Android 14 or later. It works on its own: no server, and no account unless you turn on the sync.
+For Android 14 or later. It works on its own: no server receives your days, and there is no account unless you turn on the sync.
 
 ## Install it
 
