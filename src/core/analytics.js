@@ -512,7 +512,7 @@
   }
 
   /**
-   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many times a week.
+   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many days a week.
    * `good`: the days done or, for a habit to avoid, those without it. `days`: those that say something.
    */
   function reachedPct(item, good, days) {

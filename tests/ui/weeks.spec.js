@@ -56,6 +56,22 @@ test('At two in the night of Monday the days left are those of the week before',
   await expect(hint(page, 'a')).toHaveText('0/3 this week');
 });
 
+test('The window of a habit asks for days a week, not times', async ({ page }) => {
+  await open(page, '2026-12-19T20:00:00', [item('a', 3), item('b', 2, { order: 2, polarity: 'negative' })], []);
+  await go(page, 'today');
+  await page.locator('.habit-name[data-id=a]').click();
+  await expect(page.locator('.modal-card')).toContainText('Name, days a week, details, how you log it.');
+  await page.locator('[data-action=open-edit-item]').click();
+  await expect(page.locator('label[for=m-goal]')).toHaveText('Days a week (optional)');
+  expect(await page.locator('#m-goal option').allTextContents()).toEqual(['No goal', '1 day', '2 days', '3 days', '4 days', '5 days', '6 days', 'Every day']);
+  await expect(page.locator('#m-goal')).toHaveValue('3');
+  await page.locator('.modal-card [data-action=close-modal]').first().click();
+  await page.locator('.habit-name[data-id=b]').click();
+  await page.locator('[data-action=open-edit-item]').click();
+  await expect(page.locator('label[for=m-goal]')).toHaveText('At most, days a week');
+  await expect(page.locator('#m-goal')).toHaveValue('2');
+});
+
 test('The days left fit in a narrow screen, in Italian too', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, '2026-12-19T20:00:00', [item('a', 3, { name: 'Exercise' })], done('a', ['2026-12-14']));

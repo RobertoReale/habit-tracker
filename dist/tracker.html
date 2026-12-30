@@ -2664,7 +2664,7 @@ button.habit-name:hover i {
   font-weight: 500;
 }
 
-/* Something to avoid that is allowed a few times a week */
+/* Something to avoid that is allowed a few days a week */
 .day-cell.some > span {
   border-color: transparent;
   background: var(--warn-soft);
@@ -4864,7 +4864,7 @@ globalThis.TRACKER_SYNC = true;
     'What is the aim?': 'Qual è l’obiettivo?',
     'The good answer is ✓.': 'La risposta buona è ✓.',
     'The good answer is ✗, in green, and you see how many days you have gone without.': 'La risposta buona è ✗, in verde, e vedi da quanti giorni non succede.',
-    'At most, times a week': 'Al massimo, volte a settimana',
+    'At most, days a week': 'Al massimo, giorni a settimana',
     'Never: I want to avoid it': 'Mai: voglio evitare',
     'at most {n}× a week': 'al massimo {n}× a settimana',
     '{done} this week, at most {target}': '{done} questa settimana, al massimo {target}',
@@ -5025,7 +5025,6 @@ globalThis.TRACKER_SYNC = true;
     'Put ✗ in the empty one': 'Metti ✗ in quella vuota',
     'Put ✗ in the {n} empty ones': 'Metti ✗ nelle {n} vuote',
     'Edit or delete': 'Modifica o elimina',
-    'Name, times a week, how you log it.': 'Nome, volte a settimana, come si segna.',
     'It leaves this list, its days stay in the statistics. You can bring it back from Items.': 'Sparisce da questa lista, i suoi giorni restano nelle statistiche. Puoi riportarla da Voci.',
     'It has no logged days: nothing is lost.': 'Non ha giorni segnati: non si perde niente.',
     'Also deletes the day logged on it. It cannot be undone.': 'Cancella anche il giorno segnato. Non si può annullare.',
@@ -5337,7 +5336,7 @@ globalThis.TRACKER_SYNC = true;
     'Something you do, or want to stop doing': 'Qualcosa che fai, o che vuoi smettere di fare',
     'Something you feel': 'Qualcosa che senti',
     'Hours or an amount': 'Ore o una quantità',
-    'Times a week (optional)': 'Volte a settimana (facoltativo)',
+    'Days a week (optional)': 'Giorni a settimana (facoltativo)',
     'No goal': 'Nessun obiettivo',
     'Every day': 'Ogni giorno',
     'None: a symptom of its own': 'Nessuno: è un sintomo a sé',
@@ -5739,7 +5738,7 @@ globalThis.TRACKER_SYNC = true;
     '{n} without': '{n} senza',
     'Last time': 'Ultima volta',
     'Name, goal, details, how you log it.': 'Nome, obiettivo, dettagli, come si segna.',
-    'Name, times a week, details, how you log it.': 'Nome, volte a settimana, dettagli, come si segna.',
+    'Name, days a week, details, how you log it.': 'Nome, giorni a settimana, dettagli, come si segna.',
     'Details & history': 'Dettagli e storico',
     'Counts, last time and notes for its details.': 'Conteggi, ultima volta e note per i suoi dettagli.',
     'Text detail': 'Nota breve',
@@ -7284,7 +7283,7 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /**
-   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many times a week.
+   * How much of what the user aims at was reached, 0-100: every day or, with a goal, that many days a week.
    * `good`: the days done or, for a habit to avoid, those without it. `days`: those that say something.
    */
   function reachedPct(item, good, days) {
@@ -15921,8 +15920,8 @@ globalThis.TRACKER_SYNC = true;
   }
 
   /**
-   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week, ' rest' for a
-   * day off: with a goal of some times a week, or in a pause.
+   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few days a week, ' rest' for a
+   * day off: with a goal of some days a week, or in a pause.
    */
   function habitClass(item, value, ymd) {
     if (value === 0) return '';
@@ -18515,7 +18514,7 @@ globalThis.TRACKER_SYNC = true;
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       renderQuickStats(item) +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, times a week, details, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, days a week, details, how you log it.')) +
       (hasDetails && loggedDays >= DAYS_FOR_STATS ? choice('open-item-details', '', tr('Details & history'), tr('Counts, last time and notes for its details.')) : '') +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
@@ -19146,11 +19145,14 @@ globalThis.TRACKER_SYNC = true;
     return modalBlock() === 'habits' && document.querySelector('input[name="m-aim"]:checked').value === 'avoid';
   }
 
-  /** The times a week: how many to reach or, for something to avoid, how many are still fine. */
+  /** The days a week: how many to reach or, for something to avoid, how many are still fine. Twice in a day counts once. */
   function goalOptions(isAvoid, chosen) {
+    function days(n) {
+      return [String(n), trn(n, '{n} day', '{n} days')];
+    }
     var list = isAvoid
-      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), String(n)]; }))
-      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), n === 7 ? tr('Every day') : String(n)]; }));
+      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(days))
+      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6].map(days), [['7', tr('Every day')]]);
     return options(list, String(chosen || ''));
   }
 
@@ -19180,7 +19182,7 @@ globalThis.TRACKER_SYNC = true;
     }
     var goal = document.getElementById('m-goal');
     goal.innerHTML = goalOptions(isAvoid, goal.value);
-    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
+    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, days a week') : tr('Days a week (optional)');
     show('m-aim-do', block === 'habits' && !isChild);
     document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
     var limit = document.getElementById('m-limit');

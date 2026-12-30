@@ -18,7 +18,7 @@ final class Today {
     final List<String> names = new ArrayList<>();
     /** Those the user wants to leave out: for them the good answer is that it did not happen. */
     final Set<String> toAvoid = new HashSet<>();
-    /** Those with a goal of some times a week: the other days are days off. */
+    /** Those with a goal of some days a week: the other days are days off. */
     final Set<String> rests = new HashSet<>();
     /** 1 done, -1 not done, 1 to 5 for the mood. What has no answer is not here. */
     final Map<String, Integer> values = new HashMap<>();

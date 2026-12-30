@@ -37,8 +37,8 @@
   }
 
   /**
-   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few times a week, ' rest' for a
-   * day off: with a goal of some times a week, or in a pause.
+   * ' yes' when it went as hoped, ' no' when it did not, ' some' for something allowed a few days a week, ' rest' for a
+   * day off: with a goal of some days a week, or in a pause.
    */
   function habitClass(item, value, ymd) {
     if (value === 0) return '';

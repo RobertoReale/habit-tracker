@@ -5,11 +5,14 @@
     return modalBlock() === 'habits' && document.querySelector('input[name="m-aim"]:checked').value === 'avoid';
   }
 
-  /** The times a week: how many to reach or, for something to avoid, how many are still fine. */
+  /** The days a week: how many to reach or, for something to avoid, how many are still fine. Twice in a day counts once. */
   function goalOptions(isAvoid, chosen) {
+    function days(n) {
+      return [String(n), trn(n, '{n} day', '{n} days')];
+    }
     var list = isAvoid
-      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(function (n) { return [String(n), String(n)]; }))
-      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6, 7].map(function (n) { return [String(n), n === 7 ? tr('Every day') : String(n)]; }));
+      ? [['', tr('Never: I want to avoid it')]].concat([1, 2, 3, 4, 5, 6].map(days))
+      : [['', tr('No goal')]].concat([1, 2, 3, 4, 5, 6].map(days), [['7', tr('Every day')]]);
     return options(list, String(chosen || ''));
   }
 
@@ -39,7 +42,7 @@
     }
     var goal = document.getElementById('m-goal');
     goal.innerHTML = goalOptions(isAvoid, goal.value);
-    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, times a week') : tr('Times a week (optional)');
+    document.querySelector('label[for="m-goal"]').textContent = isAvoid ? tr('At most, days a week') : tr('Days a week (optional)');
     show('m-aim-do', block === 'habits' && !isChild);
     document.getElementById('m-aim-hint').textContent = isAvoid ? tr('The good answer is ✗, in green, and you see how many days you have gone without.') : tr('The good answer is ✓.');
     var limit = document.getElementById('m-limit');

@@ -32,8 +32,8 @@ Start from a ready-made list or pick single items, then change them whenever you
 - **No backlog**: after some days away you start again from today, with nothing to catch up on.
 - **Pause**: ill or on holiday? Those days count neither for nor against, and do not break your days in a row. You can also set it afterwards, for one habit or for all.
 - **Up late**: the day ends at 3 in the night, or when you choose, so what you log after midnight goes on the right day.
-- **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many times a week are still fine.
-- **Goals and counts**: "three times a week" counts as well as "every day", and a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen. Even without a goal, you see how many times you did each item this week, in total and when it last happened.
+- **Things to avoid**: for a habit you want to leave behind, the good answer is ✗, in green. You see how many days you have gone without, or set how many days a week are still fine.
+- **Goals and counts**: "three days a week" counts as well as "every day" (twice on the same day is one day), and **Today** says when the days you still need are all those left. Also, a number can have a goal for each day, such as at least 8 thousand steps or at most 2 hours of screen. Even without a goal, you see on how many days you did each item this week, in total and when it last happened.
 - **Details on any item**: for a habit or symptom you can ask a short question (such as *"What?"*) or keep a reusable list of names or options (such as which friends you spoke with), then see counts and how many days it has been since each one.
 - **Light or dark**, like your device or as you choose.
 - **Symptoms**: a plain tick or an intensity, each with its time of day and, if you like, what it was about.

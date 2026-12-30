@@ -2650,7 +2650,7 @@ button.habit-name:hover i {
   font-weight: 500;
 }
 
-/* Something to avoid that is allowed a few times a week */
+/* Something to avoid that is allowed a few days a week */
 .day-cell.some > span {
   border-color: transparent;
   background: var(--warn-soft);

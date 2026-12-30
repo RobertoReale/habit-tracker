@@ -88,7 +88,7 @@
       '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
       renderQuickStats(item) +
       (item.block === 'habits' ? (isScale(item) ? '' : renderAnswers(item)) + '<div class="card-subtitle item-taps">' + tapText([item]) + '</div>' : '') +
-      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, times a week, details, how you log it.')) +
+      choice('open-edit-item', ' btn-primary', tr('Edit'), item.block === 'metrics' ? tr('Name, goal, details, how you log it.') : tr('Name, days a week, details, how you log it.')) +
       (hasDetails && loggedDays >= DAYS_FOR_STATS ? choice('open-item-details', '', tr('Details & history'), tr('Counts, last time and notes for its details.')) : '') +
       (getSiblings(item).length > 1 ? choice('show-in-list', '', tr('Move'), tr('Opens Items, where you can drag it where you like.')) : '') +
       (item.block !== 'habits' ? '' : Analytics.isPaused(item, state.today)
