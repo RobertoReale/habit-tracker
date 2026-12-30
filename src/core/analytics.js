@@ -1317,6 +1317,7 @@
     var stepDiffSum = 0;
     var stepCount = 0;
     var prevMood = null;
+    var canContinueRun = false;
     for (var i = 0; i < dates.length; i++) {
       var core = coreMap[dates[i]];
       var m = core && hasValue(core.mood) ? Number(core.mood) : 0;
@@ -1327,16 +1328,21 @@
           stepDiffSum += Math.abs(m - prevMood);
           stepCount++;
         }
+        canContinueRun = true;
         prevMood = m;
       } else {
+        // An unrated final day (e.g. today still open) can still continue yesterday's run.
+        canContinueRun = prevMood !== null && i === dates.length - 1;
         prevMood = null;
       }
     }
-    if (vals.length < STABILITY_DAYS || stepCount < STABILITY_DAYS / 2) {
+    var minPairs = STABILITY_DAYS / 2;
+    if (vals.length < STABILITY_DAYS || stepCount < minPairs) {
+      var pairsNeeded = stepCount >= minPairs ? 0 : (minPairs - stepCount) + (canContinueRun ? 0 : 1);
       return {
         hasEnoughData: false,
         ratedCount: vals.length,
-        missingDays: Math.max(1, STABILITY_DAYS - vals.length),
+        missingDays: Math.max(1, STABILITY_DAYS - vals.length, pairsNeeded),
         score: null,
         madStep: null,
         stdDev: null
@@ -3548,6 +3554,147 @@
     return autoText(out);
   }
 
+  var STATS_CHARTS_DAYS = 3;
+  var STATS_WEEK_DAYS = 7;
+  var PULSE_MILESTONES = [10, 30, 60, 120];
+  var PULSE_COOLDOWN_DAYS = 14;
+  var PULSE_SNOOZE_DAYS = 7;
+
+  /**
+   * Computes exact remaining days and unlock progress for each analytical feature up to `today`.
+   * Matches the exact eligibility rules used by Stats, Impacts, and Mood Stability.
+   */
+  function computeUnlockRoadmap(configItems, coreMap, logMap, today) {
+    var ref = parseYMD(today) ? today : todayYMD();
+    var allDates = historyDatesUpTo(ref, coreMap, logMap);
+    var symptomItems = getFilteredItems(configItems || [], {
+      block: 'symptoms',
+      includeHidden: false,
+      includeChildren: false
+    });
+    var wasTracked = buildTrackedTest(configItems || [], logMap || {});
+    var loggedDays = 0;
+    var moodDays = 0;
+    var sleepDays = 0;
+    var symptomImpactDays = 0;
+
+    for (var i = 0; i < allDates.length; i++) {
+      var d = allDates[i];
+      var core = coreMap && coreMap[d];
+      if (core && hasValue(core.sleep_hours) && !Number.isNaN(Number(core.sleep_hours))) sleepDays++;
+      if (core && hasValue(core.mood)) {
+        var mv = Number(core.mood);
+        if (mv >= 1 && mv <= 5) moodDays++;
+      }
+      if (isCheckinDay(d, coreMap, logMap)) {
+        loggedDays++;
+        for (var si = 0; si < symptomItems.length; si++) {
+          if (wasTracked(symptomItems[si].item_id, d)) {
+            symptomImpactDays++;
+            break;
+          }
+        }
+      }
+    }
+
+    var tracksMood = moodDays > 0 || symptomItems.length === 0;
+    var impactDays = tracksMood ? moodDays : symptomImpactDays;
+    var span = allDates.length > 0 ? listDatesBetween(allDates[0] <= ref ? allDates[0] : ref, ref) : [];
+    var stab = calcStabilityOnDates(span, coreMap || {});
+    var stabilityUnlocked = stab.hasEnoughData;
+    var stabilityMissing = stabilityUnlocked ? 0 : stab.missingDays;
+    var stabilityCurrent = stabilityUnlocked ? STABILITY_DAYS : Math.max(0, STABILITY_DAYS - stabilityMissing);
+
+    var milestones = [
+      {
+        id: 'charts',
+        target: STATS_CHARTS_DAYS,
+        current: Math.min(loggedDays, STATS_CHARTS_DAYS),
+        missing: Math.max(0, STATS_CHARTS_DAYS - loggedDays),
+        unlocked: loggedDays >= STATS_CHARTS_DAYS,
+        metric: 'logged'
+      },
+      {
+        id: 'week',
+        target: STATS_WEEK_DAYS,
+        current: Math.min(loggedDays, STATS_WEEK_DAYS),
+        missing: Math.max(0, STATS_WEEK_DAYS - loggedDays),
+        unlocked: loggedDays >= STATS_WEEK_DAYS,
+        metric: 'logged'
+      },
+      {
+        id: 'impacts',
+        target: MIN_DAYS_FOR_LINKS,
+        current: Math.min(impactDays, MIN_DAYS_FOR_LINKS),
+        missing: Math.max(0, MIN_DAYS_FOR_LINKS - impactDays),
+        unlocked: impactDays >= MIN_DAYS_FOR_LINKS,
+        metric: tracksMood ? 'mood' : 'logged'
+      }
+    ];
+    if (tracksMood) {
+      milestones.push({
+        id: 'stability',
+        target: STABILITY_DAYS,
+        current: stabilityCurrent,
+        missing: stabilityMissing,
+        unlocked: stabilityUnlocked,
+        metric: 'mood'
+      });
+    }
+
+    var next = null;
+    var unlockedCount = 0;
+    for (var j = 0; j < milestones.length; j++) {
+      if (milestones[j].unlocked) unlockedCount++;
+      else if (!next) next = milestones[j];
+    }
+
+    return {
+      loggedDays: loggedDays,
+      moodDays: moodDays,
+      sleepDays: sleepDays,
+      tracksMood: tracksMood,
+      milestones: milestones,
+      next: next,
+      unlockedCount: unlockedCount,
+      totalMilestones: milestones.length,
+      allUnlocked: !next
+    };
+  }
+
+  /** Highest periodic check-in milestone reached for `loggedDays` (10, 30, 60, 120, 210, ...). */
+  function highestPulseMilestone(loggedDays) {
+    var days = Math.max(0, Math.floor(Number(loggedDays) || 0));
+    var best = 0;
+    for (var i = 0; i < PULSE_MILESTONES.length; i++) {
+      if (days >= PULSE_MILESTONES[i]) best = PULSE_MILESTONES[i];
+    }
+    if (days >= 120) {
+      best = 120 + Math.floor((days - 120) / 90) * 90;
+    }
+    return best;
+  }
+
+  /** Decides whether an occasional helpfulness check-in should be offered at this milestone. */
+  function computeFeedbackPrompt(params) {
+    var p = params || {};
+    if (p.enabled === false) return { show: false, milestone: 0 };
+    var today = parseYMD(p.today) ? p.today : todayYMD();
+    var m = highestPulseMilestone(p.loggedDays);
+    var st = p.state || {};
+    var lastMilestone = Number(st.lastMilestone) || 0;
+    if (m === 0 || m <= lastMilestone) return { show: false, milestone: 0 };
+    if (st.snoozedUntil && parseYMD(st.snoozedUntil) && today < st.snoozedUntil) {
+      return { show: false, milestone: 0 };
+    }
+    if (st.lastAnsweredDate && parseYMD(st.lastAnsweredDate)) {
+      if (dayNumber(today) - dayNumber(st.lastAnsweredDate) < PULSE_COOLDOWN_DAYS) {
+        return { show: false, milestone: 0 };
+      }
+    }
+    return { show: true, milestone: m };
+  }
+
   var TrackerAnalytics = {
     MONTH_NAMES: MONTH_NAMES,
     monthName: monthName,
@@ -3634,6 +3781,10 @@
     computeSleepReport: computeSleepReport,
     computeNumbersReport: computeNumbersReport,
     computeFocusReport: computeFocusReport,
+    computeUnlockRoadmap: computeUnlockRoadmap,
+    highestPulseMilestone: highestPulseMilestone,
+    computeFeedbackPrompt: computeFeedbackPrompt,
+    PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv
   };
 

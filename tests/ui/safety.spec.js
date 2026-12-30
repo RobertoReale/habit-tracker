@@ -1,6 +1,6 @@
 'use strict';
 
-const { test, expect, DAYS, start, go, saved, restore, lastDays, openDetails } = require('./page.js');
+const { test, expect, DAYS, start, go, saved, restore, acceptDialog, lastDays, openDetails } = require('./page.js');
 
 test('Without a network the page opens again, with its days', async ({ page, context }) => {
   await start(page);
@@ -53,6 +53,7 @@ test('Days that cannot be read are not lost: a warning, the copy of before, the 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await go(page, 'settings');
   await page.locator('[data-action=damaged-delete]').click();
+  await acceptDialog(page);
   await expect(page.locator('[data-action=damaged-delete]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('written later');
 });

@@ -169,9 +169,18 @@
         '<button type="button" class="btn btn-sm btn-danger" data-action="reset-all">' + tr('Start again') + '</button>'));
     }
 
+    var feedbackCard = !state.demo && canSendFeedback()
+      ? settingsCard(tr('Help improve it'),
+          settingRow(tr('Send an idea or report a problem'), tr('Only what you write here is sent. Your days stay on your device.'),
+            '<button type="button" class="btn btn-sm" data-action="feedback-open">' + tr('Write') + '</button>') +
+          '<label class="setting-row"><span><strong>' + tr('Occasional check-in questions') + '</strong>' +
+          '<small>' + tr('Every few weeks, a quick optional question on whether the app is helping you') + '</small></span>' +
+          '<input type="checkbox" class="switch" role="switch" id="pref-feedback-prompts"' + (prefs.feedbackPrompts !== false ? ' checked' : '') + ' /></label>')
+      : '';
+
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data +
+      '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data + feedbackCard +
       (rows.length > 0 ? settingsCard(tr('Delete and start over'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'

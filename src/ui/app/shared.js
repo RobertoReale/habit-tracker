@@ -39,6 +39,7 @@
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
+    if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
   }
 
   function useSetting(name, value) {
@@ -56,6 +57,8 @@
       tellLogged(); // for the widget and the reminder
     } else if (name === 'tipDone') {
       prefs.tipDone = value === true;
+    } else if (name === 'feedbackPrompts') {
+      prefs.feedbackPrompts = value !== false;
     } else if (name === 'reminder') {
       var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
       if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);

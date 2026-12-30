@@ -1,6 +1,6 @@
 'use strict';
 
-const { test, expect, start, go, saved, restore, daysAgo, openDetails } = require('./page.js');
+const { test, expect, start, go, saved, restore, acceptDialog, daysAgo, openDetails } = require('./page.js');
 
 const cell = (page, id, date) => page.locator('[data-action=cycle-habit][data-id="' + id + '"][data-date="' + date + '"]');
 
@@ -94,7 +94,8 @@ test('An item can be added, renamed, hidden and deleted', async ({ page }) => {
   await expect(cell(page, id, today)).toHaveClass(/yes/); // hiding keeps the days
   await page.locator('.habit-name', { hasText: 'Plants' }).click();
   await page.locator('.modal-card [data-action=delete-item]').click();
-  expect(page.asked.length).toBe(1);
+  expect(await acceptDialog(page)).toContain('Plants');
+  expect(page.asked).toEqual([]);
   const left = await saved(page);
   expect(left.configItems.some((v) => v.item_id === id)).toBe(false);
   expect(left.dailyLog).toEqual([]);
@@ -106,6 +107,7 @@ test('Start again from zero leaves nothing', async ({ page }) => {
   await go(page, 'settings');
   await page.locator('[data-action=reset-all]').click();
   await page.locator('[data-action=reset-here]').click();
+  await acceptDialog(page);
   await expect(page.locator('[data-action=save-picker], [data-action=skip-welcome]').first()).toBeVisible();
   const kept = await page.evaluate(() => JSON.stringify(localStorage));
   expect(kept).not.toContain('"mood":4');

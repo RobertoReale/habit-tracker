@@ -21,3 +21,13 @@ The page and the function are at the same address, which nothing else shares: a 
 For your own copy of the tracker, change `CLIENT_ID` and `PAGE` at the top of [`worker.mjs`](worker.mjs) too: a test checks that they match `package.json`.
 
 If the function does not answer, the page goes back to the other way by itself. The function uses nothing that is only of Cloudflare, so it can move elsewhere.
+
+## Optional in-app feedback (`/feedback`)
+
+The same Worker also handles `POST /feedback` for voluntary user ideas, bug reports and periodic check-ins from both the web page and the Android app. Nothing is stored in a database: each message is forwarded immediately to whichever channel(s) you configure in **Settings → Variables and Secrets** on Cloudflare:
+
+- **Telegram bot (recommended, free)**: set `FEEDBACK_TELEGRAM_TOKEN` and `FEEDBACK_TELEGRAM_CHAT_ID`.
+- **Email via Resend**: set `FEEDBACK_RESEND_KEY` and `FEEDBACK_TO_EMAIL` (and optionally `FEEDBACK_FROM_EMAIL`).
+- **Discord / generic webhook**: set `FEEDBACK_WEBHOOK_URL`.
+
+You can also add a Cloudflare WAF rate-limiting rule on `/feedback` (in addition to the built-in per-isolate rate limiter and honeypot field).

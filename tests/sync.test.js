@@ -876,3 +876,106 @@ test('Item details and per-day text details sync across devices and clear cleanl
   await a.cloud.sync();
   assert.equal(a.db.dailyLog[0].detail, undefined);
 });
+
+test('Reordering offline on one device and pausing offline on another keep both changes', async function () {
+  var drive = createDrive();
+  var items = [Object.assign(item('a', 'Run'), { order: 1 }), Object.assign(item('b', 'Read'), { order: 2 })];
+  var a = createDevice(drive, emptyDb(items));
+  a.set('2026-12-10', { mood: 4 });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  await b.cloud.connect();
+
+  drive.online = false;
+  a.edit(function (d) {
+    d.configItems[0].order = 2;
+    d.configItems[1].order = 1;
+  });
+  await a.cloud.sync();
+  await new Promise(function (r) { setTimeout(r, 5); });
+  b.edit(function (d) {
+    d.configItems[0].paused = '2026-12-10/2026-12-15';
+  });
+  await b.cloud.sync();
+
+  drive.online = true;
+  for (var i = 0; i < 3; i++) {
+    await a.cloud.sync();
+    await b.cloud.sync();
+  }
+  assert.deepEqual(content(a), content(b));
+  var runA = a.db.configItems.filter(function (v) { return v.item_id === 'a'; })[0];
+  var readA = a.db.configItems.filter(function (v) { return v.item_id === 'b'; })[0];
+  assert.equal(runA.order, 2);
+  assert.equal(readA.order, 1);
+  assert.equal(runA.paused, '2026-12-10/2026-12-15');
+  var writes = drive.writes;
+  await a.cloud.sync();
+  await b.cloud.sync();
+  assert.equal(drive.writes, writes);
+});
+
+test('Renaming, reordering and pausing offline across three devices all merge cleanly', async function () {
+  var drive = createDrive();
+  var a = createDevice(drive, emptyDb([Object.assign(item('a', 'Walk'), { order: 1 }), Object.assign(item('b', 'Read'), { order: 2 })]));
+  a.set('2026-12-10', { mood: 4 });
+  await a.cloud.connect();
+  var b = createDevice(drive);
+  var c = createDevice(drive);
+  await b.cloud.connect();
+  await c.cloud.connect();
+
+  drive.online = false;
+  a.edit(function (d) { d.configItems[0].name = 'Morning walk'; });
+  b.edit(function (d) { d.configItems[0].order = 2; d.configItems[1].order = 1; });
+  c.edit(function (d) { d.configItems[0].paused = '2026-12-12/'; });
+  await a.cloud.sync();
+  await b.cloud.sync();
+  await c.cloud.sync();
+
+  drive.online = true;
+  for (var r = 0; r < 3; r++) {
+    await a.cloud.sync();
+    await b.cloud.sync();
+    await c.cloud.sync();
+  }
+  assert.deepEqual(content(a), content(b));
+  assert.deepEqual(content(a), content(c));
+  var walk = a.db.configItems.filter(function (v) { return v.item_id === 'a'; })[0];
+  assert.equal(walk.name, 'Morning walk');
+  assert.equal(walk.order, 2);
+  assert.equal(walk.paused, '2026-12-12/');
+});
+
+test('Upgrading from v1.18.0 sync state preserves existing item order/pause timestamps without overwriting remote changes', function () {
+  var oldItem = item('a', 'Run');
+  oldItem.order = 1;
+  oldItem.paused = '';
+  var legacyState = { 'item|a': [5000, oldItem] };
+  var localDb = { configItems: [Object.assign({}, oldItem)], dailyCore: [], dailyLog: [] };
+  var stamped = Sync.stamp(legacyState, Sync.flatten(localDb), 9000);
+  assert.equal(stamped['itemf|a|order'][0], 5000);
+  assert.equal(stamped['itemf|a|paused'][0], 5000);
+
+  var remoteState = {
+    'item|a': [5000, oldItem],
+    'itemf|a|order': [5000, 1],
+    'itemf|a|paused': [7000, '2026-12-10/']
+  };
+  var merged = Sync.inflate(Sync.merge(stamped, remoteState));
+  assert.equal(merged.configItems[0].paused, '2026-12-10/');
+
+  // Orphan itemf keys alone do not count as content
+  assert.equal(Sync.hasContent({ 'itemf|a|order': [5000, 1] }), false);
+
+  // Reviving a deleted item with logged data preserves its order and pause tombstones cleanly
+  var tombstoned = Sync.stamp(remoteState, {}, 9500);
+  var withLog = Sync.stamp(remoteState, Sync.flatten({
+    configItems: [Object.assign({}, oldItem, { order: 3, paused: '2026-12-10/' })],
+    dailyCore: [],
+    dailyLog: [{ date: '2026-12-11', item_id: 'a', value: 1, updated_at: '2026-12-11T10:00:00.000Z' }]
+  }), 8000);
+  var revived = Sync.inflate(Sync.join(tombstoned, withLog, false));
+  assert.equal(revived.configItems[0].order, 3);
+  assert.equal(revived.configItems[0].paused, '2026-12-10/');
+});

@@ -23,14 +23,16 @@ function dice(seed) {
 
 /** Taps or fills in one of the things on the screen, then checks for broken words. What leaves the page, or deletes everything, is left out. */
 function step(args) {
-  const NOT = /^(export-(save|share|json)|lock-open|cloud-|reset-|update-|damaged-|load-demo|tour-|restore-|stop-demo|set-language)/;
+  const NOT = /^(export-(save|share|json)|lock-open|cloud-|reset-|update-|damaged-|load-demo|tour-|restore-|stop-demo|set-language|feedback-send|pulse-send)/;
   const [tab, which, what, how] = args;
   if (tab) {
+    const dlgCancel = document.querySelector('#dialog-root [data-action=dialog-cancel], #dialog-root [data-action=dialog-ok]');
+    if (dlgCancel) dlgCancel.click();
     const close = document.querySelector('.modal-card [data-action=close-modal]') || document.querySelector('[data-action=cancel-picker]');
     if (close) close.click();
     document.querySelector('[data-nav=' + tab + ']').click();
   }
-  const box = document.querySelector('#modal-root .modal-card') || document.body;
+  const box = document.querySelector('#dialog-root .modal-card') || document.querySelector('#modal-root .modal-card') || document.body;
   const seen = [...box.querySelectorAll('button, select, input, textarea')].filter((el) => {
     const action = el.getAttribute('data-action') || '';
     return !el.disabled && el.offsetParent !== null && !NOT.test(action) && el.type !== 'file' && el.id !== 'pref-language' && el.id !== 'sync-status-btn';
@@ -110,6 +112,8 @@ for (let user = FIRST; user < FIRST + USERS; user++) {
 
     // What is kept is clean, and opened again it is what was on the screen.
     await page.evaluate(() => {
+      const dlg = document.querySelector('#dialog-root [data-action=dialog-cancel], #dialog-root [data-action=dialog-ok]');
+      if (dlg) dlg.click();
       const close = document.querySelector('.modal-card [data-action=close-modal]') || document.querySelector('[data-action=cancel-picker]');
       if (close) close.click();
       document.querySelector('[data-nav=month]').click();

@@ -57,6 +57,7 @@ public final class TrackerActivity extends Activity {
     private Store store;
     private DriveCopy drive;
     private Update update;
+    private Feedback feedback;
     private String accountFor;
     private FrameLayout frame;
     private WebView web;
@@ -78,6 +79,7 @@ public final class TrackerActivity extends Activity {
         drive = new DriveCopy(this, store);
         update = new Update(this, (what, text) -> runOnUiThread(() ->
             tell("update(" + JSONObject.quote(what) + "," + JSONObject.quote(text) + ")")));
+        feedback = new Feedback(this);
         frame = new FrameLayout(this);
         frame.setOnApplyWindowInsetsListener((v, all) -> {
             Insets in = all.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -137,6 +139,7 @@ public final class TrackerActivity extends Activity {
         web = null;
         drive.close();
         update.close();
+        feedback.close();
         super.onDestroy();
     }
 
@@ -468,6 +471,16 @@ public final class TrackerActivity extends Activity {
         public void print(String name) {
             runOnUiThread(() -> {
                 if (web != null) getSystemService(PrintManager.class).print(name, web.createPrintDocumentAdapter(name), null);
+            });
+        }
+
+        /** Sends voluntary in-app feedback or check-in. The answer arrives at TrackerPage.feedback(). */
+        @JavascriptInterface
+        public void sendFeedback(String id, String payload) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                feedback.send(payload, code -> runOnUiThread(() ->
+                    tell("feedback(" + JSONObject.quote(id) + "," + JSONObject.quote(code) + ")")));
             });
         }
     }

@@ -88,10 +88,89 @@
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
     state.exporting = null;
     state.locking = null;
+    state.feedback = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
     if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
+  }
+
+  /* ================= CUSTOM ALERT / CONFIRM DIALOGS ================= */
+
+  var dialogQueue = [];
+
+  function enqueueDialog(spec) {
+    spec.fromEl = document.activeElement;
+    spec.fromSelector = focusSelector(document.activeElement);
+    if (state.promptDialog) dialogQueue.push(spec);
+    else {
+      state.promptDialog = spec;
+      renderDialog();
+    }
+  }
+
+  function showAlert(message, opts) {
+    return new Promise(function (resolve) {
+      enqueueDialog({
+        kind: 'alert',
+        title: (opts && opts.title) || '',
+        message: String(message || ''),
+        okLabel: (opts && opts.okLabel) || tr('OK'),
+        danger: false,
+        resolve: resolve
+      });
+    });
+  }
+
+  function showConfirm(message, opts) {
+    return new Promise(function (resolve) {
+      enqueueDialog({
+        kind: 'confirm',
+        title: (opts && opts.title) || '',
+        message: String(message || ''),
+        okLabel: (opts && opts.okLabel) || tr('Continue'),
+        danger: Boolean(opts && opts.danger),
+        resolve: resolve
+      });
+    });
+  }
+
+  function renderDialog() {
+    var rootEl = document.getElementById('dialog-root');
+    if (!rootEl) return;
+    var d = state.promptDialog;
+    if (!d) {
+      rootEl.innerHTML = '';
+      return;
+    }
+    var paragraphs = d.message.split(/\n\n+/).map(function (p) {
+      return '<p class="dialog-message">' + esc(p) + '</p>';
+    }).join('');
+    var labelAttr = d.title ? 'aria-labelledby="dialog-title"' : 'aria-label="' + esc(d.kind === 'confirm' ? tr('Confirm') : tr('Notice')) + '"';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop dialog-backdrop" id="dialog-backdrop">' +
+      '<div class="modal-card dialog-card" role="alertdialog" aria-modal="true" ' + labelAttr + ' aria-describedby="dialog-body">' +
+      (d.title ? '<div class="card-header"><h3 class="card-title" id="dialog-title">' + esc(d.title) + '</h3></div>' : '') +
+      '<div id="dialog-body">' + paragraphs + '</div>' +
+      '<div class="toolbar-group modal-actions">' +
+      (d.kind === 'confirm' ? '<button type="button" class="btn" data-action="dialog-cancel">' + tr('Cancel') + '</button>' : '') +
+      '<button type="button" class="btn ' + (d.danger ? 'btn-danger' : 'btn-primary') + '" data-action="dialog-ok">' + esc(d.okLabel) + '</button>' +
+      '</div></div></div>';
+    var focusTarget = rootEl.querySelector(d.kind === 'confirm' && d.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-ok"]');
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+  }
+
+  function resolveDialog(accepted) {
+    var d = state.promptDialog;
+    if (!d) return;
+    state.promptDialog = dialogQueue.shift() || null;
+    renderDialog();
+    d.resolve(d.kind === 'confirm' ? Boolean(accepted) : undefined);
+    if (!state.promptDialog && document.activeElement === document.body) {
+      var back = (d.fromEl && document.body.contains(d.fromEl) ? d.fromEl : null) ||
+        (d.fromSelector ? document.querySelector(d.fromSelector) : null);
+      if (back) back.focus({ preventScroll: true });
+    }
   }
 
   /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
@@ -124,41 +203,48 @@
   }
 
   function resetAll(everywhere) {
-    if (!window.confirm(tr('Really delete everything and start again?'))) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.modal-card button'), function (b) { b.disabled = true; });
-    var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
-    first.then(adapter.resetAll).then(function (data) {
-      ['setupDone', 'lastBackup', 'backupLater'].forEach(function (key) { delete prefs[key]; });
-      adapter.savePrefs(prefs);
-      if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
-      closeModal();
-      state.phoneStep = false;
-      state.remindAt = '21:00';
-      state.undo = null;
-      state.autoEdit = {};
-      state.expanded = {};
-      state.focusSymptomId = '';
-      state.detailsItemId = '';
-      state.detailsQuery = '';
-      state.quickDetailFor = '';
-      state.noteQuery = '';
-      state.itemQuery = '';
-      state.activeTab = 'today';
-      state.selectedDate = state.today;
-      state.weekAnchorDate = state.today;
-      reloadFrom(data);
-      tellLogged();
-      openPicker(true);
-      render();
-      window.scrollTo(0, 0);
-    }).catch(function (err) {
-      renderModal();
-      notDeleted(err);
+    showConfirm(tr('Really delete everything and start again?'), { danger: true, okLabel: tr('Delete') }).then(function (yes) {
+      if (!yes) return;
+      Array.prototype.forEach.call(document.querySelectorAll('#modal-root .modal-card button'), function (b) { b.disabled = true; });
+      var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
+      first.then(adapter.resetAll).then(function (data) {
+        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney'].forEach(function (key) { delete prefs[key]; });
+        adapter.savePrefs(prefs);
+        if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
+        closeModal();
+        state.phoneStep = false;
+        state.remindAt = '21:00';
+        state.undo = null;
+        state.autoEdit = {};
+        state.expanded = {};
+        state.focusSymptomId = '';
+        state.detailsItemId = '';
+        state.detailsQuery = '';
+        state.quickDetailFor = '';
+        state.noteQuery = '';
+        state.itemQuery = '';
+        state.pulseRating = 0;
+        state.pulseMessage = '';
+        state.pulseBusy = false;
+        state.pulseError = '';
+        state.pulseSent = false;
+        state.activeTab = 'today';
+        state.selectedDate = state.today;
+        state.weekAnchorDate = state.today;
+        reloadFrom(data);
+        tellLogged();
+        openPicker(true);
+        render();
+        window.scrollTo(0, 0);
+      }).catch(function (err) {
+        renderModal();
+        notDeleted(err);
+      });
     });
   }
 
   function notDeleted(err) {
-    window.alert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
+    showAlert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
   }
 
   /** The file has days and so does this place: the user says what happens to them. */
@@ -410,12 +496,16 @@
       var rule = losesDetail
         ? tr('The values already logged ({days}) will be converted to 3 levels: 1–3 → 1, 4–6 → 2, 7–10 → 3. The exact numbers cannot be recovered. Continue?', { days: trn(days, '{n} day', '{n} days') })
         : tr('The values already logged ({days}) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { days: trn(days, '{n} day', '{n} days') });
-      if (!window.confirm(rule)) return false;
-      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
-      rebuildMaps();
+      return showConfirm(rule).then(function (yes) {
+        if (!yes) return false;
+        state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+        rebuildMaps();
+        items.forEach(function (item) { item.input_type = newType; });
+        return true;
+      });
     }
     items.forEach(function (item) { item.input_type = newType; });
-    return true;
+    return Promise.resolve(true);
   }
 
   function renderModal() {
@@ -456,6 +546,10 @@
     }
     if (state.pausing) {
       renderPause(rootEl);
+      return;
+    }
+    if (state.feedback) {
+      renderFeedbackModal(rootEl);
       return;
     }
     if (!state.modalItem) {

@@ -4416,6 +4416,171 @@ button.habit-name:hover i {
   }
 }
 
+/* Custom stacked alert/confirm dialogs */
+#dialog-root .modal-backdrop {
+  z-index: 80;
+}
+
+.dialog-card {
+  max-width: 420px;
+}
+
+.dialog-message {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dialog-message:last-child {
+  margin-bottom: 0;
+}
+
+/* Early-retention unlock roadmap */
+.journey-card {
+  margin-top: 14px;
+}
+
+.stats-head + .journey-card,
+.card + .journey-card {
+  margin-top: 0;
+}
+
+.journey-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roadmap-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.roadmap-bar-row .progress-track {
+  flex: 1;
+  margin-top: 0;
+}
+
+.roadmap-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  text-align: left;
+}
+
+.roadmap-item {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.roadmap-item.unlocked {
+  border-color: var(--positive-border);
+}
+
+.roadmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roadmap-head strong {
+  font-size: 13.5px;
+}
+
+.empty-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+  margin: 12px auto 0;
+}
+
+.empty-progress .progress-track {
+  flex: 1;
+  margin-top: 0;
+}
+
+.empty-progress small {
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* In-app feedback & periodic check-in */
+.feedback-privacy {
+  margin: 4px 0 12px;
+}
+
+.feedback-counter {
+  display: block;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.feedback-done {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--positive);
+}
+
+.feedback-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.pulse-card {
+  margin-bottom: 14px;
+}
+
+.pulse-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pulse-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pulse-extra {
+  margin-top: 10px;
+}
+
+.pulse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (pointer: coarse) {
+  .pulse-btn {
+    min-height: 44px;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -4448,6 +4613,7 @@ button.habit-name:hover i {
 
   <div id="print-report-area" aria-hidden="true"></div>
   <div id="modal-root"></div>
+  <div id="dialog-root"></div>
   <div id="tour-root"></div>
 
   <nav class="mobile-nav" data-tr-label="Main navigation" aria-label="Main navigation">
@@ -4484,6 +4650,7 @@ button.habit-name:hover i {
     globalThis.TRACKER_VERSION = '1.18.0';
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
+globalThis.TRACKER_FEEDBACK_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/feedback';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
 globalThis.TRACKER_SYNC = true;
 /** Italian texts of the page: English → Italian. Texts missing here stay in English. */
@@ -4536,14 +4703,14 @@ globalThis.TRACKER_SYNC = true;
     'With a goal for the week, the percentage is how much of it you reached': 'Con un obiettivo settimanale la percentuale dice quanto ne hai raggiunto',
     'This week': 'Questa settimana',
     'Last week': 'La settimana scorsa',
-    'avoided': 'evitata',
+    'avoided': 'non è successo',
     'it happened': 'è successo',
     'To do': 'Da fare',
     'What is the aim?': 'Qual è l’obiettivo?',
     'The good answer is ✓.': 'La risposta buona è ✓.',
     'The good answer is ✗, in green, and you see how many days you have gone without.': 'La risposta buona è ✗, in verde, e vedi da quanti giorni non succede.',
     'At most, times a week': 'Al massimo, volte a settimana',
-    'Never: I want to avoid it': 'Mai: voglio evitarla',
+    'Never: I want to avoid it': 'Mai: voglio evitare',
     'at most {n}× a week': 'al massimo {n}× a settimana',
     '{done} this week, at most {target}': '{done} questa settimana, al massimo {target}',
     '{n} day without': '{n} giorno senza',
@@ -4555,9 +4722,9 @@ globalThis.TRACKER_SYNC = true;
     'For the things to avoid it starts from ✗, which is the green one.': 'Per le cose da evitare si parte da ✗, che è quella verde.',
     'For the things to avoid ✗ is green, and the total is the days without': 'Per le cose da evitare la ✗ è verde, e il totale sono i giorni senza',
     'For the things to avoid the days without count': 'Per le cose da evitare contano i giorni senza',
-    '{name} (avoided)': '{name} (evitata)',
+    '{name} (avoided)': '{name} (senza)',
     'Habit to avoid': 'Abitudine da evitare',
-    'Written in the same way: 1 = it happened, 0 = avoided. The days counted are those it happened.': 'Scritte allo stesso modo: 1 = è successo, 0 = evitata. I giorni contati sono quelli in cui è successo.',
+    'Written in the same way: 1 = it happened, 0 = avoided. The days counted are those it happened.': 'Scritte allo stesso modo: 1 = è successo, 0 = non è successo. I giorni contati sono quelli in cui è successo.',
     'Goal': 'Obiettivo',
     'Goal for each day (optional)': 'Obiettivo di ogni giorno (facoltativo)',
     'At least': 'Almeno',
@@ -5452,7 +5619,62 @@ globalThis.TRACKER_SYNC = true;
     '{n} day of steps': '{n} giorno di passi',
     '{n} days of steps': '{n} giorni di passi',
     '{n} day of heart rate': '{n} giorno di battito',
-    '{n} days of heart rate': '{n} giorni di battito'
+    '{n} days of heart rate': '{n} giorni di battito',
+
+    /* Dialogs, unlock roadmap, and feedback */
+    'OK': 'OK',
+    'Continue': 'Continua',
+    'Confirm': 'Conferma',
+    'Notice': 'Avviso',
+    'First charts and weekly summary': 'Primi grafici e riepilogo della settimana',
+    'Mood trend, habit strength and your week at a glance': 'Andamento dell’umore, forza delle abitudini e settimana in breve',
+    'First full week': 'Prima settimana intera',
+    'Compare goals and see your first weekly rhythm': 'Confronta gli obiettivi e vedi il primo ritmo della settimana',
+    'Impacts compares days with and without each habit and sleep range': 'Legami confronta i giorni con e senza ogni abitudine e fascia di sonno',
+    'A 0–100 score showing how steady your days are': 'Un punteggio 0–100 che mostra quanto sono stabili le tue giornate',
+    '{n} day left': 'manca {n} giorno',
+    '{n} days left': 'mancano {n} giorni',
+    'Coming up next': 'Prossimi traguardi',
+    '{done} of {total} unlocked': '{done} su {total} sbloccati',
+    '1 more day to unlock your first charts': 'Manca 1 giorno per vedere i primi grafici',
+    '{n} more days to unlock your first charts': 'Mancano {n} giorni per vedere i primi grafici',
+    '1 more day to unlock: {name}': 'Manca 1 giorno per sbloccare: {name}',
+    '{n} more days to unlock: {name}': 'Mancano {n} giorni per sbloccare: {name}',
+    'Log your mood to count today': 'Segna l’umore per contare anche oggi',
+    'See roadmap': 'Vedi i traguardi',
+    'Open Stats': 'Apri Statistiche',
+    'Help improve it': 'Aiutami a migliorarla',
+    'Send an idea or report a problem': 'Invia un’idea o segnala un problema',
+    'Only what you write here is sent. Your days stay on your device.': 'Viene inviato solo quello che scrivi qui. I tuoi giorni restano sul dispositivo.',
+    'Write': 'Scrivi',
+    'Occasional check-in questions': 'Domande ogni tanto sull’app',
+    'Every few weeks, a quick optional question on whether the app is helping you': 'Ogni qualche settimana, una domanda veloce e facoltativa per sapere se l’app ti è utile',
+    'What is it about?': 'Di cosa si tratta?',
+    'Idea': 'Idea',
+    'Problem': 'Problema',
+    'Your message': 'Il tuo messaggio',
+    'What would make the app clearer or more useful? Or what went wrong?': 'Cosa renderebbe l’app più chiara o più utile? Oppure cosa non ha funzionato?',
+    'How to reply to you (optional)': 'Come risponderti (facoltativo)',
+    'Email or Telegram handle, only if you want a reply': 'Email o nome Telegram, solo se vuoi una risposta',
+    'Sending…': 'Invio…',
+    'Thank you! Your message has been sent.': 'Grazie! Il tuo messaggio è stato inviato.',
+    'Too many messages sent: try again in a few minutes.': 'Troppi messaggi inviati: riprova tra qualche minuto.',
+    'Feedback is not set up on the server yet.': 'L’invio dei messaggi non è ancora attivo sul server.',
+    'Write at least a few words before sending.': 'Scrivi almeno qualche parola prima di inviare.',
+    'Could not send right now. Please try again later.': 'Non riesco a inviare adesso. Riprova più tardi.',
+    'Thank you for your feedback!': 'Grazie per il tuo parere!',
+    'You can send ideas or disable check-in questions any time in Settings.': 'Puoi inviare idee o disattivare queste domande quando vuoi nelle Impostazioni.',
+    'Not at all': 'Per niente',
+    'A little': 'Poco',
+    'So-so': 'Così così',
+    'A lot': 'Molto',
+    'Really a lot': 'Tantissimo',
+    'After {n} days: is the app helping you with your habits?': 'Dopo {n} giorni: l’app ti sta aiutando con le tue abitudini?',
+    'Quick check-in ({n} days): is the app helping you keep up your habits?': 'Una domanda veloce ({n} giorni): l’app ti sta aiutando a seguire le tue abitudini?',
+    'Quick check-in': 'Domanda veloce',
+    'Only this answer is sent. Your days stay on your device.': 'Viene inviata solo questa risposta. I tuoi giorni restano sul dispositivo.',
+    'What is working best, or what is missing? (optional)': 'Cosa funziona meglio, o cosa manca? (facoltativo)',
+    'Don’t ask again': 'Non chiedere più'
   };
 
   root.TrackerItalian = TEXTS;
@@ -7680,6 +7902,7 @@ globalThis.TRACKER_SYNC = true;
     var stepDiffSum = 0;
     var stepCount = 0;
     var prevMood = null;
+    var canContinueRun = false;
     for (var i = 0; i < dates.length; i++) {
       var core = coreMap[dates[i]];
       var m = core && hasValue(core.mood) ? Number(core.mood) : 0;
@@ -7690,16 +7913,21 @@ globalThis.TRACKER_SYNC = true;
           stepDiffSum += Math.abs(m - prevMood);
           stepCount++;
         }
+        canContinueRun = true;
         prevMood = m;
       } else {
+        // An unrated final day (e.g. today still open) can still continue yesterday's run.
+        canContinueRun = prevMood !== null && i === dates.length - 1;
         prevMood = null;
       }
     }
-    if (vals.length < STABILITY_DAYS || stepCount < STABILITY_DAYS / 2) {
+    var minPairs = STABILITY_DAYS / 2;
+    if (vals.length < STABILITY_DAYS || stepCount < minPairs) {
+      var pairsNeeded = stepCount >= minPairs ? 0 : (minPairs - stepCount) + (canContinueRun ? 0 : 1);
       return {
         hasEnoughData: false,
         ratedCount: vals.length,
-        missingDays: Math.max(1, STABILITY_DAYS - vals.length),
+        missingDays: Math.max(1, STABILITY_DAYS - vals.length, pairsNeeded),
         score: null,
         madStep: null,
         stdDev: null
@@ -9911,6 +10139,147 @@ globalThis.TRACKER_SYNC = true;
     return autoText(out);
   }
 
+  var STATS_CHARTS_DAYS = 3;
+  var STATS_WEEK_DAYS = 7;
+  var PULSE_MILESTONES = [10, 30, 60, 120];
+  var PULSE_COOLDOWN_DAYS = 14;
+  var PULSE_SNOOZE_DAYS = 7;
+
+  /**
+   * Computes exact remaining days and unlock progress for each analytical feature up to `today`.
+   * Matches the exact eligibility rules used by Stats, Impacts, and Mood Stability.
+   */
+  function computeUnlockRoadmap(configItems, coreMap, logMap, today) {
+    var ref = parseYMD(today) ? today : todayYMD();
+    var allDates = historyDatesUpTo(ref, coreMap, logMap);
+    var symptomItems = getFilteredItems(configItems || [], {
+      block: 'symptoms',
+      includeHidden: false,
+      includeChildren: false
+    });
+    var wasTracked = buildTrackedTest(configItems || [], logMap || {});
+    var loggedDays = 0;
+    var moodDays = 0;
+    var sleepDays = 0;
+    var symptomImpactDays = 0;
+
+    for (var i = 0; i < allDates.length; i++) {
+      var d = allDates[i];
+      var core = coreMap && coreMap[d];
+      if (core && hasValue(core.sleep_hours) && !Number.isNaN(Number(core.sleep_hours))) sleepDays++;
+      if (core && hasValue(core.mood)) {
+        var mv = Number(core.mood);
+        if (mv >= 1 && mv <= 5) moodDays++;
+      }
+      if (isCheckinDay(d, coreMap, logMap)) {
+        loggedDays++;
+        for (var si = 0; si < symptomItems.length; si++) {
+          if (wasTracked(symptomItems[si].item_id, d)) {
+            symptomImpactDays++;
+            break;
+          }
+        }
+      }
+    }
+
+    var tracksMood = moodDays > 0 || symptomItems.length === 0;
+    var impactDays = tracksMood ? moodDays : symptomImpactDays;
+    var span = allDates.length > 0 ? listDatesBetween(allDates[0] <= ref ? allDates[0] : ref, ref) : [];
+    var stab = calcStabilityOnDates(span, coreMap || {});
+    var stabilityUnlocked = stab.hasEnoughData;
+    var stabilityMissing = stabilityUnlocked ? 0 : stab.missingDays;
+    var stabilityCurrent = stabilityUnlocked ? STABILITY_DAYS : Math.max(0, STABILITY_DAYS - stabilityMissing);
+
+    var milestones = [
+      {
+        id: 'charts',
+        target: STATS_CHARTS_DAYS,
+        current: Math.min(loggedDays, STATS_CHARTS_DAYS),
+        missing: Math.max(0, STATS_CHARTS_DAYS - loggedDays),
+        unlocked: loggedDays >= STATS_CHARTS_DAYS,
+        metric: 'logged'
+      },
+      {
+        id: 'week',
+        target: STATS_WEEK_DAYS,
+        current: Math.min(loggedDays, STATS_WEEK_DAYS),
+        missing: Math.max(0, STATS_WEEK_DAYS - loggedDays),
+        unlocked: loggedDays >= STATS_WEEK_DAYS,
+        metric: 'logged'
+      },
+      {
+        id: 'impacts',
+        target: MIN_DAYS_FOR_LINKS,
+        current: Math.min(impactDays, MIN_DAYS_FOR_LINKS),
+        missing: Math.max(0, MIN_DAYS_FOR_LINKS - impactDays),
+        unlocked: impactDays >= MIN_DAYS_FOR_LINKS,
+        metric: tracksMood ? 'mood' : 'logged'
+      }
+    ];
+    if (tracksMood) {
+      milestones.push({
+        id: 'stability',
+        target: STABILITY_DAYS,
+        current: stabilityCurrent,
+        missing: stabilityMissing,
+        unlocked: stabilityUnlocked,
+        metric: 'mood'
+      });
+    }
+
+    var next = null;
+    var unlockedCount = 0;
+    for (var j = 0; j < milestones.length; j++) {
+      if (milestones[j].unlocked) unlockedCount++;
+      else if (!next) next = milestones[j];
+    }
+
+    return {
+      loggedDays: loggedDays,
+      moodDays: moodDays,
+      sleepDays: sleepDays,
+      tracksMood: tracksMood,
+      milestones: milestones,
+      next: next,
+      unlockedCount: unlockedCount,
+      totalMilestones: milestones.length,
+      allUnlocked: !next
+    };
+  }
+
+  /** Highest periodic check-in milestone reached for `loggedDays` (10, 30, 60, 120, 210, ...). */
+  function highestPulseMilestone(loggedDays) {
+    var days = Math.max(0, Math.floor(Number(loggedDays) || 0));
+    var best = 0;
+    for (var i = 0; i < PULSE_MILESTONES.length; i++) {
+      if (days >= PULSE_MILESTONES[i]) best = PULSE_MILESTONES[i];
+    }
+    if (days >= 120) {
+      best = 120 + Math.floor((days - 120) / 90) * 90;
+    }
+    return best;
+  }
+
+  /** Decides whether an occasional helpfulness check-in should be offered at this milestone. */
+  function computeFeedbackPrompt(params) {
+    var p = params || {};
+    if (p.enabled === false) return { show: false, milestone: 0 };
+    var today = parseYMD(p.today) ? p.today : todayYMD();
+    var m = highestPulseMilestone(p.loggedDays);
+    var st = p.state || {};
+    var lastMilestone = Number(st.lastMilestone) || 0;
+    if (m === 0 || m <= lastMilestone) return { show: false, milestone: 0 };
+    if (st.snoozedUntil && parseYMD(st.snoozedUntil) && today < st.snoozedUntil) {
+      return { show: false, milestone: 0 };
+    }
+    if (st.lastAnsweredDate && parseYMD(st.lastAnsweredDate)) {
+      if (dayNumber(today) - dayNumber(st.lastAnsweredDate) < PULSE_COOLDOWN_DAYS) {
+        return { show: false, milestone: 0 };
+      }
+    }
+    return { show: true, milestone: m };
+  }
+
   var TrackerAnalytics = {
     MONTH_NAMES: MONTH_NAMES,
     monthName: monthName,
@@ -9997,6 +10366,10 @@ globalThis.TRACKER_SYNC = true;
     computeSleepReport: computeSleepReport,
     computeNumbersReport: computeNumbersReport,
     computeFocusReport: computeFocusReport,
+    computeUnlockRoadmap: computeUnlockRoadmap,
+    highestPulseMilestone: highestPulseMilestone,
+    computeFeedbackPrompt: computeFeedbackPrompt,
+    PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv
   };
 
@@ -12580,6 +12953,7 @@ globalThis.TRACKER_SYNC = true;
   var VERSION = 1;
 
   var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused', 'detail_mode', 'detail_prompt'];
+  var SPLIT_ITEM_FIELDS = ['order', 'paused'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -12624,6 +12998,9 @@ globalThis.TRACKER_SYNC = true;
       ITEM_FIELDS.forEach(function (f) { item[f] = v[f] === undefined || v[f] === null ? '' : v[f]; });
       if (originalName) item.name = originalName(v);
       out['item|' + v.item_id] = { value: item, time: FIRST };
+      SPLIT_ITEM_FIELDS.forEach(function (f) {
+        out['itemf|' + v.item_id + '|' + f] = { value: item[f], time: FIRST };
+      });
     });
     db.dailyCore.forEach(function (c) {
       var time = timeOf(c.updated_at);
@@ -12676,7 +13053,15 @@ globalThis.TRACKER_SYNC = true;
   function isKnown(key) {
     var parts = key.split('|');
     if (parts[0] === 'day') return parts[2] === 'sleep' || parts[2] === 'calm' || CORE_FIELDS.indexOf(parts[2]) !== -1;
+    if (parts[0] === 'itemf') return parts.length === 3 && SPLIT_ITEM_FIELDS.indexOf(parts[2]) !== -1;
     return ['item', 'pref', 'log', 'detail', 'auto', 'typed'].indexOf(parts[0]) !== -1;
+  }
+
+  function stripSplit(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+    var out = Object.assign({}, obj);
+    SPLIT_ITEM_FIELDS.forEach(function (f) { delete out[f]; });
+    return out;
   }
 
   /** An item with also the fields that only a newer version knows. */
@@ -12699,9 +13084,21 @@ globalThis.TRACKER_SYNC = true;
       var old = state[key];
       var time = flat[key].time;
       var isAuto = time === AUTOMATIC;
-      var value = key.indexOf('item|') === 0 ? withOldFields(old, flat[key].value) : flat[key].value;
-      var was = old && old[1] && key.indexOf('item|') === 0 ? withNewFields(old[1]) : old && old[1];
-      if (old && same(was, value) && (isAuto || !old[2])) return;
+      var isItem = key.indexOf('item|') === 0;
+      var value = isItem ? withOldFields(old, flat[key].value) : flat[key].value;
+      var was = old && old[1] && isItem ? withNewFields(old[1]) : old && old[1];
+      if (old && same(isItem ? stripSplit(was) : was, isItem ? stripSplit(value) : value) && (isAuto || !old[2])) return;
+      if (!old && key.indexOf('itemf|') === 0) {
+        var parts = key.split('|');
+        var parentOld = state['item|' + parts[1]];
+        if (parentOld && parentOld[1] && typeof parentOld[1] === 'object') {
+          var parentVal = parentOld[1][parts[2]] === undefined ? '' : parentOld[1][parts[2]];
+          if (same(parentVal, value)) {
+            out[key] = entry(parentOld[0], value, false);
+            return;
+          }
+        }
+      }
       if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
@@ -12738,7 +13135,18 @@ globalThis.TRACKER_SYNC = true;
     Object.keys(out).forEach(function (key) {
       if (key.indexOf('item|') !== 0 || out[key][1] !== null) return;
       var kept = mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
-      if (kept && (used[key] || (isFirst && kept === mine[key]))) out[key] = [out[key][0] + 1, kept[1]];
+      if (kept && (used[key] || (isFirst && kept === mine[key]))) {
+        out[key] = [out[key][0] + 1, kept[1]];
+        var id = key.slice(5);
+        var src = kept === mine[key] ? mine : theirs;
+        SPLIT_ITEM_FIELDS.forEach(function (f) {
+          var fk = 'itemf|' + id + '|' + f;
+          if (out[fk] && out[fk][1] === null) {
+            var fVal = src[fk] && src[fk][1] !== null ? src[fk][1] : (kept[1][f] === undefined ? '' : kept[1][f]);
+            out[fk] = [out[fk][0] + 1, fVal];
+          }
+        });
+      }
     });
     return out;
   }
@@ -12758,6 +13166,7 @@ globalThis.TRACKER_SYNC = true;
   /** Back to { configItems, dailyCore, dailyLog, settings }. */
   function inflate(state) {
     var items = [];
+    var itemFields = {};
     var core = {};
     var log = [];
     var settings = {};
@@ -12781,6 +13190,8 @@ globalThis.TRACKER_SYNC = true;
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
       if (parts[0] === 'item') {
         items.push(Object.assign({ item_id: parts[1] }, value));
+      } else if (parts[0] === 'itemf') {
+        (itemFields[parts[1]] = itemFields[parts[1]] || {})[parts[2]] = value;
       } else if (parts[0] === 'pref') {
         settings[parts[1]] = value;
       } else if (parts[0] === 'log') {
@@ -12828,6 +13239,7 @@ globalThis.TRACKER_SYNC = true;
       if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
+    items.forEach(function (v) { if (itemFields[v.item_id]) Object.assign(v, itemFields[v.item_id]); });
     items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
     return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log, settings: settings };
   }
@@ -12844,6 +13256,8 @@ globalThis.TRACKER_SYNC = true;
     if (/^pref\|\w+$/.test(key)) return value !== undefined;
     if (!isKnown(key)) return /^[\w-]+(\|[^|]+)*$/.test(key);
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
+    var im = /^itemf\|([\w-]+)\|(order|paused)$/.exec(key);
+    if (im) return value === null || (im[2] === 'order' ? (typeof value === 'number' && isFinite(value)) || value === '' : typeof value === 'string');
     var m = /^(day|log|detail|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
     if (value === null) return true;
@@ -12875,7 +13289,7 @@ globalThis.TRACKER_SYNC = true;
 
   /** Something to show: at least one item or one day. */
   function hasContent(state) {
-    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key) && isKnown(key); });
+    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key) && key.indexOf('itemf|') !== 0 && isKnown(key); });
   }
 
   var TrackerSync = {
@@ -13614,6 +14028,13 @@ globalThis.TRACKER_SYNC = true;
     exporting: null,
     exportChoices: null,
     locking: null,
+    feedback: null,
+    promptDialog: null,
+    pulseRating: 0,
+    pulseMessage: '',
+    pulseBusy: false,
+    pulseError: '',
+    pulseSent: false,
     undo: null,
     remindAt: '21:00',
     checking: false,
@@ -13711,6 +14132,7 @@ globalThis.TRACKER_SYNC = true;
     if (inUse.extras) useSetting('extras', inUse.extras);
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
+    if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
   }
 
   function useSetting(name, value) {
@@ -13728,6 +14150,8 @@ globalThis.TRACKER_SYNC = true;
       tellLogged(); // for the widget and the reminder
     } else if (name === 'tipDone') {
       prefs.tipDone = value === true;
+    } else if (name === 'feedbackPrompts') {
+      prefs.feedbackPrompts = value !== false;
     } else if (name === 'reminder') {
       var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
       if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);
@@ -13980,13 +14404,13 @@ globalThis.TRACKER_SYNC = true;
     return cloud.connect().then(function () {
       var problem = cloud.status().problem;
       if (problem && state.picker) cloud.disconnect(); // the button is still there to try again
-      if (problem) window.alert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
+      if (problem) showAlert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
       else if (state.picker) {
-        window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+        showAlert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
         if (state.welcome) leaveWelcome();
       }
     }, function (err) {
-      if (err.code !== 'signin') window.alert(cloudProblem(err)); // otherwise the user closed the window
+      if (err.code !== 'signin') showAlert(cloudProblem(err)); // otherwise the user closed the window
     });
   }
 
@@ -14355,19 +14779,23 @@ globalThis.TRACKER_SYNC = true;
     var damaged = renderDamagedBanner();
     if (damaged) return damaged;
     var update = renderUpdateBanner();
-    if (update || cloudIsOn()) return update; // one at a time
-    var last = prefs.lastBackup || '';
-    var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
-    if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
-    return (
-      '<div class="local-banner">' +
-      '<div><strong>' + (last ? tr('Last backup: {date}.', { date: esc(formatShortDate(last)) }) : tr('You have no backup yet.')) + '</strong> ' +
-      placeText(tr('Your days are only in this browser.'), tr('Your days are only on this phone.')) + '</div>' +
-      '<div class="local-banner-actions">' +
-      '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
-      '<button type="button" class="btn btn-sm" data-action="backup-later">' + tr('Later') + '</button>' +
-      '</div></div>'
-    );
+    if (update) return update; // one at a time
+    if (!cloudIsOn()) {
+      var last = prefs.lastBackup || '';
+      var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
+      if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) >= BACKUP_EVERY) {
+        return (
+          '<div class="local-banner">' +
+          '<div><strong>' + (last ? tr('Last backup: {date}.', { date: esc(formatShortDate(last)) }) : tr('You have no backup yet.')) + '</strong> ' +
+          placeText(tr('Your days are only in this browser.'), tr('Your days are only on this phone.')) + '</div>' +
+          '<div class="local-banner-actions">' +
+          '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="backup-later">' + tr('Later') + '</button>' +
+          '</div></div>'
+        );
+      }
+    }
+    return renderPulseBanner();
   }
 
   /** The days saved so far are now in a file. */
@@ -14861,6 +15289,28 @@ globalThis.TRACKER_SYNC = true;
     return Analytics.isAvoid(item) || !isScale(item);
   }
 
+  /** Discreet progress nudge during the first ~10 days so new users see the next chart unlock. */
+  function renderJourneyCard() {
+    if (state.demo || state.tour || state.mode !== 'local' || prefs.hideJourney) return '';
+    var roadmap = Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
+    if (!roadmap.next || roadmap.loggedDays >= 10) return '';
+    var m = roadmap.next;
+    var info = milestoneInfo(m.id);
+    var pct = Math.min(100, Math.round((m.current / m.target) * 100));
+    var moodHint = m.metric === 'mood' && roadmap.moodDays < roadmap.loggedDays ? ' · ' + tr('Log your mood to count today') : '';
+    return (
+      '<section class="card journey-card">' +
+      '<div class="journey-head"><div><h2 class="card-title">' + trn(m.missing, '1 more day to unlock: {name}', '{n} more days to unlock: {name}', { name: esc(info.title) }) + '</h2>' +
+      '<div class="card-subtitle">' + esc(info.desc) + esc(moodHint) + '</div></div>' +
+      '<div class="toolbar-group no-wrap"><button type="button" class="btn btn-sm" data-action="open-stats">' +
+      (roadmap.loggedDays < DAYS_FOR_STATS ? tr('See roadmap') : tr('Open Stats')) + '</button>' +
+      '<button type="button" class="btn btn-sm" data-action="hide-journey" aria-label="' + tr('Hide') + '">✕</button></div></div>' +
+      '<div class="roadmap-bar-row"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
+      '<span class="pill-badge">' + m.current + ' / ' + m.target + '</span></div>' +
+      '</section>'
+    );
+  }
+
   function renderTodayView() {
     var ymd = state.selectedDate;
     var core = state.coreMap[ymd] || {};
@@ -15090,7 +15540,8 @@ globalThis.TRACKER_SYNC = true;
             : '') +
           '<section class="card">' + (extraMetrics ? '<div class="metrics-split">' + extraMetrics + '</div>' : '') + noteHtml + '</section>'
         : '') +
-      '</div></div>'
+      '</div></div>' +
+      renderJourneyCard()
     );
   }
 
@@ -15383,15 +15834,56 @@ globalThis.TRACKER_SYNC = true;
     return headerHtml + renderStatsOverview(range);
   }
 
+  function milestoneInfo(id) {
+    if (id === 'charts') return { title: tr('First charts and weekly summary'), desc: tr('Mood trend, habit strength and your week at a glance') };
+    if (id === 'week') return { title: tr('First full week'), desc: tr('Compare goals and see your first weekly rhythm') };
+    if (id === 'impacts') return { title: tr('What goes with your better days'), desc: tr('Impacts compares days with and without each habit and sleep range') };
+    return { title: tr('Mood stability'), desc: tr('A 0–100 score showing how steady your days are') };
+  }
+
+  function renderRoadmapList(milestones, onlyLocked) {
+    var list = onlyLocked ? milestones.filter(function (m) { return !m.unlocked; }) : milestones;
+    return '<div class="roadmap-list">' + list.map(function (m) {
+      var info = milestoneInfo(m.id);
+      var pct = Math.min(100, Math.round((m.current / m.target) * 100));
+      var badge = m.unlocked
+        ? '<span class="pill-badge positive">✓ ' + m.target + '/' + m.target + '</span>'
+        : '<span class="pill-badge">' + trn(m.missing, '{n} day left', '{n} days left') + ' · ' + m.current + '/' + m.target + '</span>';
+      return (
+        '<div class="roadmap-item' + (m.unlocked ? ' unlocked' : '') + '">' +
+        '<div class="roadmap-head"><strong>' + esc(info.title) + '</strong>' + badge + '</div>' +
+        '<div class="card-subtitle">' + esc(info.desc) + '</div>' +
+        '<div class="progress-track"><div class="progress-fill' + (m.unlocked ? ' positive' : '') + '" style="width:' + pct + '%;"></div></div>' +
+        '</div>'
+      );
+    }).join('') + '</div>';
+  }
+
+  function renderUnlockProgressCard(roadmap) {
+    if (state.demo || roadmap.allUnlocked) return '';
+    return (
+      '<section class="card journey-card">' +
+      '<div class="card-header keep-row"><div><h3 class="card-title">' + tr('Coming up next') + '</h3>' +
+      '<div class="card-subtitle">' + tr('{done} of {total} unlocked', { done: roadmap.unlockedCount, total: roadmap.totalMilestones }) + '</div></div></div>' +
+      renderRoadmapList(roadmap.milestones, true) +
+      '</section>'
+    );
+  }
+
   /** With almost no days every chart would only say that it is empty: once is enough. */
   function renderStatsWelcome(logged) {
+    var roadmap = Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
+    var head = logged === 0
+      ? tr('Your charts appear after {n} days', { n: DAYS_FOR_STATS })
+      : trn(DAYS_FOR_STATS - logged, '1 more day to unlock your first charts', '{n} more days to unlock your first charts');
     return (
       '<section class="card welcome-card">' +
-      '<h2 class="card-title">' + tr('Your charts appear after {n} days', { n: DAYS_FOR_STATS }) + '</h2>' +
+      '<h2 class="card-title">' + head + '</h2>' +
       '<div class="card-subtitle">' + (logged === 0
         ? tr('Here you will see how mood, sleep and habits change, and what goes together with your better days.')
         : trn(logged, 'You have logged {n} day so far.', 'You have logged {n} days so far.')) + '</div>' +
-      (state.mode === 'local' && !state.demo ? '<button type="button" class="btn btn-primary" data-action="load-demo">' + tr('See an example with sample data') + '</button>' : '') +
+      renderRoadmapList(roadmap.milestones, false) +
+      (state.mode === 'local' && !state.demo ? '<div class="toolbar-group" style="margin-top:14px;"><button type="button" class="btn btn-primary" data-action="load-demo">' + tr('See an example with sample data') + '</button></div>' : '') +
       '</section>'
     );
   }
@@ -15487,11 +15979,15 @@ globalThis.TRACKER_SYNC = true;
     );
   }
 
-  function renderEmptyBanner(missingDays, msg) {
+  function renderEmptyBanner(missingDays, msg, current, target) {
+    var pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
     return (
       '<div class="empty-chart-box">' +
       '<strong>' + tr('More data is needed to draw this chart.') + '</strong><br/>' +
       esc(msg || trn(missingDays, 'About one more logged day is needed to see reliable trends.', 'About {n} more logged days are needed to see reliable trends.')) +
+      (target > 0
+        ? '<div class="empty-progress"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div><small>' + current + ' / ' + target + '</small></div>'
+        : '') +
       '</div>'
     );
   }
@@ -15526,7 +16022,7 @@ globalThis.TRACKER_SYNC = true;
 
     if (!rep.hasEnoughData) {
       return '<section class="card"><div class="card-header"><h3 class="card-title">' + tr('Focus') + '</h3>' + picker + '</div>' +
-        renderEmptyBanner(rep.missingDays, tr('Log at least 3 full days ({n} to go) to spot times, triggers and protective factors.', { n: rep.missingDays })) +
+        renderEmptyBanner(rep.missingDays, tr('Log at least 3 full days ({n} to go) to spot times, triggers and protective factors.', { n: rep.missingDays }), rep.compiledCount, 3) +
         '</section>';
     }
 
@@ -15752,7 +16248,7 @@ globalThis.TRACKER_SYNC = true;
 
     // 1. Mood over time
     var timelineContent = !timeline.hasEnoughData
-      ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
+      ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'), timeline.ratedCount, 2)
       : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone()), 'mood') +
         (highlightItem && timeline.highlightedCount > 0
           ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({days}): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
@@ -15801,7 +16297,7 @@ globalThis.TRACKER_SYNC = true;
 
     // 3. Average mood Mon-Sun
     var weekdayContent = !weekday.hasEnoughData
-      ? renderEmptyBanner(weekday.missingDays)
+      ? renderEmptyBanner(weekday.missingDays, '', weekday.ratedCount, 3)
       : '<div class="svg-chart-wrap">' + Charts.renderWeekdayBarsSvg(weekday.weekdays, weekday.bestDow) + '</div>' +
         '<div class="card-subtitle" style="margin-top:6px;">' +
         (weekday.isTooEarly ? tr('The best day appears when at least two weekdays have 3 moods each.')
@@ -15812,7 +16308,7 @@ globalThis.TRACKER_SYNC = true;
 
     // 4. Mood stability (0-100)
     var stabilityContent = !stability.hasEnoughData
-      ? renderEmptyBanner(stability.missingDays, stability.explanation)
+      ? renderEmptyBanner(stability.missingDays, stability.explanation, Math.max(0, 14 - stability.missingDays), 14)
       : '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">' +
         '<div><div style="font-size:38px;font-weight:800;line-height:1;color:var(--accent);">' + stability.score + '<span style="font-size:16px;color:var(--text-muted);"> / 100</span></div>' +
         '<div style="margin-top:6px;"><span class="pill-badge accent">' + esc(tr(stability.bandLabel)) + '</span>' +
@@ -15907,8 +16403,10 @@ globalThis.TRACKER_SYNC = true;
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';
+    var roadmap = state.demo ? null : Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
     var html =
       renderSummaryCard(range, actRes, hasMood) +
+      (roadmap ? renderUnlockProgressCard(roadmap) : '') +
       (habitsFirst ? habitsRow + detailsCard + timelineCard : timelineCard + habitsRow + detailsCard);
     if (!hasMood) return html;
     html +=
@@ -15988,7 +16486,7 @@ globalThis.TRACKER_SYNC = true;
       '</section>';
 
     if (!res.hasEnoughData) {
-      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays })) + '</section>';
+      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays }), res.totalEvaluatedDays, 10) + '</section>';
     }
 
     function impactRows(list) {
@@ -16990,9 +17488,18 @@ globalThis.TRACKER_SYNC = true;
         '<button type="button" class="btn btn-sm btn-danger" data-action="reset-all">' + tr('Start again') + '</button>'));
     }
 
+    var feedbackCard = !state.demo && canSendFeedback()
+      ? settingsCard(tr('Help improve it'),
+          settingRow(tr('Send an idea or report a problem'), tr('Only what you write here is sent. Your days stay on your device.'),
+            '<button type="button" class="btn btn-sm" data-action="feedback-open">' + tr('Write') + '</button>') +
+          '<label class="setting-row"><span><strong>' + tr('Occasional check-in questions') + '</strong>' +
+          '<small>' + tr('Every few weeks, a quick optional question on whether the app is helping you') + '</small></span>' +
+          '<input type="checkbox" class="switch" role="switch" id="pref-feedback-prompts"' + (prefs.feedbackPrompts !== false ? ' checked' : '') + ' /></label>')
+      : '';
+
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
-      '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data +
+      '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data + feedbackCard +
       (rows.length > 0 ? settingsCard(tr('Delete and start over'), rows.join('')) : '') +
       '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
@@ -17132,25 +17639,32 @@ globalThis.TRACKER_SYNC = true;
   function deleteItem(item) {
     var why = whyOnlyHidden(item);
     if (why) {
-      window.alert(why);
+      showAlert(why);
       return;
     }
     var days = daysLogged(item);
-    if (days > 0 && !window.confirm(tr('Delete “{name}”?', { name: item.name }) + ' ' +
-      trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.'))) return;
-    var ids = withDetails(item);
-    var byDate = {};
-    state.dailyLog.forEach(function (row) {
-      if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
-    });
-    state.configItems = state.configItems.filter(function (v) { return ids.indexOf(v.item_id) === -1; });
-    if (days > 0) {
-      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
-      rebuildMaps();
+    function finishDelete() {
+      var ids = withDetails(item);
+      var byDate = {};
+      state.dailyLog.forEach(function (row) {
+        if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
+      });
+      state.configItems = state.configItems.filter(function (v) { return ids.indexOf(v.item_id) === -1; });
+      if (days > 0) {
+        state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+        rebuildMaps();
+      }
+      adapter.saveConfigItems(state.configItems);
+      closeModal();
+      render();
     }
-    adapter.saveConfigItems(state.configItems);
-    closeModal();
-    render();
+    if (days > 0) {
+      showConfirm(tr('Delete “{name}”?', { name: item.name }) + ' ' +
+        trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.'), { danger: true, okLabel: tr('Delete') })
+        .then(function (yes) { if (yes) finishDelete(); });
+      return;
+    }
+    finishDelete();
   }
 
   /* ================= PAUSE A HABIT ================= */
@@ -17664,12 +18178,16 @@ globalThis.TRACKER_SYNC = true;
   function removeDetail(item) {
     if (!itemHasData(item.item_id)) {
       state.configItems = state.configItems.filter(function (v) { return v !== item; });
-    } else {
-      if (!window.confirm(tr('Remove “{name}”? The days already logged are kept, and you can bring it back from the hidden items.', { name: item.name }))) return;
-      setItemActive(item, false);
+      adapter.saveConfigItems(state.configItems);
+      render();
+      return;
     }
-    adapter.saveConfigItems(state.configItems);
-    render();
+    showConfirm(tr('Remove “{name}”? The days already logged are kept, and you can bring it back from the hidden items.', { name: item.name })).then(function (yes) {
+      if (!yes) return;
+      setItemActive(item, false);
+      adapter.saveConfigItems(state.configItems);
+      render();
+    });
   }
 
   /** The block chosen in the dialog: habits, symptoms or metrics. */
@@ -17792,10 +18310,89 @@ globalThis.TRACKER_SYNC = true;
     if (state.exporting && state.exporting.url) URL.revokeObjectURL(state.exporting.url);
     state.exporting = null;
     state.locking = null;
+    state.feedback = null;
     renderModal();
     // Back to the button that opened it.
     var opener = from && document.querySelector(from);
     if (opener && document.activeElement === document.body) opener.focus({ preventScroll: true });
+  }
+
+  /* ================= CUSTOM ALERT / CONFIRM DIALOGS ================= */
+
+  var dialogQueue = [];
+
+  function enqueueDialog(spec) {
+    spec.fromEl = document.activeElement;
+    spec.fromSelector = focusSelector(document.activeElement);
+    if (state.promptDialog) dialogQueue.push(spec);
+    else {
+      state.promptDialog = spec;
+      renderDialog();
+    }
+  }
+
+  function showAlert(message, opts) {
+    return new Promise(function (resolve) {
+      enqueueDialog({
+        kind: 'alert',
+        title: (opts && opts.title) || '',
+        message: String(message || ''),
+        okLabel: (opts && opts.okLabel) || tr('OK'),
+        danger: false,
+        resolve: resolve
+      });
+    });
+  }
+
+  function showConfirm(message, opts) {
+    return new Promise(function (resolve) {
+      enqueueDialog({
+        kind: 'confirm',
+        title: (opts && opts.title) || '',
+        message: String(message || ''),
+        okLabel: (opts && opts.okLabel) || tr('Continue'),
+        danger: Boolean(opts && opts.danger),
+        resolve: resolve
+      });
+    });
+  }
+
+  function renderDialog() {
+    var rootEl = document.getElementById('dialog-root');
+    if (!rootEl) return;
+    var d = state.promptDialog;
+    if (!d) {
+      rootEl.innerHTML = '';
+      return;
+    }
+    var paragraphs = d.message.split(/\n\n+/).map(function (p) {
+      return '<p class="dialog-message">' + esc(p) + '</p>';
+    }).join('');
+    var labelAttr = d.title ? 'aria-labelledby="dialog-title"' : 'aria-label="' + esc(d.kind === 'confirm' ? tr('Confirm') : tr('Notice')) + '"';
+    rootEl.innerHTML =
+      '<div class="modal-backdrop dialog-backdrop" id="dialog-backdrop">' +
+      '<div class="modal-card dialog-card" role="alertdialog" aria-modal="true" ' + labelAttr + ' aria-describedby="dialog-body">' +
+      (d.title ? '<div class="card-header"><h3 class="card-title" id="dialog-title">' + esc(d.title) + '</h3></div>' : '') +
+      '<div id="dialog-body">' + paragraphs + '</div>' +
+      '<div class="toolbar-group modal-actions">' +
+      (d.kind === 'confirm' ? '<button type="button" class="btn" data-action="dialog-cancel">' + tr('Cancel') + '</button>' : '') +
+      '<button type="button" class="btn ' + (d.danger ? 'btn-danger' : 'btn-primary') + '" data-action="dialog-ok">' + esc(d.okLabel) + '</button>' +
+      '</div></div></div>';
+    var focusTarget = rootEl.querySelector(d.kind === 'confirm' && d.danger ? '[data-action="dialog-cancel"]' : '[data-action="dialog-ok"]');
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+  }
+
+  function resolveDialog(accepted) {
+    var d = state.promptDialog;
+    if (!d) return;
+    state.promptDialog = dialogQueue.shift() || null;
+    renderDialog();
+    d.resolve(d.kind === 'confirm' ? Boolean(accepted) : undefined);
+    if (!state.promptDialog && document.activeElement === document.body) {
+      var back = (d.fromEl && document.body.contains(d.fromEl) ? d.fromEl : null) ||
+        (d.fromSelector ? document.querySelector(d.fromSelector) : null);
+      if (back) back.focus({ preventScroll: true });
+    }
   }
 
   /** What is about to be deleted, a way to keep a copy, and where: here only, or on every synced device. */
@@ -17828,41 +18425,48 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function resetAll(everywhere) {
-    if (!window.confirm(tr('Really delete everything and start again?'))) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.modal-card button'), function (b) { b.disabled = true; });
-    var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
-    first.then(adapter.resetAll).then(function (data) {
-      ['setupDone', 'lastBackup', 'backupLater'].forEach(function (key) { delete prefs[key]; });
-      adapter.savePrefs(prefs);
-      if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
-      closeModal();
-      state.phoneStep = false;
-      state.remindAt = '21:00';
-      state.undo = null;
-      state.autoEdit = {};
-      state.expanded = {};
-      state.focusSymptomId = '';
-      state.detailsItemId = '';
-      state.detailsQuery = '';
-      state.quickDetailFor = '';
-      state.noteQuery = '';
-      state.itemQuery = '';
-      state.activeTab = 'today';
-      state.selectedDate = state.today;
-      state.weekAnchorDate = state.today;
-      reloadFrom(data);
-      tellLogged();
-      openPicker(true);
-      render();
-      window.scrollTo(0, 0);
-    }).catch(function (err) {
-      renderModal();
-      notDeleted(err);
+    showConfirm(tr('Really delete everything and start again?'), { danger: true, okLabel: tr('Delete') }).then(function (yes) {
+      if (!yes) return;
+      Array.prototype.forEach.call(document.querySelectorAll('#modal-root .modal-card button'), function (b) { b.disabled = true; });
+      var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
+      first.then(adapter.resetAll).then(function (data) {
+        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney'].forEach(function (key) { delete prefs[key]; });
+        adapter.savePrefs(prefs);
+        if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
+        closeModal();
+        state.phoneStep = false;
+        state.remindAt = '21:00';
+        state.undo = null;
+        state.autoEdit = {};
+        state.expanded = {};
+        state.focusSymptomId = '';
+        state.detailsItemId = '';
+        state.detailsQuery = '';
+        state.quickDetailFor = '';
+        state.noteQuery = '';
+        state.itemQuery = '';
+        state.pulseRating = 0;
+        state.pulseMessage = '';
+        state.pulseBusy = false;
+        state.pulseError = '';
+        state.pulseSent = false;
+        state.activeTab = 'today';
+        state.selectedDate = state.today;
+        state.weekAnchorDate = state.today;
+        reloadFrom(data);
+        tellLogged();
+        openPicker(true);
+        render();
+        window.scrollTo(0, 0);
+      }).catch(function (err) {
+        renderModal();
+        notDeleted(err);
+      });
     });
   }
 
   function notDeleted(err) {
-    window.alert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
+    showAlert(tr('Nothing was deleted:') + ' ' + (err.code === 'offline' ? tr('No connection: try again later.') : 'code' in err ? cloudProblem(err) : tr(err.message)));
   }
 
   /** The file has days and so does this place: the user says what happens to them. */
@@ -18114,12 +18718,16 @@ globalThis.TRACKER_SYNC = true;
       var rule = losesDetail
         ? tr('The values already logged ({days}) will be converted to 3 levels: 1–3 → 1, 4–6 → 2, 7–10 → 3. The exact numbers cannot be recovered. Continue?', { days: trn(days, '{n} day', '{n} days') })
         : tr('The values already logged ({days}) will be converted to the 0–10 scale: 1 → 2, 2 → 5, 3 → 8, a plain tick → 5. Continue?', { days: trn(days, '{n} day', '{n} days') });
-      if (!window.confirm(rule)) return false;
-      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
-      rebuildMaps();
+      return showConfirm(rule).then(function (yes) {
+        if (!yes) return false;
+        state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+        rebuildMaps();
+        items.forEach(function (item) { item.input_type = newType; });
+        return true;
+      });
     }
     items.forEach(function (item) { item.input_type = newType; });
-    return true;
+    return Promise.resolve(true);
   }
 
   function renderModal() {
@@ -18160,6 +18768,10 @@ globalThis.TRACKER_SYNC = true;
     }
     if (state.pausing) {
       renderPause(rootEl);
+      return;
+    }
+    if (state.feedback) {
+      renderFeedbackModal(rootEl);
       return;
     }
     if (!state.modalItem) {
@@ -18218,6 +18830,260 @@ globalThis.TRACKER_SYNC = true;
       '</div></div>';
     updateModalFields();
     if (m.isNew || !isPhone()) document.getElementById('m-name').focus();
+  }
+
+  /* ================= IN-APP FEEDBACK & PERIODIC CHECK-IN ================= */
+
+  var feedbackSeq = 0;
+  var feedbackWaiters = {};
+
+  function canSendFeedback() {
+    if (state.mode === 'gas') return false;
+    return Boolean(phone ? phone.sendFeedback : root.TRACKER_FEEDBACK_SERVER);
+  }
+
+  function feedbackUrl() {
+    if (root.TRACKER_PAGE && location.href.indexOf(root.TRACKER_PAGE) === 0) return root.TRACKER_FEEDBACK_SERVER;
+    if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') return new URL('feedback', location.href).href;
+    return root.TRACKER_FEEDBACK_SERVER;
+  }
+
+  function detectPlatform() {
+    if (phone) return 'android';
+    var isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    return isApple ? 'ios' : 'web';
+  }
+
+  function sendFeedbackPayload(payload) {
+    var body = Object.assign({}, payload, {
+      platform: detectPlatform(),
+      version: root.TRACKER_VERSION || '',
+      lang: I18n.language()
+    });
+    if (phone && phone.sendFeedback) {
+      return new Promise(function (resolve, reject) {
+        var id = String(++feedbackSeq);
+        var timer = setTimeout(function () {
+          delete feedbackWaiters[id];
+          reject(new Error('offline'));
+        }, 20000);
+        feedbackWaiters[id] = function (code) {
+          clearTimeout(timer);
+          if (!code) resolve({ ok: true });
+          else reject(new Error(code));
+        };
+        phone.sendFeedback(id, JSON.stringify(body));
+      });
+    }
+    var url = feedbackUrl();
+    if (!url) return Promise.reject(new Error('setup'));
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(body)
+    }).catch(function () {
+      throw new Error('offline');
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (got) {
+        if (res.ok && got.ok) return got;
+        if (res.status === 429) throw new Error('rate');
+        if (res.status === 503 || got.error === 'setup') throw new Error('setup');
+        throw new Error(got.error || 'error');
+      });
+    });
+  }
+
+  function onPhoneFeedback(id, code) {
+    var waiter = feedbackWaiters[id];
+    delete feedbackWaiters[id];
+    if (waiter) waiter(code);
+  }
+
+  function feedbackErrorText(code) {
+    if (code === 'offline') return tr('No connection: try again later.');
+    if (code === 'rate') return tr('Too many messages sent: try again in a few minutes.');
+    if (code === 'setup') return tr('Feedback is not set up on the server yet.');
+    if (code === 'empty') return tr('Write at least a few words before sending.');
+    return tr('Could not send right now. Please try again later.');
+  }
+
+  function openFeedbackModal(category) {
+    state.feedback = {
+      category: category || 'idea',
+      message: '',
+      contact: '',
+      busy: false,
+      error: '',
+      sent: false
+    };
+    renderModal();
+  }
+
+  function renderFeedbackModal(rootEl) {
+    var fb = state.feedback;
+    if (!fb) return;
+    if (fb.sent) {
+      rootEl.innerHTML =
+        '<div class="modal-backdrop" id="modal-backdrop">' +
+        '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+        '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Help improve it') + '</h3>' +
+        '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+        '<p class="feedback-done">' + tr('Thank you! Your message has been sent.') + '</p>' +
+        '<div class="toolbar-group modal-actions"><button type="button" class="btn btn-primary" data-action="close-modal">' + tr('Close') + '</button></div>' +
+        '</div></div>';
+      rootEl.querySelector('[data-action="close-modal"]').focus();
+      return;
+    }
+
+    rootEl.innerHTML =
+      '<div class="modal-backdrop" id="modal-backdrop">' +
+      '<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
+      '<div class="card-header"><h3 class="card-title" id="modal-title">' + tr('Send an idea or report a problem') + '</h3>' +
+      '<button type="button" class="btn btn-sm" data-action="close-modal" aria-label="' + tr('Close') + '">✕</button></div>' +
+      '<p class="card-subtitle feedback-privacy">' + tr('Only what you write here is sent. Your days stay on your device.') + '</p>' +
+      '<form id="feedback-form" novalidate>' +
+      '<fieldset class="form-field segmented"><legend>' + tr('What is it about?') + '</legend><div>' +
+      [['idea', tr('Idea')], ['bug', tr('Problem')], ['other', tr('Other')]].map(function (c) {
+        return '<label><input type="radio" name="fb-category" value="' + c[0] + '"' + (fb.category === c[0] ? ' checked' : '') + ' /><span>' + c[1] + '</span></label>';
+      }).join('') +
+      '</div></fieldset>' +
+      '<div class="form-field"><label for="fb-message">' + tr('Your message') + '</label>' +
+      '<textarea class="note-textarea" id="fb-message" required maxlength="2000" placeholder="' + tr('What would make the app clearer or more useful? Or what went wrong?') + '">' + esc(fb.message) + '</textarea>' +
+      '<small class="feedback-counter" id="fb-counter">' + fb.message.length + ' / 2000</small></div>' +
+      '<div class="form-field"><label for="fb-contact">' + tr('How to reply to you (optional)') + '</label>' +
+      '<input type="text" class="text-input" id="fb-contact" maxlength="200" autocomplete="off" value="' + esc(fb.contact) + '" placeholder="' + tr('Email or Telegram handle, only if you want a reply') + '" /></div>' +
+      '<div class="feedback-honeypot" aria-hidden="true"><label for="fb-website">Website</label><input type="text" id="fb-website" tabindex="-1" autocomplete="off" /></div>' +
+      '<div class="lock-problem" id="fb-error" role="alert">' + esc(fb.error) + '</div>' +
+      '<div class="toolbar-group modal-actions">' +
+      '<button type="button" class="btn" data-action="close-modal">' + tr('Cancel') + '</button>' +
+      '<button type="submit" class="btn btn-primary" data-action="feedback-send"' + (fb.busy ? ' disabled' : '') + '>' + (fb.busy ? tr('Sending…') : tr('Send')) + '</button>' +
+      '</div></form></div></div>';
+    document.getElementById('fb-message').focus();
+  }
+
+  function submitFeedback() {
+    var fb = state.feedback;
+    if (!fb || fb.busy) return;
+    var catEl = document.querySelector('input[name="fb-category"]:checked');
+    var msgEl = document.getElementById('fb-message');
+    var contactEl = document.getElementById('fb-contact');
+    var trapEl = document.getElementById('fb-website');
+    fb.category = catEl ? catEl.value : 'idea';
+    fb.message = msgEl ? msgEl.value.trim() : '';
+    fb.contact = contactEl ? contactEl.value.trim() : '';
+    var website = trapEl ? trapEl.value : '';
+    if (fb.message.length < 3) {
+      fb.error = tr('Write at least a few words before sending.');
+      renderModal();
+      return;
+    }
+    fb.busy = true;
+    fb.error = '';
+    renderModal();
+    sendFeedbackPayload({
+      kind: 'feedback',
+      category: fb.category,
+      message: fb.message,
+      contact: fb.contact,
+      website: website
+    }).then(function () {
+      if (state.feedback !== fb) return;
+      fb.busy = false;
+      fb.sent = true;
+      renderModal();
+    }).catch(function (err) {
+      if (state.feedback !== fb) return;
+      fb.busy = false;
+      fb.error = feedbackErrorText(err.message);
+      renderModal();
+    });
+  }
+
+  function activePulsePrompt() {
+    if (state.demo || state.tour || !canSendFeedback()) return { show: false, milestone: 0 };
+    var loggedDays = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+      return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+    }).length;
+    return Analytics.computeFeedbackPrompt({
+      today: state.today,
+      loggedDays: loggedDays,
+      enabled: prefs.feedbackPrompts !== false,
+      state: prefs.pulse || {}
+    });
+  }
+
+  function renderPulseBanner() {
+    if (state.pulseSent) {
+      return (
+        '<section class="card pulse-card">' +
+        '<div class="pulse-head"><div><strong>' + tr('Thank you for your feedback!') + '</strong>' +
+        '<div class="card-subtitle">' + tr('You can send ideas or disable check-in questions any time in Settings.') + '</div></div>' +
+        '<button type="button" class="btn btn-sm" data-action="pulse-close">' + tr('Close') + '</button></div>' +
+        '</section>'
+      );
+    }
+    var prompt = activePulsePrompt();
+    if (!prompt.show) return '';
+    var choices = [
+      [1, tr('Not at all')],
+      [2, tr('A little')],
+      [3, tr('So-so')],
+      [4, tr('A lot')],
+      [5, tr('Really a lot')]
+    ];
+    var title = prompt.milestone === 10
+      ? tr('After {n} days: is the app helping you with your habits?', { n: prompt.milestone })
+      : tr('Quick check-in ({n} days): is the app helping you keep up your habits?', { n: prompt.milestone });
+    return (
+      '<section class="card pulse-card" aria-label="' + tr('Quick check-in') + '">' +
+      '<div class="pulse-head"><div><h2 class="card-title">' + esc(title) + '</h2>' +
+      '<div class="card-subtitle">' + tr('Only this answer is sent. Your days stay on your device.') + '</div></div></div>' +
+      '<div class="pulse-scale" role="group" aria-label="' + esc(title) + '">' +
+      choices.map(function (c) {
+        var on = state.pulseRating === c[0];
+        return '<button type="button" class="btn btn-sm pulse-btn' + (on ? ' btn-primary' : '') + '" data-action="pulse-rate" data-rating="' + c[0] + '" aria-pressed="' + on + '">' + c[0] + ' · ' + esc(c[1]) + '</button>';
+      }).join('') +
+      '</div>' +
+      (state.pulseRating > 0
+        ? '<div class="pulse-extra"><textarea class="note-textarea" id="pulse-note" maxlength="2000" placeholder="' + tr('What is working best, or what is missing? (optional)') + '" aria-label="' + tr('Note') + '">' + esc(state.pulseMessage || '') + '</textarea>' +
+          (state.pulseError ? '<div class="lock-problem" role="alert">' + esc(state.pulseError) + '</div>' : '') +
+          '<div class="pulse-actions"><button type="button" class="btn btn-sm btn-primary" data-action="pulse-send"' + (state.pulseBusy ? ' disabled' : '') + '>' + (state.pulseBusy ? tr('Sending…') : tr('Send')) + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="pulse-later">' + tr('Later') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="pulse-disable">' + tr('Don’t ask again') + '</button></div></div>'
+        : '<div class="pulse-actions"><button type="button" class="btn btn-sm" data-action="pulse-later">' + tr('Later') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="pulse-disable">' + tr('Don’t ask again') + '</button></div>') +
+      '</section>'
+    );
+  }
+
+  function submitPulse() {
+    if (state.pulseBusy || !(state.pulseRating >= 1 && state.pulseRating <= 5)) return;
+    var prompt = activePulsePrompt();
+    if (!prompt.show) return;
+    var noteEl = document.getElementById('pulse-note');
+    var note = (noteEl ? noteEl.value : state.pulseMessage || '').trim();
+    state.pulseBusy = true;
+    state.pulseError = '';
+    render();
+    sendFeedbackPayload({
+      kind: 'pulse',
+      rating: state.pulseRating,
+      milestoneDays: prompt.milestone,
+      message: note
+    }).then(function () {
+      state.pulseBusy = false;
+      state.pulseError = '';
+      state.pulseRating = 0;
+      state.pulseMessage = '';
+      state.pulseSent = true;
+      prefs.pulse = { lastMilestone: prompt.milestone, lastAnsweredDate: state.today, snoozedUntil: '' };
+      adapter.savePrefs(prefs);
+      render();
+    }).catch(function (err) {
+      state.pulseBusy = false;
+      state.pulseError = feedbackErrorText(err.message);
+      render();
+    });
   }
 
   /* ================= EXPORT ================= */
@@ -18581,12 +19447,13 @@ globalThis.TRACKER_SYNC = true;
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.cellEdit || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.promptDialog || state.modalItem || state.scalePick || state.numberPick || state.cellEdit || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking || state.feedback);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (isModalOpen()) closeModal();
+    if (state.promptDialog) resolveDialog(false);
+    else if (isModalOpen()) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
@@ -19058,12 +19925,51 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'show-in-list') {
       closeModal();
       showInList(el.getAttribute('data-id'));
+    } else if (action === 'dialog-ok') {
+      resolveDialog(true);
+    } else if (action === 'dialog-cancel') {
+      resolveDialog(false);
+    } else if (action === 'feedback-open') {
+      openFeedbackModal('idea');
+    } else if (action === 'pulse-rate') {
+      var rating = Number(el.getAttribute('data-rating'));
+      state.pulseRating = state.pulseRating === rating ? 0 : rating;
+      state.pulseError = '';
+      render();
+    } else if (action === 'pulse-send') {
+      submitPulse();
+    } else if (action === 'pulse-later') {
+      prefs.pulse = Object.assign({}, prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
+      state.pulseRating = 0;
+      state.pulseMessage = '';
+      state.pulseError = '';
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pulse-disable') {
+      prefs.feedbackPrompts = false;
+      state.pulseRating = 0;
+      state.pulseMessage = '';
+      state.pulseError = '';
+      share('feedbackPrompts', false);
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pulse-close') {
+      state.pulseSent = false;
+      render();
+    } else if (action === 'open-stats') {
+      showTab('stats');
+    } else if (action === 'hide-journey') {
+      prefs.hideJourney = true;
+      adapter.savePrefs(prefs);
+      render();
     } else if (action === 'bulk-symptoms-mode') {
       var newMode = el.getAttribute('data-mode');
       var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
-      if (!changeInputType(bulkItems, newMode)) return;
-      adapter.saveConfigItems(state.configItems);
-      render();
+      changeInputType(bulkItems, newMode).then(function (ok) {
+        if (!ok) return;
+        adapter.saveConfigItems(state.configItems);
+        render();
+      });
     } else if (action === 'toggle-hidden-section') {
       state.hiddenSectionOpen = !state.hiddenSectionOpen;
       render();
@@ -19095,9 +20001,11 @@ globalThis.TRACKER_SYNC = true;
       adapter.hideDamaged();
       render();
     } else if (action === 'damaged-delete') {
-      if (!window.confirm(tr('Delete the unreadable file? It cannot be undone.'))) return;
-      adapter.forgetDamaged();
-      render();
+      showConfirm(tr('Delete the unreadable file? It cannot be undone.'), { danger: true, okLabel: tr('Delete') }).then(function (yes) {
+        if (!yes) return;
+        adapter.forgetDamaged();
+        render();
+      });
     } else if (action === 'backup-later') {
       prefs.backupLater = state.today;
       adapter.savePrefs(prefs);
@@ -19144,9 +20052,9 @@ globalThis.TRACKER_SYNC = true;
     } else if (action === 'restore-merge' || action === 'restore-replace') {
       finishRestore(action === 'restore-merge');
     } else if (action === 'restore-list') {
-      if (window.confirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.'))) {
-        restoreInitialList();
-      }
+      showConfirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.')).then(function (yes) {
+        if (yes) restoreInitialList();
+      });
     } else if (action === 'stop-demo') {
       if (state.tour) endTour();
       else leaveDemo();
@@ -19157,20 +20065,24 @@ globalThis.TRACKER_SYNC = true;
       if ((cloud.status().problem || {}).code === 'signin') connectCloud();
       else cloud.sync();
     } else if (action === 'cloud-stop') {
-      if (window.confirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.'))) cloud.disconnect();
+      showConfirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.')).then(function (yes) {
+        if (yes) cloud.disconnect();
+      });
     } else if (action === 'reset-all') {
       state.resetting = true;
       renderModal();
     } else if (action === 'reset-here' || action === 'reset-everywhere') {
       resetAll(action === 'reset-everywhere');
     } else if (action === 'reset-local') {
-      if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
-          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''))) {
-        replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
-          reloadFrom(adapter.resetLocalData());
-          tellLogged();
-        }).catch(notDeleted);
-      }
+      showConfirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
+          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''), { danger: true, okLabel: tr('Delete') })
+        .then(function (yes) {
+          if (!yes) return;
+          replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
+            reloadFrom(adapter.resetLocalData());
+            tellLogged();
+          }).catch(notDeleted);
+        });
     }
   }
 
@@ -19256,7 +20168,7 @@ globalThis.TRACKER_SYNC = true;
       }
 
       if (e.target.id === 'sync-status-btn' && state.syncStatus === 'error') {
-        if (state.syncError) window.alert(tr(state.syncError));
+        if (state.syncError) showAlert(tr(state.syncError));
         adapter.flush();
         return;
       }
@@ -19268,6 +20180,11 @@ globalThis.TRACKER_SYNC = true;
         if (!cloudAsks()) cloud.sync();
         else if (cloud.status().problem.code === 'signin') connectCloud();
         else showTab('settings');
+        return;
+      }
+
+      if (e.target.id === 'dialog-backdrop') {
+        resolveDialog(false);
         return;
       }
 
@@ -19288,12 +20205,14 @@ globalThis.TRACKER_SYNC = true;
     document.addEventListener('keydown', function (e) {
       if (!isModalOpen()) return;
       if (e.key === 'Escape') {
-        closeModal();
+        if (state.promptDialog) resolveDialog(false);
+        else closeModal();
       } else if (e.key === 'Tab') {
-        // Focus stays inside the dialog while it is open.
+        // Focus stays inside the topmost dialog while it is open.
+        var scope = state.promptDialog ? '#dialog-root .modal-card' : '#modal-root .modal-card';
         var items = Array.prototype.filter.call(
-          document.querySelectorAll('.modal-card button, .modal-card input, .modal-card select, .modal-card summary'),
-          function (el) { return !el.disabled && el.offsetParent !== null; }
+          document.querySelectorAll(scope + ' button, ' + scope + ' input, ' + scope + ' select, ' + scope + ' textarea, ' + scope + ' summary'),
+          function (el) { return !el.disabled && el.offsetParent !== null && el.tabIndex !== -1; }
         );
         var edge = e.shiftKey ? items[0] : items[items.length - 1];
         if (document.activeElement === edge) {
@@ -19317,6 +20236,14 @@ globalThis.TRACKER_SYNC = true;
       } else if (e.target.id === 'item-search') {
         state.itemQuery = e.target.value;
         document.getElementById('item-lists').innerHTML = renderItemLists();
+      } else if (e.target.id === 'fb-message') {
+        if (state.feedback) state.feedback.message = e.target.value;
+        var fbCount = document.getElementById('fb-counter');
+        if (fbCount) fbCount.textContent = e.target.value.length + ' / 2000';
+      } else if (e.target.id === 'fb-contact') {
+        if (state.feedback) state.feedback.contact = e.target.value;
+      } else if (e.target.id === 'pulse-note') {
+        state.pulseMessage = e.target.value;
       } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
@@ -19492,6 +20419,11 @@ globalThis.TRACKER_SYNC = true;
       } else if (id === 'pref-updates') {
         phone.tellUpdates(e.target.checked);
         render();
+      } else if (id === 'pref-feedback-prompts') {
+        prefs.feedbackPrompts = e.target.checked;
+        share('feedbackPrompts', e.target.checked);
+        adapter.savePrefs(prefs);
+        render();
       } else if (e.target.name === 'm-aim') {
         document.getElementById('m-goal').value = ''; // three times to reach are not three times to allow
         updateModalFields();
@@ -19557,6 +20489,11 @@ globalThis.TRACKER_SYNC = true;
         submitGridNumber();
         return;
       }
+      if (e.target.id === 'feedback-form') {
+        e.preventDefault();
+        submitFeedback();
+        return;
+      }
       if (e.target.id !== 'item-modal-form') return;
       e.preventDefault();
       var name = document.getElementById('m-name').value.trim();
@@ -19588,6 +20525,7 @@ globalThis.TRACKER_SYNC = true;
         : '';
 
       var added = null;
+      var ready = Promise.resolve(true);
       if (state.modalItem.isNew) {
         added = Object.assign(newItem(block, name), {
           group: parentId ? parentItem.group : group,
@@ -19599,38 +20537,43 @@ globalThis.TRACKER_SYNC = true;
           detail_mode: detailMode,
           detail_prompt: detailPrompt
         });
-        state.configItems.push(added);
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
-          if (!changeInputType([existing], type)) return;
-          existing.name = name;
-          if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
-          if (existing.block !== block) existing.order = newItem(block, name).order;
-          existing.block = block;
-          existing.group = parentId ? parentItem.group : group;
-          existing.input_type = type;
-          existing.polarity = polarity;
-          existing.weekly_goal = goal;
-          existing.daily_goal = limitValue;
-          existing.parent_id = parentId;
-          existing.detail_mode = detailMode;
-          existing.detail_prompt = detailPrompt;
+          ready = changeInputType([existing], type).then(function (ok) {
+            if (!ok) return false;
+            existing.name = name;
+            if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
+            if (existing.block !== block) existing.order = newItem(block, name).order;
+            existing.block = block;
+            existing.group = parentId ? parentItem.group : group;
+            existing.input_type = type;
+            existing.polarity = polarity;
+            existing.weekly_goal = goal;
+            existing.daily_goal = limitValue;
+            existing.parent_id = parentId;
+            existing.detail_mode = detailMode;
+            existing.detail_prompt = detailPrompt;
+            return true;
+          });
         }
       }
-      renumber(block);
-
-      closeModal();
-      adapter.saveConfigItems(state.configItems);
-      // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
-      var isBelow = added && block !== 'habits' && state.activeTab === 'today';
-      if (isBelow && !prefs.moreOpen) {
-        prefs.moreOpen = true;
-        adapter.savePrefs(prefs);
-      }
-      render();
-      var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
-      if (place) place.scrollIntoView({ block: 'center' });
+      ready.then(function (ok) {
+        if (!ok) return;
+        if (added) state.configItems.push(added);
+        renumber(block);
+        closeModal();
+        adapter.saveConfigItems(state.configItems);
+        // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
+        var isBelow = added && block !== 'habits' && state.activeTab === 'today';
+        if (isBelow && !prefs.moreOpen) {
+          prefs.moreOpen = true;
+          adapter.savePrefs(prefs);
+        }
+        render();
+        var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
+        if (place) place.scrollIntoView({ block: 'center' });
+      });
     });
   }
 
@@ -19670,10 +20613,11 @@ globalThis.TRACKER_SYNC = true;
         renderModal();
         return null;
       }
-      if (!window.confirm(tr('Days in the backup: {days}. Items: {items}. Restore it?', {
+      return showConfirm(tr('Days in the backup: {days}. Items: {items}. Restore it?', {
         days: backup.days, items: backup.data.configItems.length
-      }))) return null;
-      return putBackup(backup.data, true);
+      })).then(function (yes) {
+        return yes ? putBackup(backup.data, true) : null;
+      });
     });
   }
 
@@ -19743,17 +20687,25 @@ globalThis.TRACKER_SYNC = true;
     return adapter.importBackup(backup).then(function (data) {
       state.picker = null;
       prefs.setupDone = true;
+      reloadFrom(data);
+      var restoredLogged = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+        return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+      }).length;
+      if (restoredLogged >= 10) {
+        prefs.pulse = Object.assign({}, prefs.pulse, {
+          lastMilestone: Math.max(Number((prefs.pulse || {}).lastMilestone) || 0, Analytics.highestPulseMilestone(restoredLogged))
+        });
+      }
       if (isCopy) markBackup();
       else adapter.savePrefs(prefs);
-      reloadFrom(data);
       tellLogged();
       updateSyncBadge();
-      window.alert(tr('Backup restored.'));
+      showAlert(tr('Backup restored.'));
     });
   }
 
   function restoreFailed(err) {
-    window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+    showAlert(tr('Restore failed:') + ' ' + tr(err.message));
   }
 
   function finishRestore(together) {
@@ -19779,7 +20731,7 @@ globalThis.TRACKER_SYNC = true;
       });
       var entries = Object.keys(byDate).sort().map(function (d) { return byDate[d]; });
       if (entries.length === 0) {
-        window.alert(tr(firstError || 'No nights of sleep found.'));
+        showAlert(tr(firstError || 'No nights of sleep found.'));
         return;
       }
       leaveDemo();
@@ -19787,11 +20739,13 @@ globalThis.TRACKER_SYNC = true;
         var c = state.coreMap[en.date];
         return c && Analytics.hasValue(c.sleep_hours) && Number(c.sleep_hours) !== en.sleep_hours;
       }).length;
-      if (!window.confirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
-          (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))) return;
-      reloadFrom(adapter.importSleepEntries(entries));
+      return showConfirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
+          (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (yes) reloadFrom(adapter.importSleepEntries(entries));
+        });
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -19819,35 +20773,38 @@ globalThis.TRACKER_SYNC = true;
 
     nextChunk().then(function (parsed) {
       if (parsed.error) {
-        window.alert(tr(parsed.error));
+        showAlert(tr(parsed.error));
         return;
       }
       leaveDemo();
       var summary = Analytics.countAppleHealthImport(parsed.byDate, state.configItems, state.coreMap, state.logMap, state.today);
       if (summary.days === 0) {
-        window.alert(tr('No sleep, steps or resting heart rate found in the file.'));
+        showAlert(tr('No sleep, steps or resting heart rate found in the file.'));
         return;
       }
       var parts = [];
       if (summary.sleepDays > 0) parts.push(trn(summary.sleepDays, '{n} night', '{n} nights'));
       if (summary.stepDays > 0) parts.push(trn(summary.stepDays, '{n} day of steps', '{n} days of steps'));
       if (summary.heartDays > 0) parts.push(trn(summary.heartDays, '{n} day of heart rate', '{n} days of heart rate'));
-      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
+      return showConfirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
           (parts.length > 0 ? ' ' + parts.join(', ') + '.' : '') + ' ' +
           tr('{n} will change.', { n: summary.changed }) +
-          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))) return;
-      if (summary.itemsToAdd.length > 0) {
-        summary.itemsToAdd.forEach(function (id) {
-          var v = Seed.itemOf(id);
-          setItemActive(v, true);
-          state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (!yes) return;
+          if (summary.itemsToAdd.length > 0) {
+            summary.itemsToAdd.forEach(function (id) {
+              var v = Seed.itemOf(id);
+              setItemActive(v, true);
+              state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+            });
+            localizeItems(state.configItems);
+            adapter.saveConfigItems(state.configItems);
+          }
+          reloadFrom(adapter.queueAutoValues(summary.toQueue));
         });
-        localizeItems(state.configItems);
-        adapter.saveConfigItems(state.configItems);
-      }
-      reloadFrom(adapter.queueAutoValues(summary.toQueue));
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -19856,7 +20813,7 @@ globalThis.TRACKER_SYNC = true;
     leaveDemo();
     var screenCfg = getItemById('met_screen');
     if (!screenCfg || !screenCfg.active) {
-      window.alert(screenCfg
+      showAlert(screenCfg
         ? tr('The item {name} is hidden. Show it again in Items, then import.', { name: screenCfg.name })
         : tr('There is no Screen time item: add it from the suggestions in Items, then import.'));
       return;
@@ -19864,18 +20821,21 @@ globalThis.TRACKER_SYNC = true;
     file.text().then(function (text) {
       var parsed = Analytics.parseTimeDiaryBackup(text, what);
       if (parsed.error) {
-        window.alert(tr(parsed.error));
+        showAlert(tr(parsed.error));
         return;
       }
       var c = Analytics.countScreenImport(parsed.entries, state.coreMap);
-      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
+      return showConfirm(tr('Days found: {n} ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
           tr('{n} will change.', { n: c.changed }) +
-          (c.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: c.kept }) : '') + ' ' + tr('Import?'))) return;
-      var byDate = {};
-      parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
-      reloadFrom(adapter.queueAutoValues(byDate));
+          (c.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: c.kept }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (!yes) return;
+          var byDate = {};
+          parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
+          reloadFrom(adapter.queueAutoValues(byDate));
+        });
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -20103,6 +21063,7 @@ globalThis.TRACKER_SYNC = true;
         if (cloud) cloud.wake();
       },
       update: onUpdate,
+      feedback: onPhoneFeedback,
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();
         render();

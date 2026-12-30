@@ -4401,3 +4401,168 @@ button.habit-name:hover i {
     padding: 6px 8px;
   }
 }
+
+/* Custom stacked alert/confirm dialogs */
+#dialog-root .modal-backdrop {
+  z-index: 80;
+}
+
+.dialog-card {
+  max-width: 420px;
+}
+
+.dialog-message {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dialog-message:last-child {
+  margin-bottom: 0;
+}
+
+/* Early-retention unlock roadmap */
+.journey-card {
+  margin-top: 14px;
+}
+
+.stats-head + .journey-card,
+.card + .journey-card {
+  margin-top: 0;
+}
+
+.journey-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roadmap-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.roadmap-bar-row .progress-track {
+  flex: 1;
+  margin-top: 0;
+}
+
+.roadmap-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  text-align: left;
+}
+
+.roadmap-item {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.roadmap-item.unlocked {
+  border-color: var(--positive-border);
+}
+
+.roadmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roadmap-head strong {
+  font-size: 13.5px;
+}
+
+.empty-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+  margin: 12px auto 0;
+}
+
+.empty-progress .progress-track {
+  flex: 1;
+  margin-top: 0;
+}
+
+.empty-progress small {
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* In-app feedback & periodic check-in */
+.feedback-privacy {
+  margin: 4px 0 12px;
+}
+
+.feedback-counter {
+  display: block;
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.feedback-done {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--positive);
+}
+
+.feedback-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.pulse-card {
+  margin-bottom: 14px;
+}
+
+.pulse-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pulse-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.pulse-extra {
+  margin-top: 10px;
+}
+
+.pulse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (pointer: coarse) {
+  .pulse-btn {
+    min-height: 44px;
+  }
+}

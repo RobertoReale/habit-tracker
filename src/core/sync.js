@@ -18,6 +18,7 @@
   var VERSION = 1;
 
   var ITEM_FIELDS = ['name', 'block', 'group', 'input_type', 'active', 'order', 'weekly_goal', 'polarity', 'parent_id', 'created_at', 'archived_at', 'daily_goal', 'paused', 'detail_mode', 'detail_prompt'];
+  var SPLIT_ITEM_FIELDS = ['order', 'paused'];
   var CORE_FIELDS = ['mood', 'screen_hours', 'note', 'symptom_time', 'symptom_context'];
 
   /**
@@ -62,6 +63,9 @@
       ITEM_FIELDS.forEach(function (f) { item[f] = v[f] === undefined || v[f] === null ? '' : v[f]; });
       if (originalName) item.name = originalName(v);
       out['item|' + v.item_id] = { value: item, time: FIRST };
+      SPLIT_ITEM_FIELDS.forEach(function (f) {
+        out['itemf|' + v.item_id + '|' + f] = { value: item[f], time: FIRST };
+      });
     });
     db.dailyCore.forEach(function (c) {
       var time = timeOf(c.updated_at);
@@ -114,7 +118,15 @@
   function isKnown(key) {
     var parts = key.split('|');
     if (parts[0] === 'day') return parts[2] === 'sleep' || parts[2] === 'calm' || CORE_FIELDS.indexOf(parts[2]) !== -1;
+    if (parts[0] === 'itemf') return parts.length === 3 && SPLIT_ITEM_FIELDS.indexOf(parts[2]) !== -1;
     return ['item', 'pref', 'log', 'detail', 'auto', 'typed'].indexOf(parts[0]) !== -1;
+  }
+
+  function stripSplit(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+    var out = Object.assign({}, obj);
+    SPLIT_ITEM_FIELDS.forEach(function (f) { delete out[f]; });
+    return out;
   }
 
   /** An item with also the fields that only a newer version knows. */
@@ -137,9 +149,21 @@
       var old = state[key];
       var time = flat[key].time;
       var isAuto = time === AUTOMATIC;
-      var value = key.indexOf('item|') === 0 ? withOldFields(old, flat[key].value) : flat[key].value;
-      var was = old && old[1] && key.indexOf('item|') === 0 ? withNewFields(old[1]) : old && old[1];
-      if (old && same(was, value) && (isAuto || !old[2])) return;
+      var isItem = key.indexOf('item|') === 0;
+      var value = isItem ? withOldFields(old, flat[key].value) : flat[key].value;
+      var was = old && old[1] && isItem ? withNewFields(old[1]) : old && old[1];
+      if (old && same(isItem ? stripSplit(was) : was, isItem ? stripSplit(value) : value) && (isAuto || !old[2])) return;
+      if (!old && key.indexOf('itemf|') === 0) {
+        var parts = key.split('|');
+        var parentOld = state['item|' + parts[1]];
+        if (parentOld && parentOld[1] && typeof parentOld[1] === 'object') {
+          var parentVal = parentOld[1][parts[2]] === undefined ? '' : parentOld[1][parts[2]];
+          if (same(parentVal, value)) {
+            out[key] = entry(parentOld[0], value, false);
+            return;
+          }
+        }
+      }
       if (isAuto) time = old ? old[0] + 1 : AUTOMATIC;
       // After the old one even if the clock of this device is behind.
       else if (!isFirst && !(time > (old ? old[0] : AUTOMATIC))) time = Math.max(now, old ? old[0] + 1 : 0);
@@ -176,7 +200,18 @@
     Object.keys(out).forEach(function (key) {
       if (key.indexOf('item|') !== 0 || out[key][1] !== null) return;
       var kept = mine[key] && mine[key][1] !== null ? mine[key] : theirs[key] && theirs[key][1] !== null ? theirs[key] : null;
-      if (kept && (used[key] || (isFirst && kept === mine[key]))) out[key] = [out[key][0] + 1, kept[1]];
+      if (kept && (used[key] || (isFirst && kept === mine[key]))) {
+        out[key] = [out[key][0] + 1, kept[1]];
+        var id = key.slice(5);
+        var src = kept === mine[key] ? mine : theirs;
+        SPLIT_ITEM_FIELDS.forEach(function (f) {
+          var fk = 'itemf|' + id + '|' + f;
+          if (out[fk] && out[fk][1] === null) {
+            var fVal = src[fk] && src[fk][1] !== null ? src[fk][1] : (kept[1][f] === undefined ? '' : kept[1][f]);
+            out[fk] = [out[fk][0] + 1, fVal];
+          }
+        });
+      }
     });
     return out;
   }
@@ -196,6 +231,7 @@
   /** Back to { configItems, dailyCore, dailyLog, settings }. */
   function inflate(state) {
     var items = [];
+    var itemFields = {};
     var core = {};
     var log = [];
     var settings = {};
@@ -219,6 +255,8 @@
       var iso = time > 1e6 ? new Date(time).toISOString() : '';
       if (parts[0] === 'item') {
         items.push(Object.assign({ item_id: parts[1] }, value));
+      } else if (parts[0] === 'itemf') {
+        (itemFields[parts[1]] = itemFields[parts[1]] || {})[parts[2]] = value;
       } else if (parts[0] === 'pref') {
         settings[parts[1]] = value;
       } else if (parts[0] === 'log') {
@@ -266,6 +304,7 @@
       if (isSymptom[l.item_id] && l.value > 0 && core[l.date]) core[l.date].no_symptoms_confirmed = false;
     });
     Object.keys(autos).forEach(function (date) { core[date].auto = JSON.stringify(autos[date]); });
+    items.forEach(function (v) { if (itemFields[v.item_id]) Object.assign(v, itemFields[v.item_id]); });
     items.sort(function (a, b) { return a.order - b.order || (a.item_id < b.item_id ? -1 : 1); });
     return { configItems: items, dailyCore: Object.keys(core).map(function (d) { return core[d]; }), dailyLog: log, settings: settings };
   }
@@ -282,6 +321,8 @@
     if (/^pref\|\w+$/.test(key)) return value !== undefined;
     if (!isKnown(key)) return /^[\w-]+(\|[^|]+)*$/.test(key);
     if (/^item\|[\w-]+$/.test(key)) return value === null || (typeof value === 'object' && typeof value.name === 'string');
+    var im = /^itemf\|([\w-]+)\|(order|paused)$/.exec(key);
+    if (im) return value === null || (im[2] === 'order' ? (typeof value === 'number' && isFinite(value)) || value === '' : typeof value === 'string');
     var m = /^(day|log|detail|auto|typed)\|\d{4}-\d{2}-\d{2}\|([\w-]+(?::[\w-]+)?)$/.exec(key);
     if (!m) return false;
     if (value === null) return true;
@@ -313,7 +354,7 @@
 
   /** Something to show: at least one item or one day. */
   function hasContent(state) {
-    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key) && isKnown(key); });
+    return Object.keys(state).some(function (key) { return state[key][1] !== null && !isSetting(key) && key.indexOf('itemf|') !== 0 && isKnown(key); });
   }
 
   var TrackerSync = {

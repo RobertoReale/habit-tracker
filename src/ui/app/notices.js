@@ -105,19 +105,23 @@
     var damaged = renderDamagedBanner();
     if (damaged) return damaged;
     var update = renderUpdateBanner();
-    if (update || cloudIsOn()) return update; // one at a time
-    var last = prefs.lastBackup || '';
-    var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
-    if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) < BACKUP_EVERY) return '';
-    return (
-      '<div class="local-banner">' +
-      '<div><strong>' + (last ? tr('Last backup: {date}.', { date: esc(formatShortDate(last)) }) : tr('You have no backup yet.')) + '</strong> ' +
-      placeText(tr('Your days are only in this browser.'), tr('Your days are only on this phone.')) + '</div>' +
-      '<div class="local-banner-actions">' +
-      '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
-      '<button type="button" class="btn btn-sm" data-action="backup-later">' + tr('Later') + '</button>' +
-      '</div></div>'
-    );
+    if (update) return update; // one at a time
+    if (!cloudIsOn()) {
+      var last = prefs.lastBackup || '';
+      var since = (prefs.backupLater || '') > last ? prefs.backupLater : last;
+      if (Analytics.countCheckinsAfter(since, state.coreMap, state.logMap) >= BACKUP_EVERY) {
+        return (
+          '<div class="local-banner">' +
+          '<div><strong>' + (last ? tr('Last backup: {date}.', { date: esc(formatShortDate(last)) }) : tr('You have no backup yet.')) + '</strong> ' +
+          placeText(tr('Your days are only in this browser.'), tr('Your days are only on this phone.')) + '</div>' +
+          '<div class="local-banner-actions">' +
+          '<button type="button" class="btn btn-sm btn-primary" data-action="export-json">' + tr('Download backup') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="backup-later">' + tr('Later') + '</button>' +
+          '</div></div>'
+        );
+      }
+    }
+    return renderPulseBanner();
   }
 
   /** The days saved so far are now in a file. */

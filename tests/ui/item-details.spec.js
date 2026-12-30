@@ -1,7 +1,7 @@
 'use strict';
 
 /** Counts without goals, named details on habits (recency / "days since"), and text details ("What?"). */
-const { test, expect, check, start, go, saved, restore, daysAgo } = require('./page.js');
+const { test, expect, check, start, go, saved, restore, acceptDialog, daysAgo } = require('./page.js');
 
 const cell = (page, id, date) => page.locator('[data-action=cycle-habit][data-id="' + id + '"][data-date="' + date + '"]');
 
@@ -221,6 +221,7 @@ test('Month view edits habit/metric details inline, Export Notes toggle detects 
     mimeType: 'application/xml',
     buffer: Buffer.from(appleXml, 'utf8')
   });
+  await acceptDialog(page);
   await expect.poll(async () => {
     const db = await saved(page);
     return db.dailyLog.find((l) => l.date === d0 && l.item_id === 'met_steps')?.value;

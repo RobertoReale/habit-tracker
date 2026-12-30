@@ -53,15 +53,56 @@
     return headerHtml + renderStatsOverview(range);
   }
 
+  function milestoneInfo(id) {
+    if (id === 'charts') return { title: tr('First charts and weekly summary'), desc: tr('Mood trend, habit strength and your week at a glance') };
+    if (id === 'week') return { title: tr('First full week'), desc: tr('Compare goals and see your first weekly rhythm') };
+    if (id === 'impacts') return { title: tr('What goes with your better days'), desc: tr('Impacts compares days with and without each habit and sleep range') };
+    return { title: tr('Mood stability'), desc: tr('A 0–100 score showing how steady your days are') };
+  }
+
+  function renderRoadmapList(milestones, onlyLocked) {
+    var list = onlyLocked ? milestones.filter(function (m) { return !m.unlocked; }) : milestones;
+    return '<div class="roadmap-list">' + list.map(function (m) {
+      var info = milestoneInfo(m.id);
+      var pct = Math.min(100, Math.round((m.current / m.target) * 100));
+      var badge = m.unlocked
+        ? '<span class="pill-badge positive">✓ ' + m.target + '/' + m.target + '</span>'
+        : '<span class="pill-badge">' + trn(m.missing, '{n} day left', '{n} days left') + ' · ' + m.current + '/' + m.target + '</span>';
+      return (
+        '<div class="roadmap-item' + (m.unlocked ? ' unlocked' : '') + '">' +
+        '<div class="roadmap-head"><strong>' + esc(info.title) + '</strong>' + badge + '</div>' +
+        '<div class="card-subtitle">' + esc(info.desc) + '</div>' +
+        '<div class="progress-track"><div class="progress-fill' + (m.unlocked ? ' positive' : '') + '" style="width:' + pct + '%;"></div></div>' +
+        '</div>'
+      );
+    }).join('') + '</div>';
+  }
+
+  function renderUnlockProgressCard(roadmap) {
+    if (state.demo || roadmap.allUnlocked) return '';
+    return (
+      '<section class="card journey-card">' +
+      '<div class="card-header keep-row"><div><h3 class="card-title">' + tr('Coming up next') + '</h3>' +
+      '<div class="card-subtitle">' + tr('{done} of {total} unlocked', { done: roadmap.unlockedCount, total: roadmap.totalMilestones }) + '</div></div></div>' +
+      renderRoadmapList(roadmap.milestones, true) +
+      '</section>'
+    );
+  }
+
   /** With almost no days every chart would only say that it is empty: once is enough. */
   function renderStatsWelcome(logged) {
+    var roadmap = Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
+    var head = logged === 0
+      ? tr('Your charts appear after {n} days', { n: DAYS_FOR_STATS })
+      : trn(DAYS_FOR_STATS - logged, '1 more day to unlock your first charts', '{n} more days to unlock your first charts');
     return (
       '<section class="card welcome-card">' +
-      '<h2 class="card-title">' + tr('Your charts appear after {n} days', { n: DAYS_FOR_STATS }) + '</h2>' +
+      '<h2 class="card-title">' + head + '</h2>' +
       '<div class="card-subtitle">' + (logged === 0
         ? tr('Here you will see how mood, sleep and habits change, and what goes together with your better days.')
         : trn(logged, 'You have logged {n} day so far.', 'You have logged {n} days so far.')) + '</div>' +
-      (state.mode === 'local' && !state.demo ? '<button type="button" class="btn btn-primary" data-action="load-demo">' + tr('See an example with sample data') + '</button>' : '') +
+      renderRoadmapList(roadmap.milestones, false) +
+      (state.mode === 'local' && !state.demo ? '<div class="toolbar-group" style="margin-top:14px;"><button type="button" class="btn btn-primary" data-action="load-demo">' + tr('See an example with sample data') + '</button></div>' : '') +
       '</section>'
     );
   }
@@ -157,11 +198,15 @@
     );
   }
 
-  function renderEmptyBanner(missingDays, msg) {
+  function renderEmptyBanner(missingDays, msg, current, target) {
+    var pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
     return (
       '<div class="empty-chart-box">' +
       '<strong>' + tr('More data is needed to draw this chart.') + '</strong><br/>' +
       esc(msg || trn(missingDays, 'About one more logged day is needed to see reliable trends.', 'About {n} more logged days are needed to see reliable trends.')) +
+      (target > 0
+        ? '<div class="empty-progress"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div><small>' + current + ' / ' + target + '</small></div>'
+        : '') +
       '</div>'
     );
   }
@@ -196,7 +241,7 @@
 
     if (!rep.hasEnoughData) {
       return '<section class="card"><div class="card-header"><h3 class="card-title">' + tr('Focus') + '</h3>' + picker + '</div>' +
-        renderEmptyBanner(rep.missingDays, tr('Log at least 3 full days ({n} to go) to spot times, triggers and protective factors.', { n: rep.missingDays })) +
+        renderEmptyBanner(rep.missingDays, tr('Log at least 3 full days ({n} to go) to spot times, triggers and protective factors.', { n: rep.missingDays }), rep.compiledCount, 3) +
         '</section>';
     }
 
@@ -422,7 +467,7 @@
 
     // 1. Mood over time
     var timelineContent = !timeline.hasEnoughData
-      ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'))
+      ? renderEmptyBanner(timeline.missingDays, tr('Log your mood on at least 2 days to draw the chart.'), timeline.ratedCount, 2)
       : chartWrap(Charts.renderMoodTimelineSvg(timeline.points, state.moodChartMode, highlightItem ? highlightItem.name : '', isPhone()), 'mood') +
         (highlightItem && timeline.highlightedCount > 0
           ? '<div class="card-subtitle" style="margin-top:8px;">' + tr('With <strong>{name}</strong> ({days}): average mood <strong>{a}</strong>, other days <strong>{b}</strong>', {
@@ -471,7 +516,7 @@
 
     // 3. Average mood Mon-Sun
     var weekdayContent = !weekday.hasEnoughData
-      ? renderEmptyBanner(weekday.missingDays)
+      ? renderEmptyBanner(weekday.missingDays, '', weekday.ratedCount, 3)
       : '<div class="svg-chart-wrap">' + Charts.renderWeekdayBarsSvg(weekday.weekdays, weekday.bestDow) + '</div>' +
         '<div class="card-subtitle" style="margin-top:6px;">' +
         (weekday.isTooEarly ? tr('The best day appears when at least two weekdays have 3 moods each.')
@@ -482,7 +527,7 @@
 
     // 4. Mood stability (0-100)
     var stabilityContent = !stability.hasEnoughData
-      ? renderEmptyBanner(stability.missingDays, stability.explanation)
+      ? renderEmptyBanner(stability.missingDays, stability.explanation, Math.max(0, 14 - stability.missingDays), 14)
       : '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">' +
         '<div><div style="font-size:38px;font-weight:800;line-height:1;color:var(--accent);">' + stability.score + '<span style="font-size:16px;color:var(--text-muted);"> / 100</span></div>' +
         '<div style="margin-top:6px;"><span class="pill-badge accent">' + esc(tr(stability.bandLabel)) + '</span>' +
@@ -577,8 +622,10 @@
       '<div>' + (goalsHtml ? '<section class="card"><h3 class="card-title" style="margin-bottom:10px;">' + tr('Goals this week') + '</h3>' + goalsHtml + '</section>' : '') +
       renderWeeklyCard() + '</div>' +
       '</div>';
+    var roadmap = state.demo ? null : Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
     var html =
       renderSummaryCard(range, actRes, hasMood) +
+      (roadmap ? renderUnlockProgressCard(roadmap) : '') +
       (habitsFirst ? habitsRow + detailsCard + timelineCard : timelineCard + habitsRow + detailsCard);
     if (!hasMood) return html;
     html +=
@@ -658,7 +705,7 @@
       '</section>';
 
     if (!res.hasEnoughData) {
-      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays })) + '</section>';
+      return controls + '<section class="card">' + renderEmptyBanner(res.missingDays, tr('At least 10 logged days with the selected outcome are needed to compute impacts ({n} to go).', { n: res.missingDays }), res.totalEvaluatedDays, 10) + '</section>';
     }
 
     function impactRows(list) {

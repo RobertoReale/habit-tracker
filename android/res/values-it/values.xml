@@ -22,8 +22,8 @@
     <string name="questions_skip">Salta</string>
     <string name="questions_all_done">Abitudini tutte fatte</string>
     <string name="questions_all_planned">Tutto come previsto</string>
-    <string name="questions_count_avoid">Evitata oggi? · %1$d di %2$d</string>
-    <string name="questions_avoided">Evitata</string>
+    <string name="questions_count_avoid">È successo oggi? · %1$d di %2$d</string>
+    <string name="questions_avoided">Non è successo</string>
     <string name="questions_happened">È successo</string>
     <string name="questions_later">Tra 1 ora</string>
     <string name="questions_habits_ok">Abitudini ✓</string>
@@ -43,7 +43,7 @@
     <string name="widget_done">fatta</string>
     <string name="widget_not_done">non fatta</string>
     <string name="widget_to_do">da fare</string>
-    <string name="widget_avoided">evitata</string>
+    <string name="widget_avoided">non è successo</string>
     <string name="widget_happened">è successo</string>
     <string name="widget_to_avoid">da evitare</string>
     <string name="lock_title">Apri Habit Tracker</string>
@@ -93,5 +93,5 @@
     <string name="open_settings">Consentilo dalle impostazioni dell\'app.</string>
 
     <string name="privacy_title">Come vengono usati i tuoi dati</string>
-    <string name="privacy_text">Habit Tracker legge le ore di sonno, i passi e il battito a riposo per compilarli al posto tuo.\n\nI tuoi giorni restano su questo telefono. Se hai attivato il backup di Android, sono anche nel tuo backup cifrato.\n\nSolo se attivi la sincronizzazione con Google, l\'app ne tiene una copia anche nel tuo Google Drive, in uno spazio che solo questa app può aprire. Per il resto usa internet solo per cercare una nuova versione di sé stessa, qualche volta al giorno, senza inviare niente su di te.\n\nSolo se imposti l\'indirizzo di una tua pagina su Google, l\'app passa i totali degli ultimi 14 giorni a quella pagina nel browser, che li salva nel tuo foglio Google. Non vanno da nessun\'altra parte, ma il browser può tenere quell\'indirizzo nella cronologia.\n\nPuoi togliere il permesso quando vuoi da Health Connect.</string>
+    <string name="privacy_text">Habit Tracker legge le ore di sonno, i passi e il battito a riposo per compilarli al posto tuo.\n\nI tuoi giorni restano su questo telefono. Se hai attivato il backup di Android, sono anche nel tuo backup cifrato.\n\nSolo se attivi la sincronizzazione con Google, l\'app ne tiene una copia anche nel tuo Google Drive, in uno spazio che solo questa app può aprire. Solo se scegli di inviare un suggerimento, una segnalazione o rispondere a una domanda facoltativa, viene inviato solo quel messaggio (insieme a piattaforma, lingua e versione dell\'app); i tuoi giorni non lasciano mai il dispositivo. Per il resto usa internet solo per cercare una nuova versione di sé stessa, qualche volta al giorno, senza inviare niente su di te.\n\nSolo se imposti l\'indirizzo di una tua pagina su Google, l\'app passa i totali degli ultimi 14 giorni a quella pagina nel browser, che li salva nel tuo foglio Google. Non vanno da nessun\'altra parte, ma il browser può tenere quell\'indirizzo nella cronologia.\n\nPuoi togliere il permesso quando vuoi da Health Connect.</string>
 </resources>

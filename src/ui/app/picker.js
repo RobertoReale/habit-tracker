@@ -236,12 +236,16 @@
   function removeDetail(item) {
     if (!itemHasData(item.item_id)) {
       state.configItems = state.configItems.filter(function (v) { return v !== item; });
-    } else {
-      if (!window.confirm(tr('Remove “{name}”? The days already logged are kept, and you can bring it back from the hidden items.', { name: item.name }))) return;
-      setItemActive(item, false);
+      adapter.saveConfigItems(state.configItems);
+      render();
+      return;
     }
-    adapter.saveConfigItems(state.configItems);
-    render();
+    showConfirm(tr('Remove “{name}”? The days already logged are kept, and you can bring it back from the hidden items.', { name: item.name })).then(function (yes) {
+      if (!yes) return;
+      setItemActive(item, false);
+      adapter.saveConfigItems(state.configItems);
+      render();
+    });
   }
 
   /** The block chosen in the dialog: habits, symptoms or metrics. */

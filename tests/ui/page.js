@@ -49,12 +49,32 @@ function saved(page) {
   }, DAYS);
 }
 
+/** Accepts (or reads) the custom alert/confirm dialog inside #dialog-root. */
+async function acceptDialog(page, waitHidden = true) {
+  const dlg = page.locator('#dialog-root .modal-card');
+  await dlg.waitFor({ state: 'visible' });
+  const text = await dlg.innerText();
+  await page.locator('#dialog-root [data-action=dialog-ok]').click();
+  if (waitHidden) await dlg.waitFor({ state: 'hidden' });
+  return text;
+}
+
 /** Restores a backup made of these days, in the way a person would. */
 async function restore(page, db) {
   await go(page, 'settings');
   await page.locator('#import-json-input').setInputFiles({
     name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(typeof db === 'string' ? db : JSON.stringify(db))
   });
+  await page.locator('#dialog-root .modal-card, #modal-root .modal-card').first().waitFor({ state: 'visible' });
+  if (await page.locator('#dialog-root .modal-card').isVisible()) {
+    const isConfirm = await page.locator('#dialog-root [data-action=dialog-cancel]').count() > 0;
+    if (!isConfirm) return acceptDialog(page);
+    const text = await acceptDialog(page, false);
+    await base.expect(page.locator('#dialog-root .modal-card')).toContainText(/Backup restored|Restore failed/i);
+    await acceptDialog(page);
+    return text;
+  }
+  return '';
 }
 
 /** YYYY-MM-DD, that many days ago, in the time zone of the page. */
@@ -94,4 +114,4 @@ async function check(page, name) {
   base.expect(found.violations.map((v) => v.id + ': ' + v.nodes[0].html.slice(0, 160)), name).toEqual([]);
 }
 
-module.exports = { test, check, tooWide, expect: base.expect, DAYS, start, go, openDemo, saved, restore, daysAgo, lastDays, openDetails };
+module.exports = { test, check, tooWide, expect: base.expect, DAYS, start, go, openDemo, saved, restore, acceptDialog, daysAgo, lastDays, openDetails };

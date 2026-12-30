@@ -451,12 +451,51 @@
     } else if (action === 'show-in-list') {
       closeModal();
       showInList(el.getAttribute('data-id'));
+    } else if (action === 'dialog-ok') {
+      resolveDialog(true);
+    } else if (action === 'dialog-cancel') {
+      resolveDialog(false);
+    } else if (action === 'feedback-open') {
+      openFeedbackModal('idea');
+    } else if (action === 'pulse-rate') {
+      var rating = Number(el.getAttribute('data-rating'));
+      state.pulseRating = state.pulseRating === rating ? 0 : rating;
+      state.pulseError = '';
+      render();
+    } else if (action === 'pulse-send') {
+      submitPulse();
+    } else if (action === 'pulse-later') {
+      prefs.pulse = Object.assign({}, prefs.pulse, { snoozedUntil: Analytics.addDays(state.today, Analytics.PULSE_SNOOZE_DAYS) });
+      state.pulseRating = 0;
+      state.pulseMessage = '';
+      state.pulseError = '';
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pulse-disable') {
+      prefs.feedbackPrompts = false;
+      state.pulseRating = 0;
+      state.pulseMessage = '';
+      state.pulseError = '';
+      share('feedbackPrompts', false);
+      adapter.savePrefs(prefs);
+      render();
+    } else if (action === 'pulse-close') {
+      state.pulseSent = false;
+      render();
+    } else if (action === 'open-stats') {
+      showTab('stats');
+    } else if (action === 'hide-journey') {
+      prefs.hideJourney = true;
+      adapter.savePrefs(prefs);
+      render();
     } else if (action === 'bulk-symptoms-mode') {
       var newMode = el.getAttribute('data-mode');
       var bulkItems = state.configItems.filter(function (v) { return v.block === 'symptoms' && !v.parent_id; });
-      if (!changeInputType(bulkItems, newMode)) return;
-      adapter.saveConfigItems(state.configItems);
-      render();
+      changeInputType(bulkItems, newMode).then(function (ok) {
+        if (!ok) return;
+        adapter.saveConfigItems(state.configItems);
+        render();
+      });
     } else if (action === 'toggle-hidden-section') {
       state.hiddenSectionOpen = !state.hiddenSectionOpen;
       render();
@@ -488,9 +527,11 @@
       adapter.hideDamaged();
       render();
     } else if (action === 'damaged-delete') {
-      if (!window.confirm(tr('Delete the unreadable file? It cannot be undone.'))) return;
-      adapter.forgetDamaged();
-      render();
+      showConfirm(tr('Delete the unreadable file? It cannot be undone.'), { danger: true, okLabel: tr('Delete') }).then(function (yes) {
+        if (!yes) return;
+        adapter.forgetDamaged();
+        render();
+      });
     } else if (action === 'backup-later') {
       prefs.backupLater = state.today;
       adapter.savePrefs(prefs);
@@ -537,9 +578,9 @@
     } else if (action === 'restore-merge' || action === 'restore-replace') {
       finishRestore(action === 'restore-merge');
     } else if (action === 'restore-list') {
-      if (window.confirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.'))) {
-        restoreInitialList();
-      }
+      showConfirm(tr('Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.')).then(function (yes) {
+        if (yes) restoreInitialList();
+      });
     } else if (action === 'stop-demo') {
       if (state.tour) endTour();
       else leaveDemo();
@@ -550,20 +591,24 @@
       if ((cloud.status().problem || {}).code === 'signin') connectCloud();
       else cloud.sync();
     } else if (action === 'cloud-stop') {
-      if (window.confirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.'))) cloud.disconnect();
+      showConfirm(tr('Stop syncing on this device? The days stay here and in Google, but no longer follow each other.')).then(function (yes) {
+        if (yes) cloud.disconnect();
+      });
     } else if (action === 'reset-all') {
       state.resetting = true;
       renderModal();
     } else if (action === 'reset-here' || action === 'reset-everywhere') {
       resetAll(action === 'reset-everywhere');
     } else if (action === 'reset-local') {
-      if (window.confirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
-          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''))) {
-        replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
-          reloadFrom(adapter.resetLocalData());
-          tellLogged();
-        }).catch(notDeleted);
-      }
+      showConfirm(tr('Delete all logged days? Your item list is kept. This cannot be undone: if in doubt, download a backup first.') +
+          (cloudIsOn() ? '\n\n' + tr('They are also deleted in Google and on the other synced devices.') : ''), { danger: true, okLabel: tr('Delete') })
+        .then(function (yes) {
+          if (!yes) return;
+          replaceCloud({ configItems: state.configItems, dailyCore: [], dailyLog: [] }).then(function () {
+            reloadFrom(adapter.resetLocalData());
+            tellLogged();
+          }).catch(notDeleted);
+        });
     }
   }
 

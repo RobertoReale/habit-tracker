@@ -127,13 +127,13 @@
     return cloud.connect().then(function () {
       var problem = cloud.status().problem;
       if (problem && state.picker) cloud.disconnect(); // the button is still there to try again
-      if (problem) window.alert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
+      if (problem) showAlert(state.picker && problem.code === 'offline' ? tr('No connection: try again later.') : cloudProblem(problem));
       else if (state.picker) {
-        window.alert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
+        showAlert(tr('There is nothing in Google yet: choose your items here, and they are saved there too.'));
         if (state.welcome) leaveWelcome();
       }
     }, function (err) {
-      if (err.code !== 'signin') window.alert(cloudProblem(err)); // otherwise the user closed the window
+      if (err.code !== 'signin') showAlert(cloudProblem(err)); // otherwise the user closed the window
     });
   }
 

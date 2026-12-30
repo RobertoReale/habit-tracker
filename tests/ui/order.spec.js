@@ -1,7 +1,7 @@
 'use strict';
 
 /** The order of the items is the one of the user, everywhere; and any item can be found, changed and deleted. */
-const { test, expect, check, start, go, saved, restore, openDetails } = require('./page.js');
+const { test, expect, check, start, go, saved, restore, acceptDialog, openDetails } = require('./page.js');
 
 const item = (id, name, order, more) => ({ item_id: id, name, block: 'habits', input_type: 'boolean', active: true, order, ...more });
 const FEW = [item('a', 'Apple', 1, { group: 'health' }), item('b', 'Bread', 2, { group: 'home' }), item('c', 'Cake', 3, { polarity: 'negative' }), item('d', 'Dates', 4, { group: 'health' })];
@@ -119,7 +119,8 @@ test('A number just added is on the screen, and its name is the way to delete it
   await page.locator('.metric-box', { has: name }).locator('[data-delta="1"]').click();
   await name.click();
   await page.locator('.modal-card [data-action=delete-item]').click();
-  expect(page.asked.join()).toContain('Glasses of water');
+  expect(await acceptDialog(page)).toContain('Glasses of water');
+  expect(page.asked).toEqual([]);
   await expect(name).toHaveCount(0);
   const kept = await saved(page);
   expect(kept.configItems.some((v) => v.name === 'Glasses of water')).toBe(false);

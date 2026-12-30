@@ -1457,3 +1457,112 @@ test('Apple Health XML: sleep stages, overlapping intervals, nap filter, Watch v
   assert.equal(preview.kept, 1, 'manually typed sleep 8h is kept');
   assert.equal(preview.toQueue['2026-01-20'], undefined, 'future date skipped');
 });
+
+test('Stability missingDays accounts for consecutive-pair requirement even with 14+ scattered mood days', function () {
+  // 14 days rated every other day -> 0 consecutive pairs -> need 7 pairs.
+  var dates = analytics.listDatesBetween('2026-11-01', '2026-11-28');
+  var core = dates.filter(function (_, i) { return i % 2 === 0; }).map(function (d) { return { date: d, mood: 4 }; });
+  var maps = analytics.buildMaps(core, []);
+  // Last rated day is 2026-11-27, 2026-11-28 is unrated -> rating 2026-11-28 starts pair #1 immediately -> 7 more days needed.
+  var openRun = analytics.computeMoodStability(dates, [], maps.coreMap);
+  assert.equal(openRun.hasEnoughData, false);
+  assert.equal(openRun.missingDays, 7);
+
+  // If two consecutive unrated days end the range (2026-11-29 unrated too), rating today creates 0 pairs -> 8 more days needed.
+  var gapRun = analytics.computeMoodStability(dates.concat(['2026-11-29']), [], maps.coreMap);
+  assert.equal(gapRun.hasEnoughData, false);
+  assert.equal(gapRun.missingDays, 8);
+});
+
+test('Unlock roadmap computes exact progress across early days, symptoms-only, and full unlock', function () {
+  var habit = { item_id: 'hab_1', name: 'Read', block: 'habits', input_type: 'boolean', active: true, order: 1 };
+  var sym = { item_id: 'sym_1', name: 'Headache', block: 'symptoms', input_type: 'scale_0_3', active: true, order: 1 };
+  var ref = '2026-12-15';
+
+  // Day 0: sleep-only auto import does not count as check-in day!
+  var sleepOnly = analytics.buildMaps([{ date: ref, sleep_hours: 7.5 }], []);
+  var r0 = analytics.computeUnlockRoadmap([habit, sym], sleepOnly.coreMap, sleepOnly.logMap, ref);
+  assert.equal(r0.loggedDays, 0);
+  assert.equal(r0.sleepDays, 1);
+  assert.equal(r0.next.id, 'charts');
+  assert.equal(r0.next.missing, 3);
+
+  // Day 2: 2 logged days with habit only (no mood yet), with active symptom -> tracksMood becomes true only once mood is logged or no symptom;
+  // wait: with active symptom and 0 moodDays, tracksMood is false so impacts tracks symptom days (3 milestones).
+  var twoHabits = analytics.buildMaps([], [
+    { date: '2026-12-14', item_id: 'hab_1', value: 1 },
+    { date: '2026-12-15', item_id: 'hab_1', value: 1 }
+  ]);
+  var r2sym = analytics.computeUnlockRoadmap([habit, sym], twoHabits.coreMap, twoHabits.logMap, ref);
+  assert.equal(r2sym.loggedDays, 2);
+  assert.equal(r2sym.tracksMood, false);
+  assert.equal(r2sym.totalMilestones, 3);
+  assert.equal(r2sym.next.id, 'charts');
+  assert.equal(r2sym.next.missing, 1);
+
+  // Day 5 with 5 logged days (habit logged all 5, mood logged on 2) -> charts unlocked, week needs 2, impacts (mood) needs 8.
+  var mixedCore = [
+    { date: '2026-12-14', mood: 4 },
+    { date: '2026-12-15', mood: 5 }
+  ];
+  var mixedLog = ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15'].map(function (d) {
+    return { date: d, item_id: 'hab_1', value: 1 };
+  });
+  var m5 = analytics.buildMaps(mixedCore, mixedLog);
+  var r5 = analytics.computeUnlockRoadmap([habit, sym], m5.coreMap, m5.logMap, ref);
+  assert.equal(r5.loggedDays, 5);
+  assert.equal(r5.moodDays, 2);
+  assert.equal(r5.tracksMood, true);
+  assert.equal(r5.unlockedCount, 1);
+  assert.equal(r5.next.id, 'week');
+  assert.equal(r5.next.missing, 2);
+  assert.equal(r5.milestones[2].id, 'impacts');
+  assert.equal(r5.milestones[2].missing, 8);
+
+  // Day 14 consecutive mood -> all 4 milestones unlocked!
+  var fullDates = analytics.listDatesBetween('2026-12-02', ref);
+  var fullMaps = analytics.buildMaps(fullDates.map(function (d) { return { date: d, mood: 4 }; }), []);
+  var r14 = analytics.computeUnlockRoadmap([habit, sym], fullMaps.coreMap, fullMaps.logMap, ref);
+  assert.equal(r14.allUnlocked, true);
+  assert.equal(r14.unlockedCount, 4);
+  assert.equal(r14.next, null);
+});
+
+test('Periodic feedback prompt respects milestones, opt-out, snooze, and cooldown', function () {
+  assert.deepEqual(
+    [0, 9, 10, 29, 30, 59, 60, 119, 120, 209, 210].map(analytics.highestPulseMilestone),
+    [0, 0, 10, 10, 30, 30, 60, 60, 120, 120, 210]
+  );
+
+  // Eligible at day 10
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2026-12-20', loggedDays: 10, enabled: true, state: {} }),
+    { show: true, milestone: 10 }
+  );
+
+  // Opted out -> never shows
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2026-12-20', loggedDays: 30, enabled: false, state: {} }),
+    { show: false, milestone: 0 }
+  );
+
+  // Snoozed until 2026-12-27
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2026-12-26', loggedDays: 12, enabled: true, state: { snoozedUntil: '2026-12-27' } }),
+    { show: false, milestone: 0 }
+  );
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2026-12-27', loggedDays: 12, enabled: true, state: { snoozedUntil: '2026-12-27' } }),
+    { show: true, milestone: 10 }
+  );
+
+  // Answered day 10 on 2026-12-20 -> milestone 10 won't repeat, and milestone 30 waits at least 14 days cooldown
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2026-12-28', loggedDays: 30, enabled: true, state: { lastMilestone: 10, lastAnsweredDate: '2026-12-20' } }),
+    { show: false, milestone: 0 }
+  );
+  assert.deepEqual(
+    analytics.computeFeedbackPrompt({ today: '2027-01-03', loggedDays: 30, enabled: true, state: { lastMilestone: 10, lastAnsweredDate: '2026-12-20' } }),
+    { show: true, milestone: 30 }
+  );
+});

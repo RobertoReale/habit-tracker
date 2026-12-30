@@ -77,7 +77,7 @@
       }
 
       if (e.target.id === 'sync-status-btn' && state.syncStatus === 'error') {
-        if (state.syncError) window.alert(tr(state.syncError));
+        if (state.syncError) showAlert(tr(state.syncError));
         adapter.flush();
         return;
       }
@@ -89,6 +89,11 @@
         if (!cloudAsks()) cloud.sync();
         else if (cloud.status().problem.code === 'signin') connectCloud();
         else showTab('settings');
+        return;
+      }
+
+      if (e.target.id === 'dialog-backdrop') {
+        resolveDialog(false);
         return;
       }
 
@@ -109,12 +114,14 @@
     document.addEventListener('keydown', function (e) {
       if (!isModalOpen()) return;
       if (e.key === 'Escape') {
-        closeModal();
+        if (state.promptDialog) resolveDialog(false);
+        else closeModal();
       } else if (e.key === 'Tab') {
-        // Focus stays inside the dialog while it is open.
+        // Focus stays inside the topmost dialog while it is open.
+        var scope = state.promptDialog ? '#dialog-root .modal-card' : '#modal-root .modal-card';
         var items = Array.prototype.filter.call(
-          document.querySelectorAll('.modal-card button, .modal-card input, .modal-card select, .modal-card summary'),
-          function (el) { return !el.disabled && el.offsetParent !== null; }
+          document.querySelectorAll(scope + ' button, ' + scope + ' input, ' + scope + ' select, ' + scope + ' textarea, ' + scope + ' summary'),
+          function (el) { return !el.disabled && el.offsetParent !== null && el.tabIndex !== -1; }
         );
         var edge = e.shiftKey ? items[0] : items[items.length - 1];
         if (document.activeElement === edge) {
@@ -138,6 +145,14 @@
       } else if (e.target.id === 'item-search') {
         state.itemQuery = e.target.value;
         document.getElementById('item-lists').innerHTML = renderItemLists();
+      } else if (e.target.id === 'fb-message') {
+        if (state.feedback) state.feedback.message = e.target.value;
+        var fbCount = document.getElementById('fb-counter');
+        if (fbCount) fbCount.textContent = e.target.value.length + ' / 2000';
+      } else if (e.target.id === 'fb-contact') {
+        if (state.feedback) state.feedback.contact = e.target.value;
+      } else if (e.target.id === 'pulse-note') {
+        state.pulseMessage = e.target.value;
       } else if (e.target.id === 'daily-note-input') {
         setCoreFields(ymd, { note: e.target.value }, true);
       } else if (e.target.id === 'symptom-context-input') {
@@ -313,6 +328,11 @@
       } else if (id === 'pref-updates') {
         phone.tellUpdates(e.target.checked);
         render();
+      } else if (id === 'pref-feedback-prompts') {
+        prefs.feedbackPrompts = e.target.checked;
+        share('feedbackPrompts', e.target.checked);
+        adapter.savePrefs(prefs);
+        render();
       } else if (e.target.name === 'm-aim') {
         document.getElementById('m-goal').value = ''; // three times to reach are not three times to allow
         updateModalFields();
@@ -378,6 +398,11 @@
         submitGridNumber();
         return;
       }
+      if (e.target.id === 'feedback-form') {
+        e.preventDefault();
+        submitFeedback();
+        return;
+      }
       if (e.target.id !== 'item-modal-form') return;
       e.preventDefault();
       var name = document.getElementById('m-name').value.trim();
@@ -409,6 +434,7 @@
         : '';
 
       var added = null;
+      var ready = Promise.resolve(true);
       if (state.modalItem.isNew) {
         added = Object.assign(newItem(block, name), {
           group: parentId ? parentItem.group : group,
@@ -420,37 +446,42 @@
           detail_mode: detailMode,
           detail_prompt: detailPrompt
         });
-        state.configItems.push(added);
       } else {
         var existing = getItemById(state.modalItem.item_id);
         if (existing) {
-          if (!changeInputType([existing], type)) return;
-          existing.name = name;
-          if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
-          if (existing.block !== block) existing.order = newItem(block, name).order;
-          existing.block = block;
-          existing.group = parentId ? parentItem.group : group;
-          existing.input_type = type;
-          existing.polarity = polarity;
-          existing.weekly_goal = goal;
-          existing.daily_goal = limitValue;
-          existing.parent_id = parentId;
-          existing.detail_mode = detailMode;
-          existing.detail_prompt = detailPrompt;
+          ready = changeInputType([existing], type).then(function (ok) {
+            if (!ok) return false;
+            existing.name = name;
+            if (existing.block === block && existing.polarity && block !== 'habits' && !limit && !parentId) polarity = existing.polarity;
+            if (existing.block !== block) existing.order = newItem(block, name).order;
+            existing.block = block;
+            existing.group = parentId ? parentItem.group : group;
+            existing.input_type = type;
+            existing.polarity = polarity;
+            existing.weekly_goal = goal;
+            existing.daily_goal = limitValue;
+            existing.parent_id = parentId;
+            existing.detail_mode = detailMode;
+            existing.detail_prompt = detailPrompt;
+            return true;
+          });
         }
       }
-      renumber(block);
-
-      closeModal();
-      adapter.saveConfigItems(state.configItems);
-      // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
-      var isBelow = added && block !== 'habits' && state.activeTab === 'today';
-      if (isBelow && !prefs.moreOpen) {
-        prefs.moreOpen = true;
-        adapter.savePrefs(prefs);
-      }
-      render();
-      var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
-      if (place) place.scrollIntoView({ block: 'center' });
+      ready.then(function (ok) {
+        if (!ok) return;
+        if (added) state.configItems.push(added);
+        renumber(block);
+        closeModal();
+        adapter.saveConfigItems(state.configItems);
+        // Symptoms and numbers are in the part of Today that may be closed: what was just added has to be seen.
+        var isBelow = added && block !== 'habits' && state.activeTab === 'today';
+        if (isBelow && !prefs.moreOpen) {
+          prefs.moreOpen = true;
+          adapter.savePrefs(prefs);
+        }
+        render();
+        var place = isBelow && document.querySelector('[data-id="' + CSS.escape(added.item_id) + '"]');
+        if (place) place.scrollIntoView({ block: 'center' });
+      });
     });
   }

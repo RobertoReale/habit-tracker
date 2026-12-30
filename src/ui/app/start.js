@@ -222,6 +222,7 @@
         if (cloud) cloud.wake();
       },
       update: onUpdate,
+      feedback: onPhoneFeedback,
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();
         render();

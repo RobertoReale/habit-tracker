@@ -183,6 +183,20 @@ test('The phone app reads what the page sends', function () {
   assert.ok(/avoid: true/.test(page) && /optBoolean\("avoid"\)/.test(app));
   assert.ok(/phone\.setLock\(/.test(page) && /public void setLock\(boolean/.test(app));
   assert.ok(/info\.lock/.test(page) && /put\("lock"/.test(app));
+  assert.ok(/phone\.sendFeedback\(/.test(page) && /public void sendFeedback\(String/.test(app));
+  assert.ok(/feedback:\s*onPhoneFeedback/.test(page));
+});
+
+test('No native browser window.alert or window.confirm remains in app UI, and Italian avoided wording is gender-neutral', function () {
+  var page = require('../scripts/build.js').appJs();
+  assert.equal(/window\.(alert|confirm)\s*\(/.test(page), false);
+  var it = require('../src/i18n/it.js');
+  assert.equal(it.avoided, 'non è successo');
+  assert.equal(it['Never: I want to avoid it'], 'Mai: voglio evitare');
+  assert.equal(it['{name} (avoided)'], '{name} (senza)');
+  var itXml = fs.readFileSync(path.join(__dirname, '../android/res/values-it/values.xml'), 'utf8');
+  assert.ok(itXml.indexOf('>Non è successo<') !== -1);
+  assert.ok(itXml.indexOf('>non è successo<') !== -1);
 });
 
 test('In the sample data today is still open for the thing to avoid, whatever day it is: the tour asks to try it', function () {

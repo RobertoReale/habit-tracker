@@ -1,7 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
-const { test, expect, start, go, openDemo, saved, restore } = require('./page.js');
+const { test, expect, start, go, openDemo, saved, restore, acceptDialog } = require('./page.js');
 
 async function download(page, button) {
   const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -16,6 +16,7 @@ test('A backup brings the days back', async ({ page }) => {
   const backup = await download(page, page.locator('[data-action=export-json]').first());
   expect(backup.name).toMatch(/^tracker_backup_.*\.json$/);
   await page.locator('[data-action=reset-local]').click();
+  await acceptDialog(page);
   expect((await saved(page)).dailyCore).toEqual([]);
   await restore(page, backup.text.toString());
   await expect.poll(async () => (await saved(page)).dailyCore.map((c) => [c.date, c.mood])).toEqual(before.dailyCore.map((c) => [c.date, c.mood]));
@@ -51,12 +52,16 @@ test('A backup with a password opens only with that password', async ({ page }) 
   expect(backup.text.toString()).not.toContain('mood');
   await expect(page.locator('.modal-card')).toHaveCount(0);
   await page.locator('[data-action=reset-local]').click();
+  await acceptDialog(page);
   await restore(page, backup.text.toString());
   await page.locator('#lock-password').fill('wrong horse');
   await page.locator('#lock-form [type=submit]').click();
   await expect(page.locator('#lock-form')).toBeVisible();
   await page.locator('#lock-password').fill('correct horse');
   await page.locator('#lock-form [type=submit]').click();
+  await acceptDialog(page, false);
+  await expect(page.locator('#dialog-root .modal-card')).toContainText('Backup restored.');
+  await acceptDialog(page);
   await expect.poll(async () => (await saved(page)).dailyCore.map((c) => c.mood)).toEqual([4]);
 });
 
@@ -65,6 +70,7 @@ test('A backup can be put together with the days already here', async ({ page })
   await page.locator('[data-mood="4"]').first().click();
   await restore(page, { configItems: [{ item_id: 'x', name: 'Other', block: 'habits' }], dailyCore: [{ date: '2026-01-05', mood: 2 }], dailyLog: [{ date: '2026-01-05', item_id: 'x', value: 1 }] });
   await page.locator('[data-action=restore-merge]').click();
+  await acceptDialog(page);
   await expect.poll(async () => (await saved(page)).dailyCore.map((c) => c.mood)).toEqual([2, 4]);
 });
 
@@ -72,8 +78,11 @@ test('A file that is not a backup changes nothing', async ({ page }) => {
   await start(page);
   await page.locator('[data-mood="4"]').first().click();
   const before = await saved(page);
-  for (const text of ['not json', '{}', '[1,2]']) await restore(page, text);
-  await expect.poll(() => page.asked.length).toBe(3);
+  const alerts = [];
+  for (const text of ['not json', '{}', '[1,2]']) alerts.push(await restore(page, text));
+  expect(alerts.length).toBe(3);
+  expect(alerts.every((msg) => /Restore failed/i.test(msg))).toBe(true);
+  expect(page.asked).toEqual([]);
   expect(await saved(page)).toEqual(before);
 });
 

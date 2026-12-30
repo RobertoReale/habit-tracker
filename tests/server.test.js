@@ -40,6 +40,10 @@ test('The server is set for the same page and the same Google client as the trac
   // On the same address as the page, but not one of its files: those do not take questions.
   assert.ok(pkg.accessServer.indexOf(pkg.homepage) === 0);
   assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.accessServer.slice(pkg.homepage.length))) && pkg.accessServer !== pkg.homepage);
+  assert.ok(pkg.feedbackServer && pkg.feedbackServer.indexOf(pkg.homepage) === 0);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.feedbackServer.slice(pkg.homepage.length))) && pkg.feedbackServer !== pkg.homepage);
+  var androidValues = fs.readFileSync(path.join(__dirname, '../android/res/values/values.xml'), 'utf8');
+  assert.ok(androidValues.indexOf(pkg.feedbackServer) !== -1);
 });
 
 test('A code becomes an access and a locked key, and the key another access', async function () {
@@ -74,4 +78,89 @@ test('Other pages get nothing', async function () {
   var other = await ask({ code: 'a' }, good, { req: { headers: { Origin: 'https://evil.example' } } });
   assert.deepEqual([other.status, other.asked.length], [403, 0]);
   assert.equal((await ask({ code: 'a' }, good, { req: { method: 'GET' } })).status, 405);
+});
+
+async function askFeedback(body, env, options) {
+  var sent = [];
+  var realFetch = globalThis.fetch;
+  globalThis.fetch = function (url, o) {
+    sent.push({ url: url, method: o.method, headers: o.headers, body: JSON.parse(o.body) });
+    var ok = !(options && options.failDelivery);
+    return Promise.resolve({ ok: ok, status: ok ? 200 : 500, json: function () { return Promise.resolve({ ok: ok }); } });
+  };
+  var headers = Object.assign({ Origin: PAGE }, options && options.headers);
+  if (options && options.noOrigin) delete headers.Origin;
+  var req = Object.assign({ method: 'POST', headers: headers }, options && options.req);
+  if (req.method !== 'GET') req.body = typeof body === 'string' ? body : JSON.stringify(body);
+  try {
+    var worker = (await import('../server/worker.mjs')).default;
+    var res = await worker.fetch(new Request(PAGE + '/feedback', req), env || {});
+    return { status: res.status, body: await res.json(), sent: sent, headers: res.headers };
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test('Feedback forwards via Telegram, Resend, or Webhook and enforces origin, honeypot, and validation', async function () {
+  var tg = await askFeedback(
+    { kind: 'feedback', category: 'idea', message: 'Add a weekly view', contact: 'me@example.com', platform: 'web', version: '1.18.0', lang: 'it' },
+    { FEEDBACK_TELEGRAM_TOKEN: 'bot123', FEEDBACK_TELEGRAM_CHAT_ID: '999' }
+  );
+  assert.equal(tg.status, 200);
+  assert.deepEqual(tg.body, { ok: true });
+  assert.equal(tg.sent.length, 1);
+  assert.equal(tg.sent[0].url, 'https://api.telegram.org/botbot123/sendMessage');
+  assert.equal(tg.sent[0].body.chat_id, '999');
+  assert.match(tg.sent[0].body.text, /\[Habit Tracker · Idea\]/);
+  assert.match(tg.sent[0].body.text, /Add a weekly view/);
+  assert.match(tg.sent[0].body.text, /Contact: me@example.com/);
+
+  var resend = await askFeedback(
+    { kind: 'pulse', rating: 5, milestoneDays: 10, message: 'Super helpful', platform: 'android', version: '1.18.0', lang: 'en' },
+    { FEEDBACK_RESEND_KEY: 're_key', FEEDBACK_TO_EMAIL: 'dev@example.com' },
+    { noOrigin: true, headers: { 'X-Tracker-Client': 'android-app' } }
+  );
+  assert.equal(resend.status, 200);
+  assert.equal(resend.sent[0].url, 'https://api.resend.com/emails');
+  assert.deepEqual(resend.sent[0].body.to, ['dev@example.com']);
+  assert.match(resend.sent[0].body.subject, /Pulse 5\/5 · Day 10/);
+
+  var hook = await askFeedback(
+    { kind: 'feedback', category: 'bug', message: 'Widget did not refresh', platform: 'android', version: '1.18.0', lang: 'it' },
+    { FEEDBACK_WEBHOOK_URL: 'https://discord.example/hook' }
+  );
+  assert.equal(hook.status, 200);
+  assert.equal(hook.sent[0].url, 'https://discord.example/hook');
+  assert.match(hook.sent[0].body.content, /\[Habit Tracker · Problem\]/);
+
+  // Honeypot silently succeeds without forwarding
+  var spam = await askFeedback(
+    { kind: 'feedback', category: 'idea', message: 'Buy crypto', website: 'http://spam.example' },
+    { FEEDBACK_WEBHOOK_URL: 'https://discord.example/hook' }
+  );
+  assert.equal(spam.status, 200);
+  assert.equal(spam.sent.length, 0);
+
+  // Setup missing, delivery failure, validation, origin, method
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'Hello there' }, {})).body.error, 'setup');
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'Hello there' }, { FEEDBACK_WEBHOOK_URL: 'https://x.example' }, { failDelivery: true })).status, 502);
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'hi' }, { FEEDBACK_WEBHOOK_URL: 'https://x.example' })).body.error, 'empty');
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'x'.repeat(2001) }, { FEEDBACK_WEBHOOK_URL: 'https://x.example' })).body.error, 'length');
+  assert.equal((await askFeedback({ kind: 'pulse', rating: 6 }, { FEEDBACK_WEBHOOK_URL: 'https://x.example' })).body.error, 'rating');
+  assert.equal((await askFeedback('not json', { FEEDBACK_WEBHOOK_URL: 'https://x.example' })).status, 400);
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'Valid' }, {}, { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'Valid' }, {}, { noOrigin: true })).status, 403);
+  assert.equal((await askFeedback({ kind: 'feedback', message: 'Valid' }, {}, { req: { method: 'GET' } })).status, 405);
+});
+
+test('Feedback rate limiter blocks excessive bursts from the same IP', async function () {
+  var env = { FEEDBACK_WEBHOOK_URL: 'https://discord.example/hook' };
+  var opts = { headers: { 'CF-Connecting-IP': '198.51.100.77' } };
+  for (var i = 0; i < 5; i++) {
+    var ok = await askFeedback({ kind: 'feedback', message: 'Message ' + i }, env, opts);
+    assert.equal(ok.status, 200);
+  }
+  var blocked = await askFeedback({ kind: 'feedback', message: 'Too many' }, env, opts);
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.error, 'rate');
 });

@@ -33,7 +33,7 @@ function inject(template, placeholder, content) {
 /** The interface: the pieces of src/ui/app/, put together in this order inside one function, so they see each other. */
 var APP_PARTS = [
   'state', 'shared', 'google', 'days', 'notices', 'format', 'today', 'month', 'stats', 'reorder', 'items', 'sources', 'settings', 'item-menu', 'pause', 'calendar', 'welcome', 'tour',
-  'picker', 'dialogs', 'export-dialog', 'render', 'actions', 'listeners', 'backup', 'start'
+  'picker', 'dialogs', 'feedback', 'export-dialog', 'render', 'actions', 'listeners', 'backup', 'start'
 ];
 
 function appJs() {
@@ -56,6 +56,7 @@ function personalExtra(customConfig) {
 function googleJs() {
   return "globalThis.TRACKER_GOOGLE_CLIENT = '" + pkg.googleClientId + "';\n" +
     "globalThis.TRACKER_ACCESS_SERVER = '" + pkg.accessServer + "';\n" +
+    "globalThis.TRACKER_FEEDBACK_SERVER = '" + (pkg.feedbackServer || '') + "';\n" +
     "globalThis.TRACKER_PAGE = '" + pkg.homepage + "';\n" +
     'globalThis.TRACKER_SYNC = ' + Boolean(pkg.googleClientId) + ';\n';
 }

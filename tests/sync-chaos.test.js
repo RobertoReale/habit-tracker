@@ -216,7 +216,7 @@ async function live(seed) {
   for (var step = 0; step < 40; step++) {
     var d = devices[rnd.below(devices.length)];
     var date = DATES[rnd.below(DATES.length)];
-    var choice = rnd.below(12);
+    var choice = rnd.below(14);
     var what = '';
     var value;
     if (choice < 5) {
@@ -235,8 +235,14 @@ async function live(seed) {
     } else if (choice === 8) {
       d.db.configItems.forEach(function (v) { if (v.item_id === 'a') v.name = 'name ' + step; });
     } else if (choice === 9) {
-      d.settings.reminder = 'on 2' + rnd.below(4) + ':00';
+      d.db.configItems.reverse();
+      d.db.configItems.forEach(function (v, idx) { v.order = idx + 1; });
     } else if (choice === 10) {
+      var target = d.db.configItems[0];
+      if (target) target.paused = rnd.chance(0.5) ? '' : '2026-12-18/2026-12-19';
+    } else if (choice === 11) {
+      d.settings.reminder = 'on 2' + rnd.below(4) + ':00';
+    } else if (choice === 12) {
       d.open(); // closed and opened again, or killed by the phone
     } else {
       if (rnd.chance(0.5) && !d.full) d.db = null; // the file of the days can no longer be read
@@ -244,7 +250,7 @@ async function live(seed) {
     }
     if (process.env.TRACE) console.log(new Date(world.now).toISOString().slice(11, 23), devices.indexOf(d), choice, what, value, d.full ? 'full' : '', JSON.stringify(d.cloud.status().problem));
     if (what) last[what] = value;
-    if (choice < 10) d.cloud.changed();
+    if (choice < 12) d.cloud.changed();
     if (rnd.chance(0.05)) d.full = !d.full;
     await world.pass(1100 + rnd.below(rnd.chance(0.2) ? 120000 : 6000));
   }

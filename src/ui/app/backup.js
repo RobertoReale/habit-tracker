@@ -34,10 +34,11 @@
         renderModal();
         return null;
       }
-      if (!window.confirm(tr('Days in the backup: {days}. Items: {items}. Restore it?', {
+      return showConfirm(tr('Days in the backup: {days}. Items: {items}. Restore it?', {
         days: backup.days, items: backup.data.configItems.length
-      }))) return null;
-      return putBackup(backup.data, true);
+      })).then(function (yes) {
+        return yes ? putBackup(backup.data, true) : null;
+      });
     });
   }
 
@@ -107,17 +108,25 @@
     return adapter.importBackup(backup).then(function (data) {
       state.picker = null;
       prefs.setupDone = true;
+      reloadFrom(data);
+      var restoredLogged = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+        return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+      }).length;
+      if (restoredLogged >= 10) {
+        prefs.pulse = Object.assign({}, prefs.pulse, {
+          lastMilestone: Math.max(Number((prefs.pulse || {}).lastMilestone) || 0, Analytics.highestPulseMilestone(restoredLogged))
+        });
+      }
       if (isCopy) markBackup();
       else adapter.savePrefs(prefs);
-      reloadFrom(data);
       tellLogged();
       updateSyncBadge();
-      window.alert(tr('Backup restored.'));
+      showAlert(tr('Backup restored.'));
     });
   }
 
   function restoreFailed(err) {
-    window.alert(tr('Restore failed:') + ' ' + tr(err.message));
+    showAlert(tr('Restore failed:') + ' ' + tr(err.message));
   }
 
   function finishRestore(together) {
@@ -143,7 +152,7 @@
       });
       var entries = Object.keys(byDate).sort().map(function (d) { return byDate[d]; });
       if (entries.length === 0) {
-        window.alert(tr(firstError || 'No nights of sleep found.'));
+        showAlert(tr(firstError || 'No nights of sleep found.'));
         return;
       }
       leaveDemo();
@@ -151,11 +160,13 @@
         var c = state.coreMap[en.date];
         return c && Analytics.hasValue(c.sleep_hours) && Number(c.sleep_hours) !== en.sleep_hours;
       }).length;
-      if (!window.confirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
-          (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))) return;
-      reloadFrom(adapter.importSleepEntries(entries));
+      return showConfirm(tr('Nights found: {n} ({from} → {to}).', { n: entries.length, from: entries[0].date, to: entries[entries.length - 1].date }) +
+          (overwritten > 0 ? ' ' + tr('For {n} of them the existing value will be replaced.', { n: overwritten }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (yes) reloadFrom(adapter.importSleepEntries(entries));
+        });
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -183,35 +194,38 @@
 
     nextChunk().then(function (parsed) {
       if (parsed.error) {
-        window.alert(tr(parsed.error));
+        showAlert(tr(parsed.error));
         return;
       }
       leaveDemo();
       var summary = Analytics.countAppleHealthImport(parsed.byDate, state.configItems, state.coreMap, state.logMap, state.today);
       if (summary.days === 0) {
-        window.alert(tr('No sleep, steps or resting heart rate found in the file.'));
+        showAlert(tr('No sleep, steps or resting heart rate found in the file.'));
         return;
       }
       var parts = [];
       if (summary.sleepDays > 0) parts.push(trn(summary.sleepDays, '{n} night', '{n} nights'));
       if (summary.stepDays > 0) parts.push(trn(summary.stepDays, '{n} day of steps', '{n} days of steps'));
       if (summary.heartDays > 0) parts.push(trn(summary.heartDays, '{n} day of heart rate', '{n} days of heart rate'));
-      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
+      return showConfirm(tr('Days found: {n} ({from} → {to}).', { n: summary.days, from: summary.first, to: summary.last }) +
           (parts.length > 0 ? ' ' + parts.join(', ') + '.' : '') + ' ' +
           tr('{n} will change.', { n: summary.changed }) +
-          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))) return;
-      if (summary.itemsToAdd.length > 0) {
-        summary.itemsToAdd.forEach(function (id) {
-          var v = Seed.itemOf(id);
-          setItemActive(v, true);
-          state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+          (summary.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: summary.kept }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (!yes) return;
+          if (summary.itemsToAdd.length > 0) {
+            summary.itemsToAdd.forEach(function (id) {
+              var v = Seed.itemOf(id);
+              setItemActive(v, true);
+              state.configItems.push(Object.assign(v, { created_at: new Date().toISOString() }));
+            });
+            localizeItems(state.configItems);
+            adapter.saveConfigItems(state.configItems);
+          }
+          reloadFrom(adapter.queueAutoValues(summary.toQueue));
         });
-        localizeItems(state.configItems);
-        adapter.saveConfigItems(state.configItems);
-      }
-      reloadFrom(adapter.queueAutoValues(summary.toQueue));
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }
 
@@ -220,7 +234,7 @@
     leaveDemo();
     var screenCfg = getItemById('met_screen');
     if (!screenCfg || !screenCfg.active) {
-      window.alert(screenCfg
+      showAlert(screenCfg
         ? tr('The item {name} is hidden. Show it again in Items, then import.', { name: screenCfg.name })
         : tr('There is no Screen time item: add it from the suggestions in Items, then import.'));
       return;
@@ -228,17 +242,20 @@
     file.text().then(function (text) {
       var parsed = Analytics.parseTimeDiaryBackup(text, what);
       if (parsed.error) {
-        window.alert(tr(parsed.error));
+        showAlert(tr(parsed.error));
         return;
       }
       var c = Analytics.countScreenImport(parsed.entries, state.coreMap);
-      if (!window.confirm(tr('Days found: {n} ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
+      return showConfirm(tr('Days found: {n} ({from} → {to}).', { n: c.days, from: c.first, to: c.last }) + ' ' +
           tr('{n} will change.', { n: c.changed }) +
-          (c.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: c.kept }) : '') + ' ' + tr('Import?'))) return;
-      var byDate = {};
-      parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
-      reloadFrom(adapter.queueAutoValues(byDate));
+          (c.kept > 0 ? ' ' + tr('{n} keep the value you typed.', { n: c.kept }) : '') + ' ' + tr('Import?'))
+        .then(function (yes) {
+          if (!yes) return;
+          var byDate = {};
+          parsed.entries.forEach(function (en) { byDate[en.date] = { screen_pc: en.hours }; });
+          reloadFrom(adapter.queueAutoValues(byDate));
+        });
     }).catch(function (err) {
-      window.alert(tr('Import failed:') + ' ' + tr(err.message));
+      showAlert(tr('Import failed:') + ' ' + tr(err.message));
     });
   }

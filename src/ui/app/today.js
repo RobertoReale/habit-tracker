@@ -249,6 +249,28 @@
     return Analytics.isAvoid(item) || !isScale(item);
   }
 
+  /** Discreet progress nudge during the first ~10 days so new users see the next chart unlock. */
+  function renderJourneyCard() {
+    if (state.demo || state.tour || state.mode !== 'local' || prefs.hideJourney) return '';
+    var roadmap = Analytics.computeUnlockRoadmap(state.configItems, state.coreMap, state.logMap, state.today);
+    if (!roadmap.next || roadmap.loggedDays >= 10) return '';
+    var m = roadmap.next;
+    var info = milestoneInfo(m.id);
+    var pct = Math.min(100, Math.round((m.current / m.target) * 100));
+    var moodHint = m.metric === 'mood' && roadmap.moodDays < roadmap.loggedDays ? ' · ' + tr('Log your mood to count today') : '';
+    return (
+      '<section class="card journey-card">' +
+      '<div class="journey-head"><div><h2 class="card-title">' + trn(m.missing, '1 more day to unlock: {name}', '{n} more days to unlock: {name}', { name: esc(info.title) }) + '</h2>' +
+      '<div class="card-subtitle">' + esc(info.desc) + esc(moodHint) + '</div></div>' +
+      '<div class="toolbar-group no-wrap"><button type="button" class="btn btn-sm" data-action="open-stats">' +
+      (roadmap.loggedDays < DAYS_FOR_STATS ? tr('See roadmap') : tr('Open Stats')) + '</button>' +
+      '<button type="button" class="btn btn-sm" data-action="hide-journey" aria-label="' + tr('Hide') + '">✕</button></div></div>' +
+      '<div class="roadmap-bar-row"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
+      '<span class="pill-badge">' + m.current + ' / ' + m.target + '</span></div>' +
+      '</section>'
+    );
+  }
+
   function renderTodayView() {
     var ymd = state.selectedDate;
     var core = state.coreMap[ymd] || {};
@@ -478,6 +500,7 @@
             : '') +
           '<section class="card">' + (extraMetrics ? '<div class="metrics-split">' + extraMetrics + '</div>' : '') + noteHtml + '</section>'
         : '') +
-      '</div></div>'
+      '</div></div>' +
+      renderJourneyCard()
     );
   }

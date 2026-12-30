@@ -107,23 +107,30 @@
   function deleteItem(item) {
     var why = whyOnlyHidden(item);
     if (why) {
-      window.alert(why);
+      showAlert(why);
       return;
     }
     var days = daysLogged(item);
-    if (days > 0 && !window.confirm(tr('Delete “{name}”?', { name: item.name }) + ' ' +
-      trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.'))) return;
-    var ids = withDetails(item);
-    var byDate = {};
-    state.dailyLog.forEach(function (row) {
-      if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
-    });
-    state.configItems = state.configItems.filter(function (v) { return ids.indexOf(v.item_id) === -1; });
-    if (days > 0) {
-      state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
-      rebuildMaps();
+    function finishDelete() {
+      var ids = withDetails(item);
+      var byDate = {};
+      state.dailyLog.forEach(function (row) {
+        if (ids.indexOf(row.item_id) !== -1) (byDate[row.date] = byDate[row.date] || {})[row.item_id] = 0;
+      });
+      state.configItems = state.configItems.filter(function (v) { return ids.indexOf(v.item_id) === -1; });
+      if (days > 0) {
+        state.dailyLog = adapter.queueLogChanges(byDate).dailyLog;
+        rebuildMaps();
+      }
+      adapter.saveConfigItems(state.configItems);
+      closeModal();
+      render();
     }
-    adapter.saveConfigItems(state.configItems);
-    closeModal();
-    render();
+    if (days > 0) {
+      showConfirm(tr('Delete “{name}”?', { name: item.name }) + ' ' +
+        trn(days, 'Also deletes the day logged on it. It cannot be undone.', 'Also deletes the {n} days logged on it. It cannot be undone.'), { danger: true, okLabel: tr('Delete') })
+        .then(function (yes) { if (yes) finishDelete(); });
+      return;
+    }
+    finishDelete();
   }

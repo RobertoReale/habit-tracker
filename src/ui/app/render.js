@@ -96,12 +96,13 @@
   }
 
   function isModalOpen() {
-    return Boolean(state.modalItem || state.scalePick || state.numberPick || state.cellEdit || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking);
+    return Boolean(state.promptDialog || state.modalItem || state.scalePick || state.numberPick || state.cellEdit || state.itemMenu || state.pausing || state.restoring || state.resetting || state.exporting || state.locking || state.feedback);
   }
 
   /** The back button of the phone. Returns false when there is nowhere to go back to: the app closes. */
   function goBack() {
-    if (isModalOpen()) closeModal();
+    if (state.promptDialog) resolveDialog(false);
+    else if (isModalOpen()) closeModal();
     else if (state.picker && !state.picker.first) {
       state.picker = null;
       render();
