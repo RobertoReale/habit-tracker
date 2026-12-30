@@ -92,3 +92,40 @@ test('A habit that becomes an option of another keeps its days', async ({ page }
   await expect(page.locator('.detail-chip')).toContainText('Swimming');
   expect(await values(page)).toEqual([d1 + ' ex=1', d1 + ' swim=1', d2 + ' ex=1', d2 + ' swim=1', d3 + ' ex=-1', d3 + ' swim=1'].sort());
 });
+
+test('Month keeps the options behind a choice, off until it is wanted, and only when there are some', async ({ page }) => {
+  await start(page);
+  const d0 = await daysAgo(page, 0);
+  const head = [item('head', 'Headache', { block: 'symptoms', polarity: 'negative' }), item('left', 'Left side', { block: 'symptoms', polarity: 'negative', parent_id: 'head', order: 2 })];
+  await restore(page, { configItems: [EXERCISE[0]], dailyCore: [{ date: d0, mood: 3 }], dailyLog: day(d0, 'ex=-1') });
+  await go(page, 'month');
+  await expect(page.locator('#grid-show-details')).toHaveCount(0);
+
+  await replaceWith(page, { configItems: EXERCISE.concat(head), dailyCore: [{ date: d0, mood: 3 }], dailyLog: day(d0, 'ex=-1') });
+  await go(page, 'month');
+  const box = page.locator('#grid-show-details');
+  const cell = (id) => page.locator('.grid-cell-btn[data-id=' + id + '][data-date="' + d0 + '"]');
+  await expect(box).not.toBeChecked();
+  await expect(cell('ex')).toHaveCount(1);
+  await expect(cell('run')).toHaveCount(0);
+
+  // A symptom opens its options from its own cell, as a habit does.
+  await page.locator('#grid-block-filter').selectOption('symptoms');
+  await cell('head').click();
+  await page.locator('.modal-card [data-action=cell-set-val][data-val="1"]').click();
+  await page.locator('.modal-card [data-action=toggle-subtheme][data-id=left]').click();
+  await page.locator('.modal-card [data-action=close-modal]').first().click();
+  expect(await values(page)).toEqual([d0 + ' ex=-1', d0 + ' head=1', d0 + ' left=1']);
+
+  await page.locator('#grid-block-filter').selectOption('all');
+  await box.check();
+  await expect(cell('left')).toHaveText('✓');
+  await expect(cell('run'), 'nobody asked about it on a day without its habit').toHaveText('');
+  await check(page, 'month with the details');
+  await go(page, 'today');
+  await go(page, 'month');
+  await expect(box).toBeChecked();
+  await cell('run').click();
+  expect(await values(page)).toContain(d0 + ' ex=1');
+  await expect(cell('wei')).toHaveText('·');
+});

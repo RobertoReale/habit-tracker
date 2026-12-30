@@ -318,6 +318,7 @@
     'All items': 'Tutte le voci',
     'Habits only': 'Solo abitudini',
     'Symptoms only': 'Solo sintomi',
+    'Show details': 'Mostra i dettagli',
     'Show hidden items': 'Mostra le voci nascoste',
     'Tap a cell: ✓ done, ✗ not done, empty. A dot is a logged day with no answer': 'Tocca una casella: ✓ fatta, ✗ non fatta, vuota. Il puntino è un giorno compilato senza risposta',
     'Sleep (hours)': 'Sonno (ore)',

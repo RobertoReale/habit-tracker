@@ -11,7 +11,7 @@
     var isCurrentMonth = bounds.ym === state.today.slice(0, 7);
     var wasTracked = Analytics.buildTrackedTest(state.configItems, state.logMap);
 
-    var allItems = Analytics.orderWithChildrenGrouped(
+    var chosenItems = Analytics.orderWithChildrenGrouped(
       Analytics.getFilteredItems(state.configItems, {
         includeHidden: state.gridShowHidden,
         includeChildren: true
@@ -20,6 +20,9 @@
       if (state.gridBlockFilter === 'all') return true;
       return v.block === state.gridBlockFilter;
     });
+    // One row for each option is a lot, and a tap on their habit already shows them.
+    var hasOptions = chosenItems.some(function (v) { return v.parent_id; });
+    var allItems = chosenItems.filter(function (v) { return state.gridShowDetails || !v.parent_id; });
 
     var headCells = dates.map(function (d) {
       var dowIdx = Analytics.getWeekdayIndexMondayFirst(d);
@@ -58,6 +61,7 @@
         var activeDaysCount = 0;
         var total = 0;
         var isChildHabit = item.block === 'habits' && Boolean(item.parent_id);
+        var parent = item.parent_id ? getItemById(item.parent_id) : null;
         var isAvoid = !isChildHabit && Analytics.isAvoid(item); // its good days are those without it
         var answered = 0;
         var cells = dates.map(function (d) {
@@ -79,7 +83,8 @@
             activeDaysCount++;
             total += val;
           }
-          var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d);
+          var compiled = Analytics.isCheckinDay(d, state.coreMap, state.logMap) && wasTracked(item.item_id, d) &&
+            (!parent || Number((state.logMap[d] || {})[parent.item_id]) > 0); // an option is asked only with its habit
           var isFuture = d > state.today;
           var isOff = val === 0 && item.block === 'habits' && !isChildHabit && !isFuture && Analytics.isPaused(item, d);
           var detText = val > 0 && state.detailMap[d] && state.detailMap[d][item.item_id] ? String(state.detailMap[d][item.item_id]) : '';
@@ -93,7 +98,7 @@
               btnCls += ' grid-mark-num' + (met === true ? ' met' : met === false ? ' missed' : '');
             } else if (isChildHabit) {
               mark = ICON_YES;
-              btnCls += ' grid-mark-ok';
+              btnCls += HABIT_MARKS[habitClass(parent || item, val, d)]; // one of something to avoid is no good news
             } else if (item.block === 'habits') {
               mark = habitMark(item, val);
               btnCls += HABIT_MARKS[habitClass(item, val, d)];
@@ -118,7 +123,7 @@
           var hasCellDetails = !item.parent_id && (
             Boolean(item.detail_mode) ||
             Boolean(detText) ||
-            (item.block === 'habits' && childItemsOf(item.item_id, false).length > 0)
+            childItemsOf(item.item_id, false).length > 0
           );
           var cellAction = item.block === 'metrics' && item.input_type === 'number'
             ? 'edit-grid-number'
@@ -139,7 +144,7 @@
         var pct = Analytics.reachedPct(item, activeDaysCount, trackedDays);
         var sum = item.input_type === 'number'
           ? (activeDaysCount > 0 ? '<small>' + tr('avg') + '</small> ' + formatNumber(total / activeDaysCount) : '—')
-          : isChildHabit
+          : item.parent_id
           ? activeDaysCount + '×'
           : activeDaysCount + ' <span style="color:var(--text-muted);font-weight:500;">(' + pct + '%)</span>';
         var labelPrefix = item.parent_id ? '↳ ' : '';
@@ -205,6 +210,9 @@
       '<option value="habits"' + (state.gridBlockFilter === 'habits' ? ' selected' : '') + '>' + tr('Habits only') + '</option>' +
       '<option value="symptoms"' + (state.gridBlockFilter === 'symptoms' ? ' selected' : '') + '>' + tr('Symptoms only') + '</option>' +
       '</select>' +
+      (hasOptions
+        ? '<label class="toggle-label"><input type="checkbox" id="grid-show-details"' + (state.gridShowDetails ? ' checked' : '') + '/> ' + tr('Show details') + '</label>'
+        : '') +
       (state.configItems.some(function (v) { return !v.active; })
         ? '<label class="toggle-label"><input type="checkbox" id="grid-show-hidden"' + (state.gridShowHidden ? ' checked' : '') + '/> ' + tr('Show hidden items') + '</label>'
         : '') +

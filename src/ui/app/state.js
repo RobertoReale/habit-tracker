@@ -33,6 +33,7 @@
     yearView: Number(Analytics.todayYMD().slice(0, 4)),
     gridBlockFilter: 'habits',
     gridShowHidden: false,
+    gridShowDetails: false,
     expanded: {},
     statsMoreOpen: false,
     focusSymptomId: '',

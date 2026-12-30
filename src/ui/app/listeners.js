@@ -298,6 +298,9 @@
       } else if (id === 'grid-show-hidden') {
         state.gridShowHidden = e.target.checked;
         render();
+      } else if (id === 'grid-show-details') {
+        state.gridShowDetails = e.target.checked;
+        render();
       } else if (id === 'stats-period-select') {
         state.statsPeriod = e.target.value;
         render();
