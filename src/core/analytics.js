@@ -1829,12 +1829,12 @@
 
     var predictors = [];
 
-    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: true }).forEach(function (item) {
+    // Not the options, of habits or of symptoms: they are there only with what they belong to, so against all the other
+    // days they would take the credit, or the blame, of that. Among themselves they are in computeItemDetailsReport.
+    getFilteredItems(configItems, { block: 'habits', includeHidden: includeHidden, includeChildren: false }).forEach(function (item) {
       predictors.push({
         id: item.item_id,
-        label: item.parent_id && byId[item.parent_id]
-          ? item.name + ' (' + byId[item.parent_id].name + ')'
-          : item.name,
+        label: item.name,
         category: 'habits',
         evalDay: itemPredicate(item.item_id)
       });
@@ -1845,16 +1845,14 @@
       var symItems = getFilteredItems(configItems, {
         block: 'symptoms',
         includeHidden: includeHidden,
-        includeChildren: true
+        includeChildren: false
       });
       symItems.forEach(function (item) {
         // A detail is there only with its symptom: that is not a discovery.
-        if (lagDays === 0 && (item.item_id === outcomeTarget || item.parent_id === outcomeTarget || (targetItem && targetItem.parent_id === item.item_id))) return;
+        if (lagDays === 0 && (item.item_id === outcomeTarget || (targetItem && targetItem.parent_id === item.item_id))) return;
         predictors.push({
           id: item.item_id,
-          label: item.parent_id && byId[item.parent_id]
-            ? item.name + ' (' + byId[item.parent_id].name + ')'
-            : item.name,
+          label: item.name,
           category: 'symptoms',
           evalDay: itemPredicate(item.item_id)
         });
@@ -2590,21 +2588,19 @@
       });
     });
 
-    // Adds the other symptoms & sub-themes
+    // Adds the other symptoms, and the details of this one. Those of the others are there only with them, as in computeImpacts.
     var otherSymptoms = getFilteredItems(configItems, {
       block: 'symptoms',
       includeHidden: includeHidden,
       includeChildren: true
     }).filter(function (s) {
-      return s.item_id !== symptomId;
+      return s.item_id !== symptomId && (!s.parent_id || s.parent_id === symptomId);
     });
 
     otherSymptoms.forEach(function (sym) {
       candidateRisks.push({
         id: sym.item_id,
-        label: sym.parent_id && byId[sym.parent_id]
-          ? sym.name + ' (' + byId[sym.parent_id].name + ')'
-          : sym.name,
+        label: sym.parent_id ? sym.name + ' (' + byId[symptomId].name + ')' : sym.name,
         type: 'cooccurrence',
         evalFn: function (d) {
           if (!wasTracked(sym.item_id, d)) return null;

@@ -436,9 +436,10 @@
   }
 
   function renderStatsOverview(range) {
+    // Not the options: the average below is against all the other days, see computeImpacts.
     var allTrackable = Analytics.getFilteredItems(state.configItems, {
       includeHidden: state.statsIncludeHidden,
-      includeChildren: true
+      includeChildren: false
     }).filter(function (v) { return v.block !== 'metrics'; });
 
     if (!allTrackable.some(function (v) { return v.item_id === state.highlightId; })) state.highlightId = '';

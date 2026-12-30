@@ -76,6 +76,46 @@ test('Options: one left behind on a day without its habit does not count, nor do
   assert.equal(alone.logMap[d.dates[0]].running, 1);
 });
 
+/** 40 days: every other one with Exercise and Headache, and then always with an option of each. Those days go better. */
+function linked() {
+  var items = exercise(['Running']).concat([
+    item('head', { name: 'Headache', block: 'symptoms', polarity: 'negative' }),
+    item('glare', { name: 'Glare', block: 'symptoms', polarity: 'negative', parent_id: 'head' }),
+    item('tired', { name: 'Tiredness', block: 'symptoms', polarity: 'negative' }),
+    item('late', { name: 'Late night', block: 'symptoms', polarity: 'negative', parent_id: 'tired' })
+  ]);
+  return days(items, Array.from({ length: 40 }, function (_, i) {
+    var on = i % 4 < 2;
+    var is = i % 2 ? 1 : 0;
+    return { mood: on ? 5 : 2, ex: on ? 1 : -1, running: on ? 1 : 0, head: on ? 1 : 0, glare: on ? 1 : 0, tired: is, late: is };
+  }));
+}
+
+test('Options: they are not compared with the days without their habit or symptom, whatever is looked at', function () {
+  var d = linked();
+  ['mood', 'symptom_index', 'tired', 'glare'].forEach(function (target) {
+    [0, 1].forEach(function (lagDays) {
+      var ids = analytics.computeImpacts({ dates: d.dates, outcomeTarget: target, lagDays: lagDays, configItems: d.configItems, coreMap: d.coreMap, logMap: d.logMap })
+        .factors.map(function (f) { return f.id; });
+      assert.ok(ids.indexOf('ex') !== -1, target);
+      ['running', 'glare', 'late'].forEach(function (id) { assert.equal(ids.indexOf(id), -1, target + ' ' + lagDays + ' ' + id); });
+    });
+  });
+});
+
+test('Options: the report on a symptom looks at its own details, not at those of the others', function () {
+  var d = linked();
+  var rep = analytics.computeFocusReport('tired', d.dates, d.configItems, d.coreMap, d.logMap, false, d.last);
+  var triggers = rep.triggerFactors.map(function (f) { return f.id; });
+  assert.ok(triggers.indexOf('late') !== -1, 'its own');
+  assert.equal(triggers.indexOf('glare'), -1);
+  var helps = rep.protectiveFactors.map(function (f) { return f.id; });
+  ['running', 'glare', 'late'].forEach(function (id) { assert.equal(helps.indexOf(id), -1, id); });
+
+  var head = analytics.computeFocusReport('head', d.dates, d.configItems, d.coreMap, d.logMap, false, d.last);
+  assert.ok(head.triggerFactors.some(function (f) { return f.id === 'glare' && f.isDetail && f.isClear; }));
+});
+
 test('Options: putting two backups together does not bring one to a day on which its habit was not done', function () {
   var items = exercise(['Running']);
   function backup(log) {
