@@ -754,7 +754,7 @@
     'Nothing was deleted:': 'Non è stato cancellato niente:',
     'What you have now is deleted, here and on the other synced devices.': 'Quello che hai adesso viene cancellato, qui e sugli altri dispositivi sincronizzati.',
     'They are also deleted in Google and on the other synced devices.': 'Vengono cancellati anche in Google e sugli altri dispositivi sincronizzati.',
-    'Habit Tracker {version}. Free, no ads, no tracking.': 'Habit Tracker {version}. Gratis, senza pubblicità né tracciamento.',
+    'Habit Tracker {version}. Free, no ads, your days stay private.': 'Habit Tracker {version}. Gratis, senza pubblicità, i tuoi giorni restano privati.',
 
     /* Questions, imports and errors */
     'Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.': 'Ripristinare nomi, ordine e voci della lista iniziale? I giorni segnati restano. Le voci aggiunte da te vengono nascoste se hanno dati, eliminate se mai usate.',
@@ -1044,7 +1044,11 @@
     'Reapplied: {what}': 'Riapplicato: {what}',
     'No symptoms': 'Nessun sintomo',
     '1 habit updated': '1 abitudine aggiornata',
-    '{n} habits updated': '{n} abitudini aggiornate'
+    '{n} habits updated': '{n} abitudini aggiornate',
+
+    /* Anonymous usage count */
+    'Anonymous usage count': 'Conteggio anonimo di utilizzo',
+    'Once a day, sends only platform, version, language and days bracket to count active users. Never your days or notes': 'Una volta al giorno invia solo piattaforma, versione, lingua e fascia di utilizzo per contare gli utenti attivi. Mai i tuoi giorni o le note'
   };
 
   root.TrackerItalian = TEXTS;

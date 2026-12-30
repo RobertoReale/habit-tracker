@@ -483,5 +483,14 @@ public final class TrackerActivity extends Activity {
                     tell("feedback(" + JSONObject.quote(id) + "," + JSONObject.quote(code) + ")")));
             });
         }
+
+        /** Sends optional anonymous daily active-user ping. The result arrives at TrackerPage.ping(). */
+        @JavascriptInterface
+        public void sendPing(String payload) {
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                feedback.sendPing(payload, code -> runOnUiThread(() -> tell("ping(" + code.isEmpty() + ")")));
+            });
+        }
     }
 }

@@ -45,6 +45,7 @@
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
     if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
+    if ('usagePing' in inUse) useSetting('usagePing', inUse.usagePing);
     if ('pulse' in inUse) useSetting('pulse', inUse.pulse);
   }
 
@@ -65,6 +66,12 @@
       prefs.tipDone = value === true;
     } else if (name === 'feedbackPrompts') {
       prefs.feedbackPrompts = value !== false;
+    } else if (name === 'usagePing') {
+      prefs.usagePing = value !== false;
+      if (!prefs.usagePing) {
+        delete prefs.usageAnonId;
+        delete prefs.lastPingDay;
+      }
     } else if (name === 'pulse') {
       var mergedPulse = Analytics.mergePulseState(prefs.pulse, value);
       prefs.pulse = mergedPulse;

@@ -3710,6 +3710,16 @@
     return best;
   }
 
+  /** Bracket of active check-in days for privacy-preserving usage counts. */
+  function daysActiveBucket(loggedDays) {
+    var d = Math.max(0, Math.floor(Number(loggedDays) || 0));
+    if (d <= 0) return '0';
+    if (d <= 2) return '1-2';
+    if (d <= 6) return '3-6';
+    if (d <= 29) return '7-29';
+    return '30+';
+  }
+
   /** Decides whether an occasional helpfulness check-in should be offered at this milestone. */
   function computeFeedbackPrompt(params) {
     var p = params || {};
@@ -3821,6 +3831,7 @@
     mergePulseState: mergePulseState,
     highestPulseMilestone: highestPulseMilestone,
     computeFeedbackPrompt: computeFeedbackPrompt,
+    daysActiveBucket: daysActiveBucket,
     MIN_GROUP: MIN_GROUP,
     PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv

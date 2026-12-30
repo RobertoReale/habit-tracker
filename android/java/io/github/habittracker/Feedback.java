@@ -11,8 +11,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Sends voluntary in-app feedback and periodic check-ins (`feedback_url` in values.xml).
- * Only what the user explicitly writes in the feedback box is sent; days stay on the phone.
+ * Sends voluntary in-app feedback, periodic check-ins (`feedback_url`) and optional anonymous daily pings
+ * (`ping_url`) to count active users. Days, moods, habits and notes never leave the phone.
  */
 final class Feedback {
     /** `code` is "" when sent, or "offline", "rate", "setup", "invalid", "error". */
@@ -32,11 +32,19 @@ final class Feedback {
     }
 
     void send(String payload, Answer answer) {
+        post(R.string.feedback_url, payload, answer);
+    }
+
+    void sendPing(String payload, Answer answer) {
+        post(R.string.ping_url, payload, answer);
+    }
+
+    private void post(int urlRes, String payload, Answer answer) {
         one.execute(() -> {
             HttpURLConnection http = null;
             try {
                 byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
-                http = (HttpURLConnection) new URL(context.getString(R.string.feedback_url)).openConnection();
+                http = (HttpURLConnection) new URL(context.getString(urlRes)).openConnection();
                 http.setConnectTimeout(TIMEOUT);
                 http.setReadTimeout(TIMEOUT);
                 http.setUseCaches(false);

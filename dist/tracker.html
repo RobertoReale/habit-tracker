@@ -4796,6 +4796,7 @@ button.habit-name:hover i {
 globalThis.TRACKER_GOOGLE_CLIENT = '15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com';
 globalThis.TRACKER_ACCESS_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/access';
 globalThis.TRACKER_FEEDBACK_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/feedback';
+globalThis.TRACKER_PING_SERVER = 'https://habit-tracker.habit-tracker-application.workers.dev/ping';
 globalThis.TRACKER_PAGE = 'https://habit-tracker.habit-tracker-application.workers.dev/';
 globalThis.TRACKER_SYNC = true;
 /** Italian texts of the page: English → Italian. Texts missing here stay in English. */
@@ -5554,7 +5555,7 @@ globalThis.TRACKER_SYNC = true;
     'Nothing was deleted:': 'Non è stato cancellato niente:',
     'What you have now is deleted, here and on the other synced devices.': 'Quello che hai adesso viene cancellato, qui e sugli altri dispositivi sincronizzati.',
     'They are also deleted in Google and on the other synced devices.': 'Vengono cancellati anche in Google e sugli altri dispositivi sincronizzati.',
-    'Habit Tracker {version}. Free, no ads, no tracking.': 'Habit Tracker {version}. Gratis, senza pubblicità né tracciamento.',
+    'Habit Tracker {version}. Free, no ads, your days stay private.': 'Habit Tracker {version}. Gratis, senza pubblicità, i tuoi giorni restano privati.',
 
     /* Questions, imports and errors */
     'Restore the names, order and items of the initial list? Logged days are kept. Items you added are hidden if they have data, deleted if never used.': 'Ripristinare nomi, ordine e voci della lista iniziale? I giorni segnati restano. Le voci aggiunte da te vengono nascoste se hanno dati, eliminate se mai usate.',
@@ -5844,7 +5845,11 @@ globalThis.TRACKER_SYNC = true;
     'Reapplied: {what}': 'Riapplicato: {what}',
     'No symptoms': 'Nessun sintomo',
     '1 habit updated': '1 abitudine aggiornata',
-    '{n} habits updated': '{n} abitudini aggiornate'
+    '{n} habits updated': '{n} abitudini aggiornate',
+
+    /* Anonymous usage count */
+    'Anonymous usage count': 'Conteggio anonimo di utilizzo',
+    'Once a day, sends only platform, version, language and days bracket to count active users. Never your days or notes': 'Una volta al giorno invia solo piattaforma, versione, lingua e fascia di utilizzo per contare gli utenti attivi. Mai i tuoi giorni o le note'
   };
 
   root.TrackerItalian = TEXTS;
@@ -10465,6 +10470,16 @@ globalThis.TRACKER_SYNC = true;
     return best;
   }
 
+  /** Bracket of active check-in days for privacy-preserving usage counts. */
+  function daysActiveBucket(loggedDays) {
+    var d = Math.max(0, Math.floor(Number(loggedDays) || 0));
+    if (d <= 0) return '0';
+    if (d <= 2) return '1-2';
+    if (d <= 6) return '3-6';
+    if (d <= 29) return '7-29';
+    return '30+';
+  }
+
   /** Decides whether an occasional helpfulness check-in should be offered at this milestone. */
   function computeFeedbackPrompt(params) {
     var p = params || {};
@@ -10576,6 +10591,7 @@ globalThis.TRACKER_SYNC = true;
     mergePulseState: mergePulseState,
     highestPulseMilestone: highestPulseMilestone,
     computeFeedbackPrompt: computeFeedbackPrompt,
+    daysActiveBucket: daysActiveBucket,
     MIN_GROUP: MIN_GROUP,
     PULSE_SNOOZE_DAYS: PULSE_SNOOZE_DAYS,
     parseFitbitSleepCsv: parseFitbitSleepCsv
@@ -14351,6 +14367,7 @@ globalThis.TRACKER_SYNC = true;
     if (inUse.diary) useSetting('diary', inUse.diary);
     if ('dayEnd' in inUse) useSetting('dayEnd', inUse.dayEnd);
     if ('feedbackPrompts' in inUse) useSetting('feedbackPrompts', inUse.feedbackPrompts);
+    if ('usagePing' in inUse) useSetting('usagePing', inUse.usagePing);
     if ('pulse' in inUse) useSetting('pulse', inUse.pulse);
   }
 
@@ -14371,6 +14388,12 @@ globalThis.TRACKER_SYNC = true;
       prefs.tipDone = value === true;
     } else if (name === 'feedbackPrompts') {
       prefs.feedbackPrompts = value !== false;
+    } else if (name === 'usagePing') {
+      prefs.usagePing = value !== false;
+      if (!prefs.usagePing) {
+        delete prefs.usageAnonId;
+        delete prefs.lastPingDay;
+      }
     } else if (name === 'pulse') {
       var mergedPulse = Analytics.mergePulseState(prefs.pulse, value);
       prefs.pulse = mergedPulse;
@@ -18269,14 +18292,19 @@ globalThis.TRACKER_SYNC = true;
             '<button type="button" class="btn btn-sm" data-action="feedback-open">' + tr('Write') + '</button>') +
           '<label class="setting-row"><span><strong>' + tr('Occasional check-in questions') + '</strong>' +
           '<small>' + tr('Every few weeks, a quick optional question on whether the app is helping you') + '</small></span>' +
-          '<input type="checkbox" class="switch" role="switch" id="pref-feedback-prompts"' + (prefs.feedbackPrompts !== false ? ' checked' : '') + ' /></label>')
+          '<input type="checkbox" class="switch" role="switch" id="pref-feedback-prompts"' + (prefs.feedbackPrompts !== false ? ' checked' : '') + ' /></label>' +
+          (canSendPing()
+            ? '<label class="setting-row"><span><strong>' + tr('Anonymous usage count') + '</strong>' +
+              '<small>' + tr('Once a day, sends only platform, version, language and days bracket to count active users. Never your days or notes') + '</small></span>' +
+              '<input type="checkbox" class="switch" role="switch" id="pref-usage-ping"' + (prefs.usagePing !== false ? ' checked' : '') + ' /></label>'
+            : ''))
       : '';
 
     return (
       '<div class="settings-head"><button type="button" class="btn btn-sm" data-action="close-settings">‹ ' + tr('Back') + '</button><h1 class="pick-heading">' + tr('Settings') + '</h1></div>' +
       '<div class="settings-list">' + reminder + sync + (phone ? '<div id="phone-sources">' + settingsCard(tr('Filled in by itself'), renderPhoneSources(info)) + '</div>' : '') + look + data + feedbackCard +
       (rows.length > 0 ? settingsCard(tr('Delete and start over'), rows.join('')) : '') +
-      '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, no tracking.', { version: root.TRACKER_VERSION || '' }) +
+      '<p class="settings-foot">' + tr('Habit Tracker {version}. Free, no ads, your days stay private.', { version: root.TRACKER_VERSION || '' }) +
       ' <a href="' + esc(root.TRACKER_PAGE) + 'privacy.html" target="_blank" rel="noopener">' + tr('Privacy') + '</a></p></div>'
     );
   }
@@ -18909,6 +18937,7 @@ globalThis.TRACKER_SYNC = true;
     adapter.saveConfigItems(state.configItems);
     takePhoneValues();
     render();
+    maybeSendUsagePing();
     window.scrollTo(0, 0);
   }
 
@@ -19232,7 +19261,7 @@ globalThis.TRACKER_SYNC = true;
       Array.prototype.forEach.call(document.querySelectorAll('#modal-root .modal-card button'), function (b) { b.disabled = true; });
       var first = everywhere ? replaceCloud({ configItems: [], dailyCore: [], dailyLog: [] }) : cloudIsOn() ? cloud.disconnect() : Promise.resolve();
       first.then(adapter.resetAll).then(function (data) {
-        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney', 'yesterdayDismissed', 'moreOpen'].forEach(function (key) { delete prefs[key]; });
+        ['setupDone', 'lastBackup', 'backupLater', 'pulse', 'hideJourney', 'yesterdayDismissed', 'moreOpen', 'usageAnonId', 'lastPingDay'].forEach(function (key) { delete prefs[key]; });
         adapter.savePrefs(prefs);
         if (phone) phone.setReminder(false, (phoneInfo().reminder || {}).time || '21:30');
         closeModal();
@@ -19892,6 +19921,89 @@ globalThis.TRACKER_SYNC = true;
       state.pulseBusy = false;
       state.pulseError = feedbackErrorText(err.message);
       render();
+    });
+  }
+
+  /* ================= ANONYMOUS DAILY USAGE COUNT ================= */
+
+  var pingInFlightDay = '';
+
+  function pingUrl() {
+    if (root.TRACKER_PAGE && location.href.indexOf(root.TRACKER_PAGE) === 0) return root.TRACKER_PING_SERVER || '';
+    if ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && root.TRACKER_PING_TEST) {
+      return new URL('ping', location.href).href;
+    }
+    return '';
+  }
+
+  function canSendPing() {
+    if (state.mode === 'gas') return false;
+    return Boolean(phone ? phone.sendPing : (root.TRACKER_PING_SERVER || root.TRACKER_PING_TEST));
+  }
+
+  function usageAnonId() {
+    if (typeof prefs.usageAnonId === 'string' && /^[a-f0-9]{16,32}$/i.test(prefs.usageAnonId)) {
+      return prefs.usageAnonId;
+    }
+    var hex = '';
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      var arr = new Uint8Array(8);
+      crypto.getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+    } else {
+      for (var j = 0; j < 16; j++) hex += Math.floor(Math.random() * 16).toString(16);
+    }
+    prefs.usageAnonId = hex;
+    adapter.savePrefs(prefs);
+    return hex;
+  }
+
+  function onPhonePing(ok) {
+    var day = pingInFlightDay;
+    pingInFlightDay = '';
+    if (ok && day && prefs.usagePing !== false) {
+      prefs.lastPingDay = day;
+      adapter.savePrefs(prefs);
+    }
+  }
+
+  function maybeSendUsagePing() {
+    if (state.mode === 'gas' || state.demo || state.tour || state.picker || state.loading) return;
+    if (prefs.usagePing === false || !canSendPing()) return;
+    var todayUtc = new Date().toISOString().slice(0, 10);
+    if (prefs.lastPingDay === todayUtc || pingInFlightDay === todayUtc) return;
+
+    var loggedDays = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+      return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+    }).length;
+    var body = {
+      anonId: usageAnonId(),
+      platform: detectPlatform(),
+      version: root.TRACKER_VERSION || '',
+      lang: I18n.language(),
+      daysBucket: Analytics.daysActiveBucket(loggedDays)
+    };
+
+    if (phone && phone.sendPing) {
+      pingInFlightDay = todayUtc;
+      phone.sendPing(JSON.stringify(body));
+      return;
+    }
+    var url = pingUrl();
+    if (!url) return;
+    pingInFlightDay = todayUtc;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (pingInFlightDay === todayUtc) pingInFlightDay = '';
+      if (res && res.ok && prefs.usagePing !== false) {
+        prefs.lastPingDay = todayUtc;
+        adapter.savePrefs(prefs);
+      }
+    }).catch(function () {
+      if (pingInFlightDay === todayUtc) pingInFlightDay = '';
     });
   }
 
@@ -21340,6 +21452,16 @@ globalThis.TRACKER_SYNC = true;
         share('feedbackPrompts', e.target.checked);
         adapter.savePrefs(prefs);
         render();
+      } else if (id === 'pref-usage-ping') {
+        prefs.usagePing = e.target.checked;
+        share('usagePing', e.target.checked);
+        if (!prefs.usagePing) {
+          delete prefs.usageAnonId;
+          delete prefs.lastPingDay;
+        }
+        adapter.savePrefs(prefs);
+        if (prefs.usagePing) maybeSendUsagePing();
+        render();
       } else if (e.target.name === 'm-aim') {
         document.getElementById('m-goal').value = ''; // three times to reach are not three times to allow
         updateModalFields();
@@ -21896,6 +22018,7 @@ globalThis.TRACKER_SYNC = true;
       refreshToday(true);
       if (!phone && !state.loading) lookForUpdate(); // the app calls resume()
       if (cloud) cloud.wake();
+      maybeSendUsagePing();
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
     window.addEventListener('pagehide', function () {
@@ -21906,6 +22029,7 @@ globalThis.TRACKER_SYNC = true;
     window.addEventListener('online', function () {
       adapter.flush();
       if (cloud) cloud.wake();
+      maybeSendUsagePing();
     });
     window.addEventListener('resize', function () {
       // The keyboard of a phone also resizes the page: whoever is typing there must not lose the field.
@@ -21951,6 +22075,7 @@ globalThis.TRACKER_SYNC = true;
       }
       if (state.demo && prefs.tourStep !== undefined) startTour(Math.min(prefs.tourStep, TOUR.length - 1));
       lookForUpdate();
+      maybeSendUsagePing();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();
       // The app may have opened the page only to put away the answers: without the sync it is done.
@@ -21977,6 +22102,7 @@ globalThis.TRACKER_SYNC = true;
         takeAnswers();
         takeFromPhone();
         lookForUpdate();
+        maybeSendUsagePing();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       checked: onChecked,
@@ -21989,6 +22115,7 @@ globalThis.TRACKER_SYNC = true;
       },
       update: onUpdate,
       feedback: onPhoneFeedback,
+      ping: onPhonePing,
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();
         render();

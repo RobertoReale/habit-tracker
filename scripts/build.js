@@ -57,6 +57,7 @@ function googleJs() {
   return "globalThis.TRACKER_GOOGLE_CLIENT = '" + pkg.googleClientId + "';\n" +
     "globalThis.TRACKER_ACCESS_SERVER = '" + pkg.accessServer + "';\n" +
     "globalThis.TRACKER_FEEDBACK_SERVER = '" + (pkg.feedbackServer || '') + "';\n" +
+    "globalThis.TRACKER_PING_SERVER = '" + (pkg.pingServer || '') + "';\n" +
     "globalThis.TRACKER_PAGE = '" + pkg.homepage + "';\n" +
     'globalThis.TRACKER_SYNC = ' + Boolean(pkg.googleClientId) + ';\n';
 }

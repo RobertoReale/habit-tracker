@@ -1625,3 +1625,16 @@ test('mergePulseState merges multi-device check-in milestones monotonically', fu
     { lastMilestone: 0, lastAnsweredDate: '', snoozedUntil: '' }
   );
 });
+
+test('daysActiveBucket maps logged days counts to privacy brackets', function () {
+  assert.equal(analytics.daysActiveBucket(0), '0');
+  assert.equal(analytics.daysActiveBucket(-3), '0');
+  assert.equal(analytics.daysActiveBucket(1), '1-2');
+  assert.equal(analytics.daysActiveBucket(2), '1-2');
+  assert.equal(analytics.daysActiveBucket(3), '3-6');
+  assert.equal(analytics.daysActiveBucket(6), '3-6');
+  assert.equal(analytics.daysActiveBucket(7), '7-29');
+  assert.equal(analytics.daysActiveBucket(29), '7-29');
+  assert.equal(analytics.daysActiveBucket(30), '30+');
+  assert.equal(analytics.daysActiveBucket(180), '30+');
+});

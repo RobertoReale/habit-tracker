@@ -252,3 +252,86 @@
       render();
     });
   }
+
+  /* ================= ANONYMOUS DAILY USAGE COUNT ================= */
+
+  var pingInFlightDay = '';
+
+  function pingUrl() {
+    if (root.TRACKER_PAGE && location.href.indexOf(root.TRACKER_PAGE) === 0) return root.TRACKER_PING_SERVER || '';
+    if ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && root.TRACKER_PING_TEST) {
+      return new URL('ping', location.href).href;
+    }
+    return '';
+  }
+
+  function canSendPing() {
+    if (state.mode === 'gas') return false;
+    return Boolean(phone ? phone.sendPing : (root.TRACKER_PING_SERVER || root.TRACKER_PING_TEST));
+  }
+
+  function usageAnonId() {
+    if (typeof prefs.usageAnonId === 'string' && /^[a-f0-9]{16,32}$/i.test(prefs.usageAnonId)) {
+      return prefs.usageAnonId;
+    }
+    var hex = '';
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      var arr = new Uint8Array(8);
+      crypto.getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+    } else {
+      for (var j = 0; j < 16; j++) hex += Math.floor(Math.random() * 16).toString(16);
+    }
+    prefs.usageAnonId = hex;
+    adapter.savePrefs(prefs);
+    return hex;
+  }
+
+  function onPhonePing(ok) {
+    var day = pingInFlightDay;
+    pingInFlightDay = '';
+    if (ok && day && prefs.usagePing !== false) {
+      prefs.lastPingDay = day;
+      adapter.savePrefs(prefs);
+    }
+  }
+
+  function maybeSendUsagePing() {
+    if (state.mode === 'gas' || state.demo || state.tour || state.picker || state.loading) return;
+    if (prefs.usagePing === false || !canSendPing()) return;
+    var todayUtc = new Date().toISOString().slice(0, 10);
+    if (prefs.lastPingDay === todayUtc || pingInFlightDay === todayUtc) return;
+
+    var loggedDays = Analytics.datesWithData(state.coreMap, state.logMap).filter(function (d) {
+      return Analytics.isCheckinDay(d, state.coreMap, state.logMap);
+    }).length;
+    var body = {
+      anonId: usageAnonId(),
+      platform: detectPlatform(),
+      version: root.TRACKER_VERSION || '',
+      lang: I18n.language(),
+      daysBucket: Analytics.daysActiveBucket(loggedDays)
+    };
+
+    if (phone && phone.sendPing) {
+      pingInFlightDay = todayUtc;
+      phone.sendPing(JSON.stringify(body));
+      return;
+    }
+    var url = pingUrl();
+    if (!url) return;
+    pingInFlightDay = todayUtc;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (pingInFlightDay === todayUtc) pingInFlightDay = '';
+      if (res && res.ok && prefs.usagePing !== false) {
+        prefs.lastPingDay = todayUtc;
+        adapter.savePrefs(prefs);
+      }
+    }).catch(function () {
+      if (pingInFlightDay === todayUtc) pingInFlightDay = '';
+    });
+  }

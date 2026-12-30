@@ -6,6 +6,7 @@
   "googleClientId": "15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com",
   "accessServer": "https://habit-tracker.habit-tracker-application.workers.dev/access",
   "feedbackServer": "https://habit-tracker.habit-tracker-application.workers.dev/feedback",
+  "pingServer": "https://habit-tracker.habit-tracker-application.workers.dev/ping",
   "private": true,
   "description": "A simple habit tracker that runs in the browser or on your own Google Sheet.",
   "license": "PolyForm-Noncommercial-1.0.0",

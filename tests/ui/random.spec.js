@@ -53,7 +53,7 @@ function step(args) {
       el.value = texts[Math.floor(what * texts.length)];
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
-      if (el.form && how > 0.5 && el.form.requestSubmit) el.form.requestSubmit();
+      if (el.form && el.form.id !== 'feedback-form' && how > 0.5 && el.form.requestSubmit) el.form.requestSubmit();
       else el.blur();
     }
   }

@@ -42,8 +42,11 @@ test('The server is set for the same page and the same Google client as the trac
   assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.accessServer.slice(pkg.homepage.length))) && pkg.accessServer !== pkg.homepage);
   assert.ok(pkg.feedbackServer && pkg.feedbackServer.indexOf(pkg.homepage) === 0);
   assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.feedbackServer.slice(pkg.homepage.length))) && pkg.feedbackServer !== pkg.homepage);
+  assert.ok(pkg.pingServer && pkg.pingServer.indexOf(pkg.homepage) === 0);
+  assert.ok(!fs.existsSync(path.join(__dirname, '../site', pkg.pingServer.slice(pkg.homepage.length))) && pkg.pingServer !== pkg.homepage);
   var androidValues = fs.readFileSync(path.join(__dirname, '../android/res/values/values.xml'), 'utf8');
   assert.ok(androidValues.indexOf(pkg.feedbackServer) !== -1);
+  assert.ok(androidValues.indexOf(pkg.pingServer) !== -1);
 });
 
 test('A code becomes an access and a locked key, and the key another access', async function () {
@@ -163,4 +166,157 @@ test('Feedback rate limiter blocks excessive bursts from the same IP', async fun
   var blocked = await askFeedback({ kind: 'feedback', message: 'Too many' }, env, opts);
   assert.equal(blocked.status, 429);
   assert.equal(blocked.body.error, 'rate');
+});
+
+function createMemoryKv(initialEntries) {
+  var store = new Map();
+  (initialEntries || []).forEach(function (e) {
+    store.set(e.name, { value: e.value || '1', metadata: e.metadata || {}, expirationTtl: e.expirationTtl || 0 });
+  });
+  return {
+    store: store,
+    put: async function (key, value, opts) {
+      store.set(key, { value: String(value), metadata: (opts && opts.metadata) || {}, expirationTtl: (opts && opts.expirationTtl) || 0 });
+    },
+    list: async function (opts) {
+      var prefix = (opts && opts.prefix) || '';
+      var keys = Array.from(store.entries())
+        .filter(function (kv) { return kv[0].indexOf(prefix) === 0; })
+        .sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })
+        .map(function (kv) { return { name: kv[0], metadata: kv[1].metadata }; });
+      var start = opts && opts.cursor ? Number(opts.cursor) : 0;
+      var pageSize = 2; // small page size exercises multi-page cursor pagination
+      var slice = keys.slice(start, start + pageSize);
+      var next = start + slice.length;
+      return { keys: slice, list_complete: next >= keys.length, cursor: next < keys.length ? String(next) : undefined };
+    }
+  };
+}
+
+function shiftUtc(ymd, delta) {
+  var p = ymd.split('-').map(Number);
+  return new Date(Date.UTC(p[0], p[1] - 1, p[2] + delta)).toISOString().slice(0, 10);
+}
+
+test('Ping stores anonymous daily usage key in KV with TTL and enforces validation, origin and rate limit', async function () {
+  var kv = createMemoryKv();
+  var worker = (await import('../server/worker.mjs')).default;
+
+  async function callPing(body, opts) {
+    var headers = Object.assign({ Origin: PAGE }, opts && opts.headers);
+    if (opts && opts.noOrigin) delete headers.Origin;
+    var req = Object.assign({ method: 'POST', headers: headers }, opts && opts.req);
+    if (req.method !== 'GET') req.body = typeof body === 'string' ? body : JSON.stringify(body);
+    var res = await worker.fetch(new Request(PAGE + '/ping', req), opts && opts.noKv ? {} : { STATS_KV: kv });
+    return { status: res.status, body: await res.json() };
+  }
+
+  var okWeb = await callPing({ anonId: 'ABCDEF0123456789', platform: 'web', version: '1.21.0', lang: 'it', daysBucket: '7-29' });
+  assert.equal(okWeb.status, 200);
+  var todayUtc = new Date().toISOString().slice(0, 10);
+  var stored = kv.store.get('u:' + todayUtc + ':abcdef0123456789');
+  assert.ok(stored);
+  assert.equal(stored.expirationTtl, 65 * 86400);
+  assert.deepEqual(stored.metadata, { p: 'web', v: '1.21.0', l: 'it', b: '7-29' });
+
+  var okAndroid = await callPing(
+    { anonId: '1122334455667788', platform: 'android', version: '1.21.0', lang: 'en', daysBucket: 'bad' },
+    { noOrigin: true, headers: { 'X-Tracker-Client': 'android-app' } }
+  );
+  assert.equal(okAndroid.status, 200);
+  assert.equal(kv.store.get('u:' + todayUtc + ':1122334455667788').metadata.b, '0');
+
+  assert.equal((await callPing({ anonId: 'short', platform: 'web' })).status, 400);
+  assert.equal((await callPing({ anonId: '1122334455667788', platform: 'windows' })).status, 400);
+  assert.equal((await callPing({ anonId: '1122334455667788', platform: 'web' }, { headers: { Origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await callPing({ anonId: '1122334455667788', platform: 'web' }, { req: { method: 'GET' } })).status, 405);
+  assert.equal((await callPing({ anonId: '1122334455667788', platform: 'web' }, { noKv: true })).status, 503);
+
+  var burstIp = { headers: { 'CF-Connecting-IP': '203.0.113.99' } };
+  for (var i = 0; i < 15; i++) {
+    assert.equal((await callPing({ anonId: '1122334455667788', platform: 'web' }, burstIp)).status, 200);
+  }
+  assert.equal((await callPing({ anonId: '1122334455667788', platform: 'web' }, burstIp)).status, 429);
+});
+
+test('Stats endpoint and scheduled Cron compute DAU/WAU/MAU, 7d retention and deliver Telegram report', async function () {
+  var worker = (await import('../server/worker.mjs')).default;
+  var today = new Date().toISOString().slice(0, 10);
+  var yest = shiftUtc(today, -1);
+  var wauOlder = shiftUtc(today, -4);
+  var prevWeek1 = shiftUtc(today, -8);
+  var prevWeek2 = shiftUtc(today, -10);
+  var olderMau = shiftUtc(today, -20);
+
+  var kv = createMemoryKv([
+    // u1: active last week AND today with upgraded version/bucket -> counts in DAU, WAU (using today's metadata), prevWau, returning7d, MAU
+    { name: 'u:' + prevWeek1 + ':aaaa1111aaaa1111', metadata: { p: 'android', v: '1.20.0', l: 'it', b: '3-6' } },
+    { name: 'u:' + wauOlder + ':aaaa1111aaaa1111', metadata: { p: 'android', v: '1.20.0', l: 'it', b: '3-6' } },
+    { name: 'u:' + today + ':aaaa1111aaaa1111', metadata: { p: 'android', v: '1.21.0', l: 'it', b: '7-29' } },
+    // u2: active yesterday -> counts in yesterday, WAU, MAU
+    { name: 'u:' + yest + ':bbbb2222bbbb2222', metadata: { p: 'web', v: '1.21.0', l: 'en', b: '1-2' } },
+    // u3: active only prevWeek -> counts in prevWau, MAU (did not return)
+    { name: 'u:' + prevWeek2 + ':cccc3333cccc3333', metadata: { p: 'ios', v: '1.20.0', l: 'it', b: '0' } },
+    // u4: active 20 days ago -> counts in MAU only
+    { name: 'u:' + olderMau + ':dddd4444dddd4444', metadata: { p: 'web', v: '1.19.0', l: 'it', b: '30+' } }
+  ]);
+
+  var env = {
+    STATS_KV: kv,
+    STATS_SECRET: 'super-secret-stats',
+    FEEDBACK_TELEGRAM_TOKEN: 'bot-tok',
+    FEEDBACK_TELEGRAM_CHAT_ID: 'chat-42'
+  };
+
+  // Auth & setup checks
+  assert.equal((await worker.fetch(new Request(PAGE + '/stats'), {})).status, 503);
+  assert.equal((await worker.fetch(new Request(PAGE + '/stats'), env)).status, 401);
+  assert.equal((await worker.fetch(new Request(PAGE + '/stats?key=wrong'), env)).status, 401);
+
+  // JSON stats
+  var res = await worker.fetch(new Request(PAGE + '/stats', { headers: { Authorization: 'Bearer super-secret-stats' } }), env);
+  assert.equal(res.status, 200);
+  var got = await res.json();
+  assert.equal(got.ok, true);
+  assert.equal(got.stats.dau, 1);
+  assert.equal(got.stats.yesterday, 1);
+  assert.equal(got.stats.wau, 2);
+  assert.equal(got.stats.prevWau, 2);
+  assert.equal(got.stats.returning7d, 1);
+  assert.equal(got.stats.retention7dPct, 50);
+  assert.equal(got.stats.mau, 4);
+  assert.deepEqual(got.stats.platforms, { android: 1, web: 1, ios: 0 });
+  assert.deepEqual(got.stats.versions, { '1.21.0': 2 });
+  assert.deepEqual(got.stats.buckets, { '0': 0, '1-2': 1, '3-6': 0, '7-29': 1, '30+': 0 });
+
+  // Text stats
+  var txtRes = await worker.fetch(new Request(PAGE + '/stats?key=super-secret-stats&format=text'), env);
+  assert.equal(txtRes.status, 200);
+  assert.match(txtRes.headers.get('Content-Type'), /text\/plain/);
+  var txtBody = await txtRes.text();
+  assert.match(txtBody, /Oggi \(DAU\): 1 \| Ieri: 1/);
+  assert.match(txtBody, /Retention 7g: 50% \(1\/2/);
+
+  // Scheduled cron delivery via Telegram
+  var sent = [];
+  var realFetch = globalThis.fetch;
+  globalThis.fetch = function (url, o) {
+    sent.push({ url: url, body: JSON.parse(o.body) });
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ ok: true }); } });
+  };
+  try {
+    var waited = null;
+    await worker.scheduled(
+      { scheduledTime: Date.parse(today + 'T20:00:00.000Z') },
+      env,
+      { waitUntil: function (p) { waited = p; } }
+    );
+    await waited;
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, 'https://api.telegram.org/botbot-tok/sendMessage');
+    assert.equal(sent[0].body.chat_id, 'chat-42');
+    assert.match(sent[0].body.text, /Ultimi 7g \(WAU\): 2 \| Ultimi 30g \(MAU\): 4/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -357,6 +357,16 @@
         share('feedbackPrompts', e.target.checked);
         adapter.savePrefs(prefs);
         render();
+      } else if (id === 'pref-usage-ping') {
+        prefs.usagePing = e.target.checked;
+        share('usagePing', e.target.checked);
+        if (!prefs.usagePing) {
+          delete prefs.usageAnonId;
+          delete prefs.lastPingDay;
+        }
+        adapter.savePrefs(prefs);
+        if (prefs.usagePing) maybeSendUsagePing();
+        render();
       } else if (e.target.name === 'm-aim') {
         document.getElementById('m-goal').value = ''; // three times to reach are not three times to allow
         updateModalFields();

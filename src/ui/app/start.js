@@ -130,6 +130,7 @@
       refreshToday(true);
       if (!phone && !state.loading) lookForUpdate(); // the app calls resume()
       if (cloud) cloud.wake();
+      maybeSendUsagePing();
       if (adapter.isGas && Date.now() - lastSync > 60000) sync();
     });
     window.addEventListener('pagehide', function () {
@@ -140,6 +141,7 @@
     window.addEventListener('online', function () {
       adapter.flush();
       if (cloud) cloud.wake();
+      maybeSendUsagePing();
     });
     window.addEventListener('resize', function () {
       // The keyboard of a phone also resizes the page: whoever is typing there must not lose the field.
@@ -185,6 +187,7 @@
       }
       if (state.demo && prefs.tourStep !== undefined) startTour(Math.min(prefs.tourStep, TOUR.length - 1));
       lookForUpdate();
+      maybeSendUsagePing();
       if (cloud && cloud.isBack()) connectCloud();
       else if (cloud) cloud.wake();
       // The app may have opened the page only to put away the answers: without the sync it is done.
@@ -211,6 +214,7 @@
         takeAnswers();
         takeFromPhone();
         lookForUpdate();
+        maybeSendUsagePing();
         if (I18n.language() !== before || state.activeTab === 'settings' || state.phoneStep) keepDraft(render);
       },
       checked: onChecked,
@@ -223,6 +227,7 @@
       },
       update: onUpdate,
       feedback: onPhoneFeedback,
+      ping: onPhonePing,
       saved: function (name) {
         if (/^tracker_backup_/.test(name)) markBackup();
         render();

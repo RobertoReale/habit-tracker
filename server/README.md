@@ -31,3 +31,18 @@ The same Worker also handles `POST /feedback` for voluntary user ideas, bug repo
 - **Discord / generic webhook**: set `FEEDBACK_WEBHOOK_URL`.
 
 You can also add a Cloudflare WAF rate-limiting rule on `/feedback` (in addition to the built-in per-isolate rate limiter and honeypot field).
+
+## Optional anonymous active-user count (`/ping`, `/stats` & Cron report)
+
+To count active users across Web, iOS and Android without storing personal data or IP addresses:
+
+1. In the Cloudflare dashboard → **Storage & Databases** → **Workers KV** → **Create a namespace** (e.g. `habit-tracker-stats`).
+2. Open the **`habit-tracker`** Worker → **Settings** → **Bindings** → **Add** → **KV namespace**:
+   - **Variable name:** `STATS_KV`
+   - **KV namespace:** `habit-tracker-stats`
+3. In **Settings → Variables and Secrets → Add**, add a **Secret** named `STATS_SECRET` (any long random password you choose) so you can view stats on demand at:
+   - `https://<your-worker>/stats?key=<STATS_SECRET>&format=text` (human-readable report)
+   - `https://<your-worker>/stats?key=<STATS_SECRET>&notify=1` (also sends the report to your configured Telegram/Email/Webhook channel)
+4. *(Optional, recommended)* In **Settings → Trigger Events → Cron Triggers → Add**, add a schedule such as `0 20 * * 0` (every Sunday at 20:00 UTC) or `0 20 * * *` (every evening) to receive the DAU/WAU/MAU & 7-day retention summary automatically on Telegram.
+
+Each device sends at most one anonymous ping per UTC day (`anonId`, `platform`, `version`, `lang`, `daysBucket`) which auto-expires from KV after 65 days. Users can turn it off any time in **Settings → Help improve it → Anonymous usage count**.

@@ -12,7 +12,7 @@ a { color: #0c5f59; }
 </head>
 <body>
 <h1>Privacy</h1>
-<p>Habit Tracker is a free habit tracker whose source code is public: a web page and an Android app. It has no ads and no tracking, and no server that receives your days. <strong>Nobody but you receives your data, including the people who write it.</strong></p>
+<p>Habit Tracker is a free habit tracker whose source code is public: a web page and an Android app. It has no ads, never profiles you, and has no server that receives your days. <strong>Nobody but you sees your personal data, including the people who write it.</strong></p>
 
 <h2>Where your days are</h2>
 <ul>
@@ -49,6 +49,9 @@ a { color: #0c5f59; }
 
 <h2>Feedback</h2>
 <p>Sending an idea, reporting a problem or answering an occasional check-in question from inside the app is completely voluntary (and check-in questions can be turned off in Settings). Only what you type or choose there — together with the platform (Web, Android or iOS), language and app version — is sent through this project’s Cloudflare function so the author can read it. Your days, habits, moods, symptoms and notes stay on your device and are never included.</p>
+
+<h2>Anonymous active-user count</h2>
+<p>To understand how many people use Habit Tracker across Web, iOS and Android and whether new versions work well, the app sends at most one tiny anonymous ping per day containing only a random device identifier, platform, app version, language and usage bracket (<code>0</code>, <code>1-2</code>, <code>3-6</code>, <code>7-29</code> or <code>30+</code> logged days). No IP addresses are stored, no personal data or habits are ever sent, the daily record expires automatically after 65 days, and you can turn it off at any time in <strong>Settings → Help improve it → Anonymous usage count</strong>.</p>
 
 <h2>Questions</h2>
 <p>Open an issue on <a href="https://github.com/RobertoReale/habit-tracker">the page of the project</a>. Please do not write personal data there: it is public.</p>

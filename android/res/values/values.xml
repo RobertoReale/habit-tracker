@@ -4,6 +4,7 @@
     <!-- Where Update.java looks for new versions. A copy with its own signing key needs its own address here. -->
     <string name="releases" translatable="false">https://github.com/RobertoReale/habit-tracker/releases</string>
     <string name="feedback_url" translatable="false">https://habit-tracker.habit-tracker-application.workers.dev/feedback</string>
+    <string name="ping_url" translatable="false">https://habit-tracker.habit-tracker-application.workers.dev/ping</string>
     <string name="settings">Settings</string>
     <string name="app_settings">App settings</string>
     <string name="opening">Opening…</string>
@@ -98,7 +99,7 @@
     <string name="open_settings">Allow it from the app\'s settings.</string>
 
     <string name="privacy_title">How your data is used</string>
-    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. Only if you choose to send feedback or answer an optional check-in question, that message alone (plus platform, language and app version) is sent to the author; your days never leave the device. Otherwise it uses the internet only to look for a new version of itself, a few times a day, without sending anything about you.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. Only if you choose to send feedback or answer an optional check-in question, that message alone (plus platform, language and app version) is sent to the author; your days never leave the device. To count active users without tracking personal data, the app also sends at most one anonymous daily ping with a random device id, platform, version, language and usage bracket (no IP address is saved); you can turn this off in Settings. Otherwise it uses the internet only to look for a new version of itself, a few times a day, without sending anything about you.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
 
     <color name="background">#f3f5f9</color>
     <color name="text">#0f172a</color>

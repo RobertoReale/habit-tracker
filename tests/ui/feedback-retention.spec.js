@@ -260,3 +260,91 @@ test('Android bridge sends feedback via TrackerApp.sendFeedback and receives Tra
   expect(calls.length).toBe(2);
   expect(calls[1].payload).toMatchObject({ kind: 'feedback', message: 'Android widget is fast', platform: 'android' });
 });
+
+test('Anonymous daily usage ping sends once per UTC day on Web and honors Settings opt-out', async ({ page }) => {
+  const pings = [];
+  await page.addInitScript(() => { window.TRACKER_PING_TEST = true; });
+  await page.route('**/ping', async (route) => {
+    pings.push(JSON.parse(route.request().postData()));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+  });
+
+  await start(page);
+  await expect.poll(() => pings.length).toBe(1);
+  expect(pings[0].anonId).toMatch(/^[a-f0-9]{16}$/);
+  expect(pings[0].daysBucket).toBe('0');
+  expect(['web', 'ios']).toContain(pings[0].platform);
+  expect(pings[0].version).toMatch(/^\d+\.\d+\.\d+/);
+
+  // Same UTC day reload does not send a second ping
+  await page.reload();
+  await expect(page.locator('[data-mood="4"]').first()).toBeVisible();
+  await page.waitForTimeout(150);
+  expect(pings.length).toBe(1);
+
+  // Opt-out clears identifiers, syncs preference, and prevents future pings even on a new UTC day
+  await go(page, 'settings');
+  await expect(page.locator('#pref-usage-ping')).toBeChecked();
+  await page.locator('#pref-usage-ping').uncheck();
+  await expect(page.locator('#pref-usage-ping')).not.toBeChecked();
+
+  const prefs = await page.evaluate(() => ({
+    prefs: JSON.parse(localStorage.getItem('tracker_prefs_v1') || '{}'),
+    shared: JSON.parse(localStorage.getItem('tracker_shared_settings_v1') || '{}')
+  }));
+  expect(prefs.prefs.usagePing).toBe(false);
+  expect(prefs.prefs.usageAnonId).toBeUndefined();
+  expect(prefs.prefs.lastPingDay).toBeUndefined();
+  expect(prefs.shared.usagePing).toBe(false);
+
+  await page.reload();
+  await expect(page.locator('[data-mood="4"]').first()).toBeVisible();
+  await page.waitForTimeout(150);
+  expect(pings.length).toBe(1);
+});
+
+test('Android bridge sends daily ping via TrackerApp.sendPing and records completion via TrackerPage.ping', async ({ page }) => {
+  await page.addInitScript(() => {
+    const loadFiles = () => JSON.parse(window.sessionStorage.getItem('__android_files') || '{}');
+    const saveFiles = (f) => window.sessionStorage.setItem('__android_files', JSON.stringify(f));
+    const loadPings = () => JSON.parse(window.sessionStorage.getItem('__android_pings') || '[]');
+    const paper = {
+      read: (key) => loadFiles()[key] || '',
+      write: (key, value) => {
+        const f = loadFiles();
+        f[key] = value;
+        saveFiles(f);
+        return true;
+      },
+      info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health: {}, usage: false }),
+      answers: () => '[]',
+      sendFeedback: () => {},
+      sendPing: (payload) => {
+        const list = loadPings();
+        list.push(JSON.parse(payload));
+        window.sessionStorage.setItem('__android_pings', JSON.stringify(list));
+        setTimeout(() => { window.TrackerPage.ping(true); }, 20);
+      }
+    };
+    window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
+    window.__getPingCalls = loadPings;
+  });
+
+  await page.goto('/');
+  for (const act of ['skip-welcome', 'save-picker', 'finish-setup']) await page.locator('[data-action=' + act + ']').click();
+  await expect.poll(() => page.evaluate(() => window.__getPingCalls().length)).toBe(1);
+  const firstCall = await page.evaluate(() => window.__getPingCalls()[0]);
+  expect(firstCall.platform).toBe('android');
+  expect(firstCall.anonId).toMatch(/^[a-f0-9]{16}$/);
+  expect(firstCall.daysBucket).toBe('0');
+
+  // Resuming and reloading on the same UTC day does not send again once TrackerPage.ping(true) confirmed it
+  await page.evaluate(() => window.TrackerPage.resume());
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.__getPingCalls().length)).toBe(1);
+
+  await page.reload();
+  await expect(page.locator('[data-mood="4"]').first()).toBeVisible();
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__getPingCalls().length)).toBe(1);
+});

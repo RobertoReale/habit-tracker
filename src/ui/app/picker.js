@@ -178,6 +178,7 @@
     adapter.saveConfigItems(state.configItems);
     takePhoneValues();
     render();
+    maybeSendUsagePing();
     window.scrollTo(0, 0);
   }
 
