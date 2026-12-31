@@ -115,6 +115,7 @@ test('Calm day-complete confirmation appears only when mood and all active habit
 });
 
 test('Returning after 3+ days away offers to pause those missed days in one click', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00+01:00')); // after midnight another notice takes that place
   await start(page);
   const d4 = await daysAgo(page, 4);
   const d3 = await daysAgo(page, 3);
