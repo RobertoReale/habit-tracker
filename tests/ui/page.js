@@ -105,10 +105,18 @@ function tooWide(page) {
   });
 }
 
-/** Nothing sticks out of the screen, no text is broken, and the rules of accessibility are kept. */
+/** The buttons with a text wider than they are: it would end up over the ones beside. */
+function spilling(page) {
+  return page.evaluate(() => [...document.querySelectorAll('button, .btn')]
+    .filter((el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+    .map((el) => el.innerText + ': ' + el.scrollWidth + ' in ' + el.clientWidth).slice(0, 5));
+}
+
+/** Nothing sticks out of the screen or of its button, no text is broken, and the rules of accessibility are kept. */
 async function check(page, name) {
   await page.evaluate(() => window.scrollTo(0, 0)); // or the header covers what is being measured
   base.expect(await tooWide(page), name).toEqual([]);
+  base.expect(await spilling(page), name).toEqual([]);
   base.expect(await page.locator('body').innerText(), name).not.toMatch(/undefined|NaN|\[object|Infinity|\{\w+\}/);
   const found = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   base.expect(found.violations.map((v) => v.id + ': ' + v.nodes[0].html.slice(0, 160)), name).toEqual([]);

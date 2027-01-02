@@ -60,6 +60,30 @@ test('Every period and every choice of the statistics can be shown', async ({ pa
   }
 });
 
+test('The options of an item fit, in Italian and on a narrow phone too', async ({ page }) => {
+  test.slow();
+  await start(page);
+  await restore(page, {
+    configItems: ['habits', 'symptoms', 'metrics'].flatMap((block) => [1, 2].map((n) => ({ item_id: block + n, name: 'Voce ' + n, block, input_type: block === 'symptoms' ? 'scale_0_3' : 'boolean', active: true, order: n }))),
+    dailyCore: [], dailyLog: []
+  });
+  await go(page, 'settings');
+  await page.locator('#pref-language').selectOption('it');
+  await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
+  await go(page, 'list');
+  const size = page.viewportSize();
+  for (const width of [size.width, 360]) {
+    await page.setViewportSize({ width, height: size.height });
+    for (const block of ['habits', 'symptoms', 'metrics']) {
+      const row = page.locator('[data-item=' + block + '1]');
+      const options = row.locator('[data-action=list-open]');
+      if (await options.isVisible() && await options.getAttribute('aria-expanded') !== 'true') await options.click();
+      await expect(row.locator('[data-action=delete-item]')).toBeVisible();
+      await check(page, block + ' at ' + width);
+    }
+  }
+});
+
 test('A long name without spaces stays inside the screen', async ({ page }) => {
   await start(page);
   const dates = await lastDays(page, 21);

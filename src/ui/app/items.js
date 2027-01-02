@@ -56,10 +56,11 @@
           ? '<button type="button" class="btn btn-sm" data-action="resume-item" data-id="' + esc(v.item_id) + '">' + tr('Resume') + '</button>'
           : '<button type="button" class="btn btn-sm" data-action="pause-item" data-id="' + esc(v.item_id) + '">' + tr('Pause') + '</button>')
         : '') +
+      '<div class="list-item-main-actions">' +
       '<button type="button" class="btn btn-sm" data-action="open-edit-item" data-id="' + esc(v.item_id) + '">' + tr('Edit') + '</button>' +
       '<button type="button" class="btn btn-sm" data-action="toggle-archive" data-id="' + esc(v.item_id) + '">' + tr('Hide') + '</button>' +
       '<button type="button" class="btn btn-sm btn-danger" data-action="delete-item" data-id="' + esc(v.item_id) + '" aria-label="' + tr('Delete {name}', { name: esc(v.name) }) + '">' + tr('Delete') + '</button>' +
-      '</div>' +
+      '</div></div>' +
       (v.block === 'habits' || v.block === 'symptoms' ? renderDetails(v) : '') +
       '</div>'
     );

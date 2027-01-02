@@ -1557,7 +1557,7 @@ a {
 
 .list-item-row .btn-danger:hover,
 .list-item-row .btn-danger:focus-visible {
-  background: var(--danger-soft);
+  background: transparent; /* on a red one, the red text is hard to read in the dark */
   border-color: var(--danger-border);
 }
 
@@ -1566,6 +1566,11 @@ a {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* On a phone these are a row of their own */
+.list-item-main-actions {
+  display: contents;
 }
 
 /* Changing the order: the dots on the left, always in the same place */
@@ -4065,8 +4070,17 @@ button.habit-name:hover i {
     width: 100%;
     padding: 0 10px 10px 0;
   }
-  .can-open.open .list-item-actions .btn:nth-child(n + 3) {
-    flex: 1;
+  /* As wide as its text at least: what does not fit goes on the next line */
+  .can-open.open .list-item-actions .btn {
+    flex: 1 0 auto;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .can-open.open .list-item-main-actions {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1 0 100%;
+    gap: 6px;
   }
   .can-open .list-item-title {
     flex: 1;
@@ -4145,6 +4159,7 @@ button.habit-name:hover i {
   }
   .mood-btn-label {
     font-size: 11px;
+    letter-spacing: -0.03em;
   }
   .int-btn {
     font-size: 11px;
