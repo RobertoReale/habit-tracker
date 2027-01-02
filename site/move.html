@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Habit Tracker</title>
+<style>
+body { max-width: 560px; margin: 0 auto; padding: 32px 20px; font: 17px/1.55 system-ui, sans-serif; color: #0f172a; background: #f3f5f9; }
+a { color: #0c5f59; }
+button { font: inherit; min-height: 48px; padding: 10px 18px; margin: 0 8px 8px 0; border-radius: 12px; border: 1px solid #64748b; background: none; color: inherit; cursor: pointer; }
+@media (prefers-color-scheme: dark) { body { color: #e2e8f0; background: #0f1117; } a { color: #2dd4bf; } }
+</style>
+</head>
+<body>
+<p id="text" role="status"></p>
+<p id="ask" hidden><button type="button" id="yes"></button><button type="button" id="no"></button></p>
+<p><a id="link" href="./" hidden></a></p>
+<script>
+// Takes the days that the page at the old address hands over (site-old/index.html), which opens this one. It only
+// receives: nothing of what is already here is told to the other page.
+(function () {
+  'use strict';
+
+  var OLD = new URL('__OLD_PAGE__');
+  var DAYS = 'tracker_local_db_v3';
+  var BROUGHT = 'tracker_brought_v1'; // put together with the days already here by storage-adapter.js
+  // The access to Google stays out: whose account it is, is decided here by the user.
+  var NEVER = ['tracker_google_access_v1', 'tracker_google_answer_v1'];
+  var it = /^it/i.test(navigator.language);
+  var from = window.opener;
+  var isDone = false;
+  var isAgreed = false;
+  var texts = null;
+
+  function say(english, italian) { document.getElementById('text').textContent = it ? italian : english; }
+
+  function showLink(address, english, italian) {
+    var link = document.getElementById('link');
+    link.href = address;
+    link.textContent = it ? italian : english;
+    link.hidden = false;
+  }
+
+  /** All or nothing. Returns what is now written here, for the other page to compare, or null. */
+  function keep(texts) {
+    var names = Object.keys(texts).filter(function (name) {
+      return /^tracker_\w+$/.test(name) && NEVER.indexOf(name) === -1 && typeof texts[name] === 'string';
+    });
+    var into = {};
+    var isNew = !localStorage.getItem(DAYS);
+    names.forEach(function (name) { if (isNew) into[name] = name; });
+    if (!isNew) {
+      if (texts[DAYS]) into[DAYS] = BROUGHT;
+      if (texts.tracker_damaged_v1 && !localStorage.getItem('tracker_damaged_v1')) into.tracker_damaged_v1 = 'tracker_damaged_v1';
+    }
+    var before = {};
+    try {
+      Object.keys(into).forEach(function (name) {
+        before[into[name]] = localStorage.getItem(into[name]);
+        localStorage.setItem(into[name], texts[name]);
+      });
+    } catch (e) {
+      Object.keys(before).forEach(function (name) {
+        localStorage.removeItem(name);
+        if (before[name] !== null) localStorage.setItem(name, before[name]);
+      });
+      return null;
+    }
+    var kept = {};
+    Object.keys(into).forEach(function (name) { kept[name] = localStorage.getItem(into[name]); });
+    return kept;
+  }
+
+  function tell(what) { from.postMessage(Object.assign({ trackerMove: true }, what), OLD.origin); }
+
+  document.documentElement.lang = it ? 'it' : 'en';
+  if (!from) {
+    say('Open the old address in the same browser: from there your days come here.', 'Apri il vecchio indirizzo nello stesso browser: da lì i tuoi giorni arrivano qui.');
+    showLink(OLD.href, 'Go to the old address', 'Vai al vecchio indirizzo');
+    return;
+  }
+  say('Your days are arriving…', 'I tuoi giorni stanno arrivando…');
+  window.addEventListener('message', function (e) {
+    if (e.origin !== OLD.origin || e.source !== from || !e.data || !e.data.trackerMove || isDone) return;
+    if (e.data.over) {
+      isDone = true;
+      location.replace('./');
+      return;
+    }
+    if (!e.data.texts) return;
+    texts = e.data.texts;
+    if (!localStorage.getItem(DAYS) || isAgreed) take();
+    else ask();
+  });
+
+  function ask() {
+    say('There are already days here. Do you want to add those of the old address? The ones here stay.', 'Qui ci sono già dei giorni. Vuoi aggiungere quelli del vecchio indirizzo? Quelli che ci sono restano.');
+    var yes = document.getElementById('yes');
+    var no = document.getElementById('no');
+    yes.textContent = it ? 'Aggiungili' : 'Add them';
+    no.textContent = 'No';
+    document.getElementById('ask').hidden = false;
+    yes.onclick = function () {
+      document.getElementById('ask').hidden = true;
+      isAgreed = true;
+      take();
+    };
+    no.onclick = function () {
+      document.getElementById('ask').hidden = true;
+      say('Nothing has changed.', 'Non è cambiato niente.');
+      showLink('./', 'Open the tracker', 'Apri il tracker');
+      tell({ kept: null });
+    };
+  }
+
+  function take() {
+    var kept = keep(texts);
+    if (!kept) say('There is no space in this browser. Your days are still at the old address.', 'In questo browser non c’è spazio. I tuoi giorni sono ancora al vecchio indirizzo.');
+    else showLink('./', 'Open the tracker', 'Apri il tracker');
+    tell({ kept: kept });
+  }
+
+  tell({ ready: true });
+})();
+</script>
+</body>
+</html>

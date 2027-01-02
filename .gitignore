@@ -1,0 +1,24 @@
+# Custom list, extra code and the version built from them
+/personal/
+/gas/
+/local_preview.html
+
+# Files exported from the app
+tracker_backup_*.json
+tracker_unreadable_*.txt
+tracker_demo_*.json
+tracker_export_*.csv
+habit-tracker*_20*.csv
+habit-tracker*_20*.xlsx
+habit-tracker*_20*.png
+habit-tracker*_20*.pdf
+
+node_modules/
+.DS_Store
+Thumbs.db
+
+/android/build/
+
+# What is published, see scripts/build-site.js
+/published/
+/.wrangler/

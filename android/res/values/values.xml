@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Habit Tracker</string>
+    <!-- Where Update.java looks for new versions. A copy with its own signing key needs its own address here. -->
+    <string name="releases" translatable="false">https://github.com/RobertoReale/habit-tracker/releases</string>
+    <string name="feedback_url" translatable="false">https://habit-tracker.habit-tracker-application.workers.dev/feedback</string>
+    <string name="ping_url" translatable="false">https://habit-tracker.habit-tracker-application.workers.dev/ping</string>
+    <string name="settings">Settings</string>
+    <string name="app_settings">App settings</string>
+    <string name="opening">Opening…</string>
+    <string name="no_browser">No browser found.</string>
+    <string name="file_saved">File saved.</string>
+    <string name="file_not_saved">The file was not saved.</string>
+
+    <string name="reminder_heading">Daily reminder</string>
+    <string name="reminder_switch">Remind me every day</string>
+    <string name="reminder_time">Time: %1$s</string>
+    <string name="channel_updates">New versions</string>
+    <string name="update_title">Version %1$s is ready</string>
+    <string name="update_text">Open the app to update. Your days stay where they are.</string>
+    <string name="channel">Daily reminder</string>
+    <string name="reminder_title" translatable="false">Habit Tracker</string>
+    <string name="reminder_text">A minute to fill in today</string>
+    <string name="reminder_text_yesterday">Something is missing from yesterday</string>
+    <string name="questions_mood">How are you today?</string>
+    <string name="questions_mood_yesterday">How were you yesterday?</string>
+    <string name="questions_count">Done today? · %1$d of %2$d</string>
+    <string name="questions_count_yesterday">Done yesterday? · %1$d of %2$d</string>
+    <string name="questions_yes">Done</string>
+    <string name="questions_no">Not done</string>
+    <string name="questions_skip">Skip</string>
+    <string name="questions_all_done">All habits done</string>
+    <string name="questions_all_planned">All as planned</string>
+    <string name="questions_count_avoid">Avoided today? · %1$d of %2$d</string>
+    <string name="questions_count_avoid_yesterday">Avoided yesterday? · %1$d of %2$d</string>
+    <string name="questions_avoided">Avoided</string>
+    <string name="questions_happened">It happened</string>
+    <string name="questions_later">In 1 hour</string>
+    <string name="questions_habits_ok">Habits ✓</string>
+    <string name="questions_done">That\'s all for today</string>
+    <string name="questions_done_yesterday">That\'s all for yesterday</string>
+    <string name="questions_done_text">Tap to add something else, if you want</string>
+    <string name="values_title">Filled in by itself</string>
+    <string name="values_done">Done</string>
+    <string name="widget_name">Today\'s habits</string>
+    <string name="widget_about">Tick your habits with one tap</string>
+    <string name="widget_empty">Open the app to choose your habits</string>
+    <string name="widget_none">Tap a face to log how the day is going</string>
+    <string name="widget_google">Your days are in your Google Sheet: tap to open it</string>
+    <string name="sample_1">Exercise</string>
+    <string name="sample_2">Reading</string>
+    <string name="sample_3">Time outdoors</string>
+    <string name="sample_4">Drink water</string>
+    <string name="widget_done">done</string>
+    <string name="widget_not_done">not done</string>
+    <string name="widget_to_do">to do</string>
+    <string name="widget_avoided">avoided</string>
+    <string name="widget_happened">it happened</string>
+    <string name="widget_to_avoid">to avoid</string>
+    <string name="lock_title">Open Habit Tracker</string>
+    <string name="lock_open">Unlock</string>
+    <string name="mood_1">Awful</string>
+    <string name="mood_2">Bad</string>
+    <string name="mood_3">Okay</string>
+    <string name="mood_4">Good</string>
+    <string name="mood_5">Great</string>
+
+    <string name="health_heading">Sleep, steps and resting heart rate</string>
+    <string name="health_text">They come from Health Connect, where the app of your watch or band saves them. With a Fitbit or a Pixel Watch, turn Health Connect on once in the Google Health app: Connections → Partner apps.</string>
+    <string name="health_allow">Allow Health Connect</string>
+    <string name="health_sleep">Sleep</string>
+    <string name="health_steps">Steps</string>
+    <string name="health_heart">Resting heart rate</string>
+    <string name="allowed">✓ Allowed</string>
+    <string name="not_allowed">Not allowed</string>
+
+    <string name="usage_heading">Time in apps</string>
+    <string name="usage_text">Fills in Screen time with the hours spent in the apps you choose.</string>
+    <string name="usage_allow">Allow usage access</string>
+    <string name="usage_help">If Android says that access was denied: open the app info, tap ⋮ at the top right, then “Allow restricted settings”. After that, try the button above again. Android asks this once for apps that do not come from its store.</string>
+    <string name="usage_info">Open the app info</string>
+    <string name="apps_title">Apps to count</string>
+    <string name="apps_none">Choose the apps to count</string>
+    <string name="apps_some">Apps to count: %1$d</string>
+
+    <string name="language_heading">Language</string>
+    <string name="language_choose">Choose the language of the app</string>
+
+    <string name="page_heading">Google Sheet (optional)</string>
+    <string name="page_text">Only if you set up your own Google Sheet with the guide of the project: the tracker then opens in the browser and shows the days of the Sheet, not those of this phone.</string>
+    <string name="page_have">I have my own page on Google</string>
+    <string name="page_use">Use this page</string>
+    <string name="reminder_blocked">The notifications of this app are turned off, so the reminder cannot show.</string>
+    <string name="reminder_unblock">Allow notifications</string>
+    <string name="page_use_title">Two separate places</string>
+    <string name="page_use_sure">The Google page shows only the days saved in your Google Sheet. Those you logged in the app stay on this phone, and come back when you stop using the Google Sheet.\n\nTo have them there too: tap Cancel, open the tracker, download a backup from its settings, then restore it in the Google page and choose “Put them together”.</string>
+    <string name="page_on_google">Your days are in your Google Sheet</string>
+    <string name="page_on_google_text">The tracker opens in the browser. If you stop using the Google Sheet, the app goes back to the days saved on this phone.</string>
+    <string name="page_wrong">Paste the full address: it starts with https://script.google.com/ and ends with /exec</string>
+    <string name="page_forget">Stop using the Google Sheet</string>
+    <string name="page_forget_sure">The app goes back to the days saved on this phone. Those in the Google Sheet stay there: to have them here too, download a backup from that page and restore it in the app.</string>
+
+    <string name="open">Open the tracker</string>
+    <string name="open_settings">Allow it from the app\'s settings.</string>
+
+    <string name="privacy_title">How your data is used</string>
+    <string name="privacy_text">Habit Tracker reads the hours you slept, your steps and your resting heart rate to fill them in for you.\n\nYour days stay on this phone. If you turned on the Android backup, they are also in your encrypted backup.\n\nOnly if you turn on the sync with Google, the app also keeps a copy of them in your Google Drive, in a space that only this app can open. Only if you choose to send feedback or answer an optional check-in question, that message alone (plus platform, language and app version) is sent to the author; your days never leave the device. To count active users without tracking personal data, the app also sends at most one anonymous daily ping with a random device id, platform, version, language and usage bracket (no IP address is saved); you can turn this off in Settings. Otherwise it uses the internet only to look for a new version of itself, a few times a day, without sending anything about you.\n\nOnly if you set the address of your own page on Google, the app passes the daily totals of the last 14 days to that page in the browser, which saves them in your Google Sheet. They go nowhere else, but the browser may keep that address in its history.\n\nYou can take the permission back at any time in Health Connect.</string>
+
+    <color name="background">#f3f5f9</color>
+    <color name="text">#0f172a</color>
+    <color name="muted">#475569</color>
+    <color name="surface">#ffffff</color>
+    <color name="button">#f8fafc</color>
+    <color name="border">#cbd5e1</color>
+    <color name="accent">#0c5f59</color>
+    <color name="line">#94a3b8</color>
+    <color name="chosen">#dcefec</color>
+    <color name="on_accent">#ffffff</color>
+    <color name="mood_1">#dc2626</color>
+    <color name="mood_2">#ea580c</color>
+    <color name="mood_3">#2563eb</color>
+    <color name="mood_4">#16a34a</color>
+    <color name="mood_5">#0d9488</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:colorAccent">#0d9488</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

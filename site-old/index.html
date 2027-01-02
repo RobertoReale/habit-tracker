@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
+<title>Habit Tracker: new address</title>
+<style>
+body { max-width: 560px; margin: 0 auto; padding: 32px 20px 60px; font: 17px/1.55 system-ui, sans-serif; color: #0f172a; background: #f3f5f9; }
+h1 { font-size: 26px; line-height: 1.25; }
+a { color: #0c5f59; overflow-wrap: anywhere; }
+button { font: inherit; min-height: 48px; padding: 10px 18px; margin: 4px 0; border-radius: 12px; border: 1px solid #64748b; background: none; color: inherit; cursor: pointer; }
+button.main { background: #0c5f59; border-color: #0c5f59; color: #fff; font-weight: 600; }
+button:disabled { opacity: .6; }
+.small { font-size: 15px; }
+@media (prefers-color-scheme: dark) { body { color: #e2e8f0; background: #0f1117; } a { color: #2dd4bf; } }
+</style>
+</head>
+<body>
+<noscript><a href="__NEW_PAGE__">__NEW_PAGE__</a></noscript>
+<main id="main" hidden>
+<h1 id="title"></h1>
+<p id="why"></p>
+<p><button type="button" class="main" id="go"></button></p>
+<p id="state" role="status"></p>
+<p class="small" id="other"></p>
+<p><button type="button" id="save"></button></p>
+<p><a href="__NEW_PAGE__">__NEW_PAGE__</a></p>
+</main>
+<script>
+/* __INJECT_PACK_JS__ */
+</script>
+<script>
+// Where the tracker used to be. A browser keeps the days by address, so this page hands them to the new one
+// (site/move.html), and deletes them from here only after seeing that they arrived as they are.
+(function () {
+  'use strict';
+
+  var NEW = '__NEW_PAGE__';
+  var DAYS = 'tracker_local_db_v3';
+  var OLD_DAYS = 'tracker_local_db_v2'; // up to version 1.8
+  var DAMAGED = 'tracker_damaged_v1';
+  // In this order: a tracker still open in another tab must stop syncing before its days go.
+  var FIRST = ['tracker_google_access_v1', 'tracker_cloud_state_v1', 'tracker_cloud_seen_v2', 'tracker_cloud_seen_v1'];
+  var STAYS = ['tracker_google_access_v1', 'tracker_google_answer_v1', 'tracker_place_v1'];
+  var PATIENCE_MS = 15000;
+  var it = /^it/i.test(navigator.language);
+  var timer = null;
+  var opened = null;
+  var sent = null;
+
+  function $(id) { return document.getElementById(id); }
+  function write(id, english, italian) { $(id).textContent = it ? italian : english; }
+
+  function names() {
+    var list = [];
+    for (var i = 0; i < localStorage.length; i++) if (/^tracker_\w+$/.test(localStorage.key(i))) list.push(localStorage.key(i));
+    return list;
+  }
+
+  /** What there is to bring. The days of a version before 1.9 travel under the name of today, which reads them too. */
+  function collect() {
+    var texts = {};
+    names().forEach(function (name) { if (STAYS.indexOf(name) === -1) texts[name] = localStorage.getItem(name); });
+    if (!texts[DAYS] && texts[OLD_DAYS]) texts[DAYS] = texts[OLD_DAYS];
+    return texts;
+  }
+
+  /** The page kept for when there is no network would come back in the place of this one. */
+  function forgetPage() {
+    if (window.caches) caches.delete('habit-tracker-page').catch(function () {});
+    if (!navigator.serviceWorker) return Promise.resolve();
+    return navigator.serviceWorker.getRegistrations().then(function (all) {
+      return Promise.all(all.map(function (one) { return one.scope === new URL('./', location.href).href && one.unregister(); }));
+    }).catch(function () {});
+  }
+
+  function clear() {
+    var all = names();
+    FIRST.concat(all).forEach(function (name) { localStorage.removeItem(name); });
+  }
+
+  function stop(english, italian) {
+    clearTimeout(timer);
+    sent = null;
+    $('go').disabled = false;
+    write('state', english, italian);
+  }
+
+  function hand() {
+    sent = collect();
+    opened.postMessage({ trackerMove: true, texts: sent }, new URL(NEW).origin);
+  }
+
+  function isSame(kept) {
+    return Object.keys(kept).every(function (name) { return kept[name] === sent[name]; }) &&
+      [DAYS, DAMAGED].every(function (name) { return !sent[name] || kept[name] === sent[name] || (name === DAMAGED && !kept[name]); });
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== new URL(NEW).origin || !opened || e.source !== opened || !e.data || !e.data.trackerMove) return;
+    clearTimeout(timer);
+    if (e.data.ready) {
+      hand();
+      return;
+    }
+    if (!sent) return;
+    if (!e.data.kept) {
+      stop('Nothing has been moved. Your days are still here.', 'Non è stato spostato niente. I tuoi giorni sono ancora qui.');
+      return;
+    }
+    if (JSON.stringify(collect()) !== JSON.stringify(sent)) {
+      hand(); // something was logged in another tab in the meantime
+      return;
+    }
+    if (!isSame(e.data.kept)) {
+      stop('The days did not arrive whole. They are still here: try again.', 'I giorni non sono arrivati interi. Sono ancora qui: riprova.');
+      return;
+    }
+    if (sent[DAMAGED] && !e.data.kept[DAMAGED]) {
+      stop('Your days are at the new address. A file that could not be read is still here: download it before closing.', 'I tuoi giorni sono al nuovo indirizzo. Un file che non si leggeva è ancora qui: scaricalo prima di chiudere.');
+      return;
+    }
+    clear();
+    opened.postMessage({ trackerMove: true, over: true }, new URL(NEW).origin);
+    opened = null;
+    ['why', 'go', 'other', 'save'].forEach(function (id) { $(id).hidden = true; });
+    write('title', 'Done: your days are at the new address', 'Fatto: i tuoi giorni sono al nuovo indirizzo');
+    write('state', 'Here there is nothing left. Save the new address in your bookmarks and close this page.', 'Qui non è rimasto niente. Salva il nuovo indirizzo nei preferiti e chiudi questa pagina.');
+  });
+
+  function start() {
+    opened = window.open(NEW + 'move.html', '_blank');
+    if (!opened) {
+      stop('The browser did not let the new page open: allow it, then press again.', 'Il browser non ha lasciato aprire la nuova pagina: consentilo, poi premi di nuovo.');
+      return;
+    }
+    $('go').disabled = true;
+    write('state', 'Moving…', 'Sto spostando…');
+    timer = setTimeout(function () {
+      stop('The new page does not answer. Nothing has been deleted: try again later, or download a backup.', 'La nuova pagina non risponde. Non è stato cancellato niente: riprova più tardi, o scarica un backup.');
+    }, PATIENCE_MS);
+  }
+
+  /** The same file as "Download backup" in the settings, or the text as it is when it cannot be read. */
+  function save() {
+    var text = localStorage.getItem(DAYS) || localStorage.getItem(OLD_DAYS);
+    var name = 'tracker_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+    try {
+      var db = window.TrackerPack.unpack(JSON.parse(text));
+      if (!db || !Array.isArray(db.configItems)) throw new Error('not readable');
+      text = JSON.stringify({ exportedAt: new Date().toISOString(), configItems: db.configItems, dailyCore: db.dailyCore, dailyLog: db.dailyLog }, null, 2);
+    } catch (e) {
+      text = localStorage.getItem(DAMAGED) || text || '';
+      name = 'tracker_unreadable_' + new Date().toISOString().slice(0, 10) + '.txt';
+    }
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+  }
+
+  document.documentElement.lang = it ? 'it' : 'en';
+  var isAny = [DAYS, OLD_DAYS, DAMAGED].some(function (name) { return Boolean(localStorage.getItem(name)); });
+  forgetPage().then(function () {
+    if (isAny) return;
+    clear();
+    location.replace(NEW);
+  });
+  if (!isAny) return;
+
+  write('title', 'The tracker has a new address', 'Il tracker ha un nuovo indirizzo');
+  write('why', 'Your days are kept in this browser, at the old address. With one button they move to the new one, and are deleted from here only after they have arrived.',
+    'I tuoi giorni sono in questo browser, al vecchio indirizzo. Con un pulsante passano al nuovo, e da qui vengono cancellati solo dopo che sono arrivati.');
+  write('go', 'Bring my days to the new address', 'Porta i miei giorni al nuovo indirizzo');
+  write('save', 'Download a backup', 'Scarica un backup');
+  if (navigator.standalone) {
+    // On the iPhone a page on the Home Screen has a storage of its own, which no other page can fill.
+    $('go').hidden = true;
+    write('why', 'Your days are in this app of the Home Screen, and the new address has to be added to the Home Screen again.',
+      'I tuoi giorni sono in questa app della schermata Home, e il nuovo indirizzo va aggiunto di nuovo alla schermata Home.');
+    write('other', 'Open the new address in Safari and add it to the Home Screen. Then, in ⚙: if you use the sync, press “Sync with Google”; if not, download a backup here and restore it there. Delete this app only when you see your days in the new one.',
+      'Apri il nuovo indirizzo in Safari e aggiungilo alla schermata Home. Poi, in ⚙: se usi la sincronizzazione premi “Sincronizza con Google”; altrimenti scarica qui un backup e ripristinalo lì. Elimina questa app solo quando vedi i tuoi giorni in quella nuova.');
+  } else {
+    write('other', 'Close the other tabs of the tracker first. If you use the sync, at the new address press ⚙ → “Sync with Google” once.',
+      'Prima chiudi le altre schede del tracker. Se usi la sincronizzazione, al nuovo indirizzo premi una volta ⚙ → “Sincronizza con Google”.');
+  }
+  $('go').addEventListener('click', start);
+  $('save').addEventListener('click', save);
+  $('main').hidden = false;
+})();
+</script>
+</body>
+</html>

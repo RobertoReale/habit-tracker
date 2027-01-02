@@ -1,0 +1,13 @@
+// The page and the function in server/, on Cloudflare Workers (see server/README.md).
+// The secret is not here: it is only in the Cloudflare dashboard.
+{
+  "name": "habit-tracker",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "node scripts/build-site.js" },
+  // A file of the page answers first; the function gets the rest.
+  "assets": { "directory": "./published/page" },
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

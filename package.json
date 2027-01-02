@@ -1,0 +1,31 @@
+{
+  "name": "habit-tracker",
+  "version": "1.23.0",
+  "homepage": "https://habit-tracker.habit-tracker-application.workers.dev/",
+  "oldHomepage": "https://robertoreale.github.io/habit-tracker/",
+  "googleClientId": "15902571684-vmlub443kshlu750oc2ud62a3r471lhe.apps.googleusercontent.com",
+  "accessServer": "https://habit-tracker.habit-tracker-application.workers.dev/access",
+  "feedbackServer": "https://habit-tracker.habit-tracker-application.workers.dev/feedback",
+  "pingServer": "https://habit-tracker.habit-tracker-application.workers.dev/ping",
+  "private": true,
+  "description": "A simple habit tracker that runs in the browser or on your own Google Sheet.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "build:apk": "node scripts/build-apk.js",
+    "build:site": "node scripts/build-site.js",
+    "check": "node scripts/build.js --check",
+    "test": "node --test --test-force-exit \"tests/*.test.js\"",
+    "test:ui": "playwright test",
+    "lint": "node scripts/lint.js",
+    "verify": "npm run build && npm run lint && npm test && npm run test:ui"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "eslint": "10.17.0"
+  }
+}
