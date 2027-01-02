@@ -57,6 +57,27 @@ final class Store {
         else prefs.edit().remove("reminded").apply(); // later today: it still has to come
     }
 
+    /**
+     * The question about yesterday, for the days left unfinished. Until the user decides, it is there when the reminder is:
+     * who wants one wants whole days.
+     */
+    boolean yesterdayOn() { return prefs.getBoolean("yesterday", reminderOn()); }
+    LocalTime yesterdayTime() { return LocalTime.of(prefs.getInt("yesterdayHour", 10), prefs.getInt("yesterdayMinute", 0)); }
+
+    void setYesterday(boolean on, LocalTime time) {
+        prefs.edit().putBoolean("yesterday", on).putInt("yesterdayHour", time.getHour()).putInt("yesterdayMinute", time.getMinute()).apply();
+        // As above: a time already past today starts tomorrow.
+        setAskedYesterday(LocalTime.now().isBefore(time) ? LocalDate.now().minusDays(1) : LocalDate.now());
+    }
+
+    /** The last date on which its time came, or "". */
+    String askedYesterday() { return prefs.getString("askedYesterday", ""); }
+    void setAskedYesterday(LocalDate date) { prefs.edit().putString("askedYesterday", date.toString()).apply(); }
+
+    /** The day to show when the page opens from that question, or "". */
+    String openDay() { return prefs.getString("openDay", ""); }
+    void setOpenDay(String day) { prefs.edit().putString("openDay", day).apply(); }
+
     /** Whether to tell of new versions with a notification, and the last one told. */
     boolean updatesOn() { return prefs.getBoolean("updates", true); }
     void setUpdatesOn(boolean on) { prefs.edit().putBoolean("updates", on).apply(); }
@@ -80,12 +101,19 @@ final class Store {
     String logged() { return prefs.getString("logged", ""); }
     void setLogged(String day) { prefs.edit().putString("logged", day).apply(); }
 
-    /** What the reminder can ask, as the page said the last time: { day, dayEnd, done: [id], values: { id: number }, habits: [{ id, name, avoid, rests }] }. */
+    /**
+     * What the reminder can ask, as the page said the last time: { day, dayEnd, done: [id], values: { id: number },
+     * habits: [{ id, name, avoid, rests }], scales: [id], before: the same five of the day before, logged: [the last days
+     * with something logged by hand], usesMood, leave: a day not to ask about any more }.
+     */
     String ask() { return prefs.getString("ask", ""); }
     void setAsk(String questions) { prefs.edit().putString("ask", questions).apply(); }
 
     /** The day it is for the user: see {@link Days}. */
     LocalDate today() { return Days.of(LocalDateTime.now(), dayEnd()); }
+
+    /** Whether that day has ended, so a question about it is about yesterday. */
+    boolean isOver(String day) { return LocalDate.parse(day).isBefore(today()); }
 
     int dayEnd() {
         try {

@@ -20,6 +20,8 @@ import java.util.Set;
 public final class Questions extends BroadcastReceiver {
     static final String MOOD = "mood";
     static final int[] FACES = {R.id.mood_1, R.id.mood_2, R.id.mood_3, R.id.mood_4, R.id.mood_5};
+    private static final int[] FACE_TEXTS = {R.id.mood_name_1, R.id.mood_name_2, R.id.mood_name_3, R.id.mood_name_4, R.id.mood_name_5};
+    private static final int[] FACE_NAMES = {R.string.mood_1, R.string.mood_2, R.string.mood_3, R.string.mood_4, R.string.mood_5};
     /** Buttons that are not a value. */
     private static final int SKIP = 100;
     private static final int ALL_DONE = 101;
@@ -48,8 +50,8 @@ public final class Questions extends BroadcastReceiver {
             Widget.update(context);
         }
         if (!ask(context, store, day, what)) {
-            Reminder.notify(context, Reminder.builder(context)
-                .setContentTitle(context.getString(R.string.questions_done))
+            Reminder.notify(context, Reminder.builder(context, day)
+                .setContentTitle(context.getString(store.isOver(day) ? R.string.questions_done_yesterday : R.string.questions_done))
                 .setContentText(context.getString(R.string.questions_done_text))
                 .setTimeoutAfter(8000));
         }
@@ -71,16 +73,24 @@ public final class Questions extends BroadcastReceiver {
         List<String> all = new ArrayList<>(today.ids);
         all.add(0, MOOD);
         Set<String> done = new HashSet<>(today.values.keySet());
+        boolean isOver = store.isOver(day);
+        if (isOver && today.isMoodSettled()) done.add(MOOD);
         int next = NextQuestion.after(all, done, last);
         if (next < 0) return false;
         int left = today.left().size();
         int allDone = today.toAvoid.isEmpty() ? R.string.questions_all_done : R.string.questions_all_planned;
-        Notification.Builder question = Reminder.builder(context);
+        Notification.Builder question = Reminder.builder(context, day);
         if (next == 0) {
-            question.setContentTitle(context.getString(R.string.questions_mood))
+            String title = context.getString(isOver ? R.string.questions_mood_yesterday : R.string.questions_mood);
+            RemoteViews big = faces(context, R.layout.mood_big, day);
+            big.setTextViewText(R.id.mood_title, title);
+            for (int i = 0; i < FACE_TEXTS.length; i++) big.setTextViewText(FACE_TEXTS[i], context.getString(FACE_NAMES[i]));
+            question.setContentTitle(title)
                 .setStyle(new Notification.DecoratedCustomViewStyle())
-                .setCustomContentView(faces(context, R.layout.mood, day))
-                .setCustomBigContentView(faces(context, R.layout.mood_big, day));
+                .setCustomBigContentView(big);
+            // Closed, there is room only for the faces: nobody would know that they are for yesterday, so there it is written.
+            if (isOver) question.setContentText(context.getString(R.string.reminder_text_yesterday));
+            else question.setCustomContentView(faces(context, R.layout.mood, day));
             if (left > 0) question.addAction(button(context, allDone, day, MOOD, ALL_DONE));
             else if (!today.ids.isEmpty()) question.setSubText(context.getString(R.string.questions_habits_ok));
             question.addAction(button(context, R.string.questions_later, day, MOOD, LATER));
@@ -88,8 +98,10 @@ public final class Questions extends BroadcastReceiver {
             String id = all.get(next);
             boolean first = last.isEmpty() || last.equals(MOOD);
             boolean avoid = today.toAvoid.contains(id);
+            int count = isOver ? (avoid ? R.string.questions_count_avoid_yesterday : R.string.questions_count_yesterday)
+                : avoid ? R.string.questions_count_avoid : R.string.questions_count;
             question.setContentTitle(today.names.get(next - 1))
-                .setContentText(context.getString(avoid ? R.string.questions_count_avoid : R.string.questions_count, next, today.ids.size()))
+                .setContentText(context.getString(count, next, today.ids.size()))
                 .addAction(button(context, avoid ? R.string.questions_avoided : R.string.questions_yes, day, id, today.good(id)))
                 .addAction(button(context, avoid ? R.string.questions_happened : R.string.questions_no, day, id, -today.good(id)))
                 .addAction(first && left > 1 ? button(context, allDone, day, id, ALL_DONE)
@@ -101,7 +113,10 @@ public final class Questions extends BroadcastReceiver {
 
     private static RemoteViews faces(Context context, int layout, String day) {
         RemoteViews view = new RemoteViews(context.getPackageName(), layout);
-        for (int i = 0; i < FACES.length; i++) view.setOnClickPendingIntent(FACES[i], answer(context, day, MOOD, i + 1));
+        for (int i = 0; i < FACES.length; i++) {
+            view.setOnClickPendingIntent(FACES[i], answer(context, day, MOOD, i + 1));
+            view.setContentDescription(FACES[i], context.getString(FACE_NAMES[i]));
+        }
         return view;
     }
 

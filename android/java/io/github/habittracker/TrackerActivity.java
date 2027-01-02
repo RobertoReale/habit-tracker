@@ -349,6 +349,22 @@ public final class TrackerActivity extends Activity {
             if (on) askForNotifications();
         }
 
+        /** @param time HH:mm */
+        @Override
+        @JavascriptInterface
+        public void setYesterday(boolean on, String time) {
+            super.setYesterday(on, time);
+            if (on) askForNotifications();
+        }
+
+        @Override
+        @JavascriptInterface
+        public String openDay() {
+            String day = store.openDay();
+            if (!day.isEmpty()) store.setOpenDay("");
+            return day;
+        }
+
         /** Whether to tell of new versions also when the app is closed. */
         @JavascriptInterface
         public void tellUpdates(boolean on) {

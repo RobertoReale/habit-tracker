@@ -181,6 +181,7 @@
       if (phone) {
         takeAnswers();
         takeFromPhone();
+        openAskedDay();
         tellLogged();
       } else {
         returnToPlace();
@@ -212,6 +213,7 @@
         applyTheme(prefs.theme);
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
         takeAnswers();
+        openAskedDay();
         takeFromPhone();
         lookForUpdate();
         maybeSendUsagePing();

@@ -1,11 +1,11 @@
 'use strict';
 
 /** The page inside the Android app, with a phone made of paper: what it says about the values that arrive by themselves. */
-const { test, expect, go, check } = require('./page.js');
+const { test, expect, go, check, restore, DAYS } = require('./page.js');
 
 /** What the app would give: `days` as in Handoff.java, `report` as in HealthReader.java. Each reading takes the next. */
-async function withPhone(page, readings, health) {
-  await page.addInitScript(({ readings, health }) => {
+async function withPhone(page, readings, health, more) {
+  await page.addInitScript(({ readings, health, more }) => {
     const files = {};
     let now = -1;
     const next = () => {
@@ -15,14 +15,16 @@ async function withPhone(page, readings, health) {
     };
     const paper = {
       read: (key) => files[key] || '', write: (key, value) => { files[key] = value; return true; },
-      info: () => JSON.stringify({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }),
+      info: () => JSON.stringify(Object.assign({ languages: ['en'], language: '', reminder: {}, updates: {}, widget: {}, lock: {}, health, usage: false }, more, window.phoneNow)),
+      setYesterday: (on, time) => { window.phoneNow = { yesterday: { on, time } }; },
+      openDay: () => { const day = window.askedDay || ''; window.askedDay = ''; return day; },
       values: () => (now < 0 || !readings[now].days ? '' : '#auto=' + btoa(JSON.stringify({ v: 1, days: readings[now].days })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')),
       report: () => (now < 0 ? '' : JSON.stringify(readings[now].report || {})),
       answers: () => '[]', ask: (text) => { window.lastAsk = JSON.parse(text); }, logged: (day) => { window.lastLogged = day; }, refresh: () => { window.asked = (window.asked || 0) + 1; setTimeout(next, 50); }
     };
     window.TrackerApp = new Proxy(paper, { get: (all, name) => all[name] || (() => '') });
     window.firstReading = next;
-  }, { readings, health: health || { sleep: true, steps: true, heart: true } });
+  }, { readings, health: health || { sleep: true, steps: true, heart: true }, more: more || {} });
   await page.goto('/');
   for (const step of ['skip-welcome', 'save-picker', 'finish-setup']) await page.locator('[data-action=' + step + ']').click();
   await expect(page.locator('[data-mood="4"]').first()).toBeVisible();
@@ -178,4 +180,60 @@ test('Evening reminder stays active on partial day until mood and all unpaused h
   await page.locator('.day-cell.selected[data-id=' + ids[0] + ']').click();
   await page.locator('.day-cell.selected[data-id=' + ids[0] + ']').click();
   expect(await page.evaluate(() => window.lastLogged)).toBe('');
+});
+
+test('The phone knows what is missing from yesterday, until the user leaves it as it is', async ({ page }) => {
+  await withPhone(page, [{}]);
+  const ask = () => page.evaluate(() => window.lastAsk);
+  const ids = (await ask()).habits.map((h) => h.id);
+  expect(await ask()).toMatchObject({ logged: [], usesMood: false, leave: '', before: { day: ymd(1), values: {} } });
+
+  // A habit that began today was not there yesterday; one with a scale can only be asked by the page.
+  await page.evaluate(({ DAYS, ids, now }) => {
+    const db = TrackerPack.unpack(JSON.parse(window.TrackerApp.read(DAYS)));
+    db.configItems.find((v) => v.item_id === ids[0]).created_at = now;
+    db.configItems.find((v) => v.item_id === ids[1]).input_type = 'scale_0_3';
+    window.restored = db;
+  }, { DAYS, ids, now: new Date(at(0)).toISOString() });
+  const db = await page.evaluate(() => window.restored);
+  await restore(page, { configItems: db.configItems, dailyCore: [{ date: ymd(1), mood: 4 }], dailyLog: [{ date: ymd(1), item_id: ids[2], value: 1 }] });
+  await go(page, 'today');
+  const before = (await ask()).before;
+  expect(before.habits.map((h) => h.id)).toEqual(ids.slice(2));
+  expect(before.scales).toEqual([ids[1]]);
+  expect(before.values).toEqual({ [ids[2]]: 1, mood: 4 });
+  expect(await ask()).toMatchObject({ logged: [ymd(1)], usesMood: true, leave: '' });
+
+  await page.locator('[data-action=dismiss-yesterday]').click();
+  expect((await ask()).leave).toBe(ymd(1));
+});
+
+test('From the question about yesterday the page opens on that day, once', async ({ page }) => {
+  await withPhone(page, [{}]);
+  await go(page, 'stats');
+  await page.evaluate((day) => { window.askedDay = day; window.TrackerPage.resume(); }, ymd(1));
+  await expect(page.locator('.day-nav')).toContainText('Yesterday');
+  await page.locator('[data-action=go-today]').click();
+  await page.evaluate(() => window.TrackerPage.resume());
+  await expect(page.locator('.day-nav')).toContainText('Today');
+  for (const wrong of ['x', '2999-01-01']) {
+    await page.evaluate((day) => { window.askedDay = day; window.TrackerPage.resume(); }, wrong);
+    await expect(page.locator('.day-nav')).toContainText('Today');
+  }
+});
+
+test('The question about yesterday can be turned off and moved to another time', async ({ page }) => {
+  await withPhone(page, [{}], null, { reminder: { on: true, time: '21:30' }, yesterday: { on: true, time: '10:00' } });
+  const now = () => page.evaluate(() => window.phoneNow && window.phoneNow.yesterday);
+  await go(page, 'settings');
+  await check(page, 'settings, with the question about yesterday');
+  await page.locator('#pref-yesterday-time').fill('08:15');
+  await page.locator('#pref-yesterday-time').dispatchEvent('change');
+  expect(await now()).toEqual({ on: true, time: '08:15' });
+  await page.locator('#pref-yesterday').uncheck();
+  expect(await now()).toEqual({ on: false, time: '08:15' });
+  await expect(page.locator('#pref-yesterday-time')).toHaveCount(0);
+  await expect(page.locator('#pref-reminder')).toBeChecked();
+  await page.locator('#pref-yesterday').check();
+  await expect(page.locator('#pref-yesterday-time')).toHaveValue('08:15');
 });

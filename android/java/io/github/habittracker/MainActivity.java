@@ -16,6 +16,8 @@ import android.widget.Toast;
  * back from the tab shows here where to go from there: without it, there would be no visible way to the settings.
  */
 public final class MainActivity extends Activity {
+    /** From the question about yesterday: the day the page has to show. */
+    static final String DAY = "day";
     private static final String OPENED = "opened";
 
     private boolean busy;
@@ -26,6 +28,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         opened = state != null && state.getBoolean(OPENED);
+        if (state == null) takeDay(getIntent());
         if (!new Store(this).page().isEmpty()) new Ui(this).text(getString(R.string.opening));
     }
 
@@ -39,6 +42,14 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         opened = false;
+        takeDay(intent);
+    }
+
+    private void takeDay(Intent intent) {
+        // Opened again from the recent apps, Android gives the same intent: that day is no longer what the user wants.
+        boolean isOld = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        String day = isOld ? null : intent.getStringExtra(DAY);
+        new Store(this).setOpenDay(day == null ? "" : day);
     }
 
     /** Health Connect can only be read once the app is really in front. */

@@ -143,4 +143,5 @@
     // Changed in the settings of the phone, or in those of the app: the other devices follow.
     if (prefs.language || shared().language) share('language', prefs.language || 'auto');
     if (info.reminder) share('reminder', (info.reminder.on ? 'on ' : 'off ') + info.reminder.time);
+    if (info.yesterday) share('yesterday', (info.yesterday.on ? 'on ' : 'off ') + info.yesterday.time);
   }

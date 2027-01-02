@@ -9,24 +9,29 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
-/** The daily notification. Alarms are lost at every restart, so the system events set them again. */
+/** The daily notification, and the one of the day after if something was left empty. Alarms are lost at every restart, so the system events set them again. */
 public final class Reminder extends BroadcastReceiver {
     private static final String CHANNEL = "daily";
     private static final String SHOW = "io.github.habittracker.SHOW_REMINDER";
+    private static final String SHOW_YESTERDAY = "io.github.habittracker.SHOW_YESTERDAY";
     private static final String SHOW_LATER = "io.github.habittracker.SHOW_LATER";
     private static final long HOUR = 3_600_000;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (SHOW.equals(intent.getAction())) show(context);
+        if (SHOW_YESTERDAY.equals(intent.getAction())) showYesterday(context);
         if (SHOW_LATER.equals(intent.getAction())) showLater(context);
-        schedule(context, missedToday(new Store(context)));
+        Store store = new Store(context);
+        schedule(context, missedToday(store), Days.missedYesterday(LocalDateTime.now(), store.yesterdayTime(), store.askedYesterday(),
+            store.reminderOn() ? LocalTime.of(store.hour(), store.minute()) : null));
         scheduleLater(context);
         Widget.update(context);
         UsageJob.schedule(context);
@@ -42,25 +47,35 @@ public final class Reminder extends BroadcastReceiver {
     }
 
     static void schedule(Context context) {
-        schedule(context, false);
+        schedule(context, false, false);
     }
 
-    /** A missed reminder waits two minutes: Android can lose a notification sent while it is still starting. */
-    private static void schedule(Context context, boolean missed) {
+    private static void schedule(Context context, boolean missedToday, boolean missedYesterday) {
+        Store store = new Store(context);
+        schedule(context, SHOW, store.reminderOn(), LocalTime.of(store.hour(), store.minute()), store.reminded(), missedToday);
+        // What was written on the page on Google is not known here: it would ask every day.
+        schedule(context, SHOW_YESTERDAY, store.yesterdayOn() && store.page().isEmpty(), store.yesterdayTime(), store.askedYesterday(), missedYesterday);
+    }
+
+    /**
+     * A missed one waits two minutes: Android can lose a notification sent while it is still starting.
+     *
+     * @param shown the last date it came
+     */
+    private static void schedule(Context context, String action, boolean on, LocalTime time, String shown, boolean missed) {
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0,
-            new Intent(context, Reminder.class).setAction(SHOW),
+            new Intent(context, Reminder.class).setAction(action),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Store store = new Store(context);
-        if (!store.reminderOn()) {
+        if (!on) {
             alarms.cancel(alarm);
             return;
         }
         ZonedDateTime now = ZonedDateTime.now();
-        ZonedDateTime next = at(store, now.toLocalDate());
+        ZonedDateTime next = at(time, now.toLocalDate());
         if (missed) next = now.plusMinutes(2);
         // Android may deliver it a moment early: what was shown today comes back tomorrow.
-        else if (!next.isAfter(now) || store.reminded().equals(now.toLocalDate().toString())) next = at(store, now.toLocalDate().plusDays(1));
+        else if (!next.isAfter(now) || shown.equals(now.toLocalDate().toString())) next = at(time, now.toLocalDate().plusDays(1));
         wake(alarms, next.toInstant().toEpochMilli(), alarm);
     }
 
@@ -92,12 +107,30 @@ public final class Reminder extends BroadcastReceiver {
         String day = store.laterDay();
         store.setLater("", 0);
         // After a night with the phone off it would ask of a day that is gone.
-        if (day.isEmpty() || !store.reminderOn() || LocalDate.parse(day).isBefore(LocalDate.now().minusDays(1))) return;
+        if (day.isEmpty() || !(store.reminderOn() || store.yesterdayOn()) || LocalDate.parse(day).isBefore(LocalDate.now().minusDays(1))) return;
         show(context, store, day);
     }
 
-    private static ZonedDateTime at(Store store, LocalDate day) {
-        return day.atTime(store.hour(), store.minute()).atZone(ZoneId.systemDefault());
+    private static ZonedDateTime at(LocalTime time, LocalDate day) {
+        return day.atTime(time).atZone(ZoneId.systemDefault());
+    }
+
+    private static void showYesterday(Context received) {
+        Store store = new Store(received);
+        LocalTime time = store.yesterdayTime();
+        LocalDate rang = Days.rang(LocalDateTime.now(), time);
+        store.setAskedYesterday(rang);
+        if (!store.yesterdayOn() || !store.page().isEmpty()) return; // turned off in the meantime
+        String day = Days.asked(rang, time, store.dayEnd()).minusDays(1).toString();
+        Today yesterday = Today.read(store, day);
+        if (yesterday == null || !yesterday.isUnfinished()) return;
+        if (store.laterDay().equals(day)) store.setLater("", 0);
+        Context context = Language.of(received);
+        clear(context); // one left there from the evening would only be changed, without ringing
+        if (Questions.ask(context, store, day, "")) return;
+        notify(context, builder(context, day) // only scales are left
+            .setContentTitle(context.getString(R.string.reminder_title))
+            .setContentText(context.getString(R.string.reminder_text_yesterday)));
     }
 
     private static void show(Context context) {
@@ -115,7 +148,7 @@ public final class Reminder extends BroadcastReceiver {
         if (store.page().isEmpty() && (today != null ? Questions.allAnswered(today) : store.logged().equals(day))) return;
         clear(context); // one left there from the day before would only be changed, without ringing
         if (store.page().isEmpty() && Questions.ask(context, store, day, "")) return;
-        notify(context, builder(context)
+        notify(context, builder(context, day)
             .setContentTitle(context.getString(R.string.reminder_title))
             .setContentText(context.getString(R.string.reminder_text)));
     }
@@ -125,10 +158,18 @@ public final class Reminder extends BroadcastReceiver {
     }
 
     /** What all the notifications of the reminder have in common: they take each other's place, and only the first rings. */
-    static Notification.Builder builder(Context context) {
-        PendingIntent open = PendingIntent.getActivity(context, 0,
-            new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(context, CHANNEL)
+    static Notification.Builder builder(Context context, String day) {
+        Store store = new Store(context);
+        boolean isOver = store.page().isEmpty() && store.isOver(day);
+        Intent page = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Of another kind for Android too, or the one of today would take the day with it.
+        PendingIntent open = PendingIntent.getActivity(context, isOver ? 1 : 0, isOver ? page.putExtra(MainActivity.DAY, day) : page,
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder builder = new Notification.Builder(context, CHANNEL);
+        // It says "yesterday": it must not be there tomorrow.
+        LocalDateTime now = LocalDateTime.now();
+        if (isOver) builder.setTimeoutAfter(Duration.between(now, Days.next(now, store.dayEnd())).toMillis());
+        return builder
             .setSmallIcon(R.drawable.ic_check)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
@@ -137,7 +178,7 @@ public final class Reminder extends BroadcastReceiver {
             .setPublicVersion(new Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_check)
                 .setContentTitle(context.getString(R.string.reminder_title))
-                .setContentText(context.getString(R.string.reminder_text))
+                .setContentText(context.getString(isOver ? R.string.reminder_text_yesterday : R.string.reminder_text))
                 .build());
     }
 

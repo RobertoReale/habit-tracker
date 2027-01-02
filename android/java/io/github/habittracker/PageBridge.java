@@ -94,6 +94,9 @@ class PageBridge {
                 .put("on", store.reminderOn())
                 .put("time", store.time())
                 .put("blocked", !context.getSystemService(NotificationManager.class).areNotificationsEnabled()))
+            .put("yesterday", new JSONObject()
+                .put("on", store.yesterdayOn())
+                .put("time", store.yesterdayTime().toString()))
             .put("updates", new JSONObject()
                 .put("on", store.updatesOn())
                 .put("blocked", !context.getSystemService(NotificationManager.class).areNotificationsEnabled()))
@@ -117,6 +120,23 @@ class PageBridge {
         LocalTime at = LocalTime.parse(time);
         store.setReminder(on, at.getHour(), at.getMinute());
         Reminder.schedule(context);
+    }
+
+    /**
+     * The question about a day left unfinished, on the day after.
+     *
+     * @param time HH:mm
+     */
+    @JavascriptInterface
+    public void setYesterday(boolean on, String time) {
+        store.setYesterday(on, LocalTime.parse(time));
+        Reminder.schedule(context);
+    }
+
+    /** The day to show, when the page was opened from that question. Only once. */
+    @JavascriptInterface
+    public String openDay() {
+        return "";
     }
 
     /** The day already filled in, or "": its reminder is not needed. */

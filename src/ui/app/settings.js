@@ -24,13 +24,19 @@
 
   function renderReminder(info) {
     var r = info.reminder || {};
+    var y = info.yesterday;
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
       '<small>' + tr('Only if mood or habits are still missing for today') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
-      (r.on && r.blocked ? '<div class="setting-warn">' + tr('Android is blocking the notifications of this app: turn them on in the phone settings.') + '</div>' : '')
+      (y ? '<label class="setting-row"><span><strong>' + tr('Ask about yesterday too') + '</strong>' +
+        '<small>' + tr('The day after, only if something was left empty. If you log nothing for two days, it does not insist') + '</small></span>' +
+        '<input type="checkbox" class="switch" role="switch" id="pref-yesterday"' + (y.on ? ' checked' : '') + ' /></label>' : '') +
+      (y && y.on ? '<label class="setting-row"><strong>' + tr('Time of the question about yesterday') + '</strong>' +
+        '<input type="time" class="text-input" id="pref-yesterday-time" value="' + esc(y.time || '10:00') + '" /></label>' : '') +
+      ((r.on || (y && y.on)) && r.blocked ? '<div class="setting-warn">' + tr('Android is blocking the notifications of this app: turn them on in the phone settings.') + '</div>' : '')
     );
   }
 
@@ -48,6 +54,17 @@
   function setReminder(on, time) {
     if (phone) phone.setReminder(on, time);
     share('reminder', (on ? 'on ' : 'off ') + time);
+  }
+
+  function setYesterday(on, time) {
+    if (phone && phone.setYesterday) phone.setYesterday(on, time);
+    share('yesterday', (on ? 'on ' : 'off ') + time);
+  }
+
+  /** 'on 21:30', as the devices tell it to each other, or null. */
+  function readTime(value) {
+    var parts = /^(on|off) (\d\d:\d\d)$/.exec(value || '');
+    return parts && { on: parts[1] === 'on', time: parts[2] };
   }
 
   /** The habits on the home screen of the phone, to tick without opening the app. */
@@ -96,10 +113,10 @@
 
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
 
-    var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
+    var reminderThere = readTime(shared().reminder);
     var reminder = !phone && cloudIsOn() && !state.demo && reminderThere
       ? settingsCard(tr('Reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
-        renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
+        renderReminder({ reminder: reminderThere, yesterday: readTime(shared().yesterday) }))
       : phone
       ? settingsCard(tr('Reminder'), renderReminder(info) + renderWidgetRow(info))
       : state.mode === 'gas'
@@ -108,7 +125,7 @@
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
     // When the phone already rings, a second one would be too many.
-    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere[1] === 'on')) reminder += renderCalendarReminder();
+    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere.on)) reminder += renderCalendarReminder();
 
     var sync = state.demo ? '' : settingsCard(tr('Phone and computer'), state.mode === 'gas'
       ? '<div class="card-subtitle">' + tr('Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.') + '</div>'

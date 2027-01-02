@@ -21,19 +21,24 @@
     <string name="channel">Daily reminder</string>
     <string name="reminder_title" translatable="false">Habit Tracker</string>
     <string name="reminder_text">A minute to fill in today</string>
+    <string name="reminder_text_yesterday">Something is missing from yesterday</string>
     <string name="questions_mood">How are you today?</string>
+    <string name="questions_mood_yesterday">How were you yesterday?</string>
     <string name="questions_count">Done today? · %1$d of %2$d</string>
+    <string name="questions_count_yesterday">Done yesterday? · %1$d of %2$d</string>
     <string name="questions_yes">Done</string>
     <string name="questions_no">Not done</string>
     <string name="questions_skip">Skip</string>
     <string name="questions_all_done">All habits done</string>
     <string name="questions_all_planned">All as planned</string>
     <string name="questions_count_avoid">Avoided today? · %1$d of %2$d</string>
+    <string name="questions_count_avoid_yesterday">Avoided yesterday? · %1$d of %2$d</string>
     <string name="questions_avoided">Avoided</string>
     <string name="questions_happened">It happened</string>
     <string name="questions_later">In 1 hour</string>
     <string name="questions_habits_ok">Habits ✓</string>
     <string name="questions_done">That\'s all for today</string>
+    <string name="questions_done_yesterday">That\'s all for yesterday</string>
     <string name="questions_done_text">Tap to add something else, if you want</string>
     <string name="values_title">Filled in by itself</string>
     <string name="values_done">Done</string>

@@ -77,8 +77,11 @@
       prefs.pulse = mergedPulse;
       if (JSON.stringify(mergedPulse) !== JSON.stringify(value)) share('pulse', mergedPulse);
     } else if (name === 'reminder') {
-      var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
-      if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);
+      var rings = readTime(value);
+      if (phone && rings) phone.setReminder(rings.on, rings.time);
+    } else if (name === 'yesterday') {
+      var asks = readTime(value);
+      if (phone && phone.setYesterday && asks) phone.setYesterday(asks.on, asks.time);
     } else if (name === 'extras') {
       useExtras(value || {});
     }

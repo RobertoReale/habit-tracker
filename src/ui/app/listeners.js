@@ -345,6 +345,10 @@
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
         setReminder(rings, ringsAt);
         render();
+      } else if (id === 'pref-yesterday' || id === 'pref-yesterday-time') {
+        var asksAt = document.getElementById('pref-yesterday-time'); // there only while it is on
+        setYesterday(document.getElementById('pref-yesterday').checked, (asksAt && asksAt.value) || (readTime(shared().yesterday) || {}).time || '10:00');
+        render();
       } else if (id === 'lock-show') {
         ['lock-password', 'lock-again'].forEach(function (name) {
           var field = document.getElementById(name);

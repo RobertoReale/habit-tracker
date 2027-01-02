@@ -12,9 +12,43 @@
     });
   }
 
+  /** What the phone can ask about a day: the habits only done or not done, those with a scale, and the answers so far. */
+  function askAbout(ymd) {
+    var asked = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) {
+      var wasThere = ymd === state.today || !h.created_at || Analytics.dayOf(new Date(h.created_at)) <= ymd || habitValue(h.item_id, ymd) !== 0;
+      return wasThere && isAsked(h, ymd);
+    });
+    var habits = asked.filter(function (h) { return !isScale(h); });
+    var idOf = function (h) { return h.item_id; };
+    var isAnswered = function (h) { return habitValue(h.item_id, ymd) !== 0; };
+    var mood = (state.coreMap[ymd] || {}).mood;
+    var done = habits.filter(isAnswered).map(idOf);
+    var values = {}; // for the widget
+    asked.filter(isAnswered).forEach(function (h) { values[h.item_id] = habitValue(h.item_id, ymd); });
+    if (Analytics.hasValue(mood)) {
+      done.push('mood');
+      values.mood = Number(mood);
+    }
+    return {
+      day: ymd, done: done, values: values, scales: asked.filter(isScale).map(idOf),
+      habits: habits.map(function (h) {
+        return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
+      })
+    };
+  }
+
+  /** Whether the mood was logged lately: if not, a day without it is not unfinished. */
+  function usesMood() {
+    for (var back = 0; back < 14; back++) {
+      if (Analytics.hasValue((state.coreMap[Analytics.addDays(state.today, -back)] || {}).mood)) return true;
+    }
+    return false;
+  }
+
   /**
    * The Android app skips the reminder only when mood and every active habit are already filled in; otherwise in the
-   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done.
+   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done. The day after it
+   * asks about the day before, if that was left unfinished (see isUnfinished in Today.java).
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
@@ -22,17 +56,24 @@
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
-    var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
-    if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
-    var values = {}; // for the widget
-    done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
-    var ask = JSON.stringify({ day: state.today, dayEnd: Analytics.getDayEnd(), done: done, values: values, habits: habits.map(function (h) {
-      return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
-    }) });
+    var yesterday = Analytics.addDays(state.today, -1);
+    var ask = JSON.stringify(Object.assign(askAbout(state.today), {
+      dayEnd: Analytics.getDayEnd(), before: askAbout(yesterday), usesMood: usesMood(), leave: prefs.yesterdayDismissed || '',
+      logged: [state.today, yesterday, Analytics.addDays(yesterday, -1)].filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); })
+    }));
     if (ask === lastAsk) return;
     lastAsk = ask;
     phone.ask(ask);
+  }
+
+  /** Opened from the question about yesterday: that is the day to show. */
+  function openAskedDay() {
+    var day = phone && phone.openDay ? phone.openDay() : '';
+    if (!Analytics.parseYMD(day) || day >= state.today || state.picker || state.demo || state.modalItem) return;
+    state.activeTab = 'today';
+    state.selectedDate = day;
+    state.weekAnchorDate = state.today;
+    keepDraft(render);
   }
 
   /** The answers given in the reminder. The app keeps them until they are among the days. */

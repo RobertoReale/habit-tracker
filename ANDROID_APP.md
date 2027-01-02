@@ -63,6 +63,12 @@ You can answer in the notification, without opening the app: first how you are, 
 
 For a habit to avoid the buttons are **Avoided** and **It happened**, and the one for all of them becomes **All as planned**: done what is to do, avoided what is to avoid.
 
+**The day after.** If something was left empty, a second notification asks about it, at 10 in the morning: "How were you yesterday?", then the habits without an answer. Tap it to open that day in the app. It follows the reminder until you decide otherwise: turn it off, or change its time, with **⚙ → Reminder → Ask about yesterday too**. It stays silent when:
+
+- yesterday is complete, or you closed the line about its empty boxes in the app;
+- you have logged nothing for two days: there is no need to fill in the days you missed;
+- only the mood is missing and you have not logged one for two weeks.
+
 Habits logged with a scale are left for the app. To correct an answer, or to add the rest, tap the notification.
 
 With the sync on, the answers of the reminder and of the widget reach your other devices within a few minutes. Without it, they are in the app the next time you open it.

@@ -51,6 +51,16 @@ final class MathTest {
         check("delivered after midnight", the28, Days.rang(LocalDateTime.parse("2026-12-29T00:03:00"), late));
         check("it asks of that day", the28, Days.asked(the28, late, 3));
         check("a reminder at half past midnight asks of the day before", the28, Days.asked(the28.plusDays(1), LocalTime.of(0, 30), 3));
+        LocalTime ten = LocalTime.of(10, 0);
+        LocalTime evening = LocalTime.of(21, 30);
+        LocalDateTime noon = LocalDateTime.parse("2026-12-28T12:00:00");
+        check("the phone was off at ten", true, Days.missedYesterday(noon, ten, "2026-12-27", evening));
+        check("already asked today", false, Days.missedYesterday(noon, ten, "2026-12-28", evening));
+        check("never asked: nothing was missed", false, Days.missedYesterday(noon, ten, "", evening));
+        check("not yet time", false, Days.missedYesterday(noon.withHour(9), ten, "2026-12-27", evening));
+        check("in the evening it is the turn of today", false, Days.missedYesterday(noon.withHour(22), ten, "2026-12-27", evening));
+        check("unless today has no reminder", true, Days.missedYesterday(noon.withHour(22), ten, "2026-12-27", null));
+        check("or had it before", true, Days.missedYesterday(noon, ten, "2026-12-27", LocalTime.of(8, 0)));
         check("unless the day ends at midnight", the28.plusDays(1), Days.asked(the28.plusDays(1), LocalTime.of(0, 30), 0));
     }
 

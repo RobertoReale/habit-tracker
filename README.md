@@ -77,7 +77,7 @@ Data can come in too: older nights from Fitbit, **Apple Health** (`export.xml`: 
 <img src="docs/android.png" alt="The notification to answer, the widget with the habits, and the settings with automatic values and the lock" width="100%">
 
 - **A widget on the home screen**: today's habits and how you are, one tap each.
-- **A reminder you can answer on the spot**: how you are, then one habit at a time or all of them at once, or put it off by an hour. It stays silent on days you have already filled in.
+- **A reminder you can answer on the spot**: how you are, then one habit at a time or all of them at once, or put it off by an hour. It stays silent on days you have already filled in, and the day after it asks about what you left empty.
 - **Automatic values**: sleep, steps and resting heart rate from Health Connect, and the time in the apps you choose. They never replace what you typed.
 - **A lock**, if you want: the app opens with your fingerprint, your face or the PIN of the phone.
 - **New versions** announce themselves, and install from inside the app.

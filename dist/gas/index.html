@@ -5500,6 +5500,9 @@ globalThis.TRACKER_SYNC = true;
     'Remind me every day': 'Ricordamelo ogni giorno',
     'Only if mood or habits are still missing for today': 'Solo se mancano ancora umore o abitudini di oggi',
     'You can answer in the notification, without opening the app': 'Puoi rispondere dalla notifica, senza aprire l’app',
+    'Ask about yesterday too': 'Chiedimi anche di ieri',
+    'The day after, only if something was left empty. If you log nothing for two days, it does not insist': 'Il giorno dopo, solo se è rimasto vuoto qualcosa. Se non segni niente per due giorni, non insiste',
+    'Time of the question about yesterday': 'Ora della domanda su ieri',
     'Android is blocking the notifications of this app: turn them on in the phone settings.': 'Android sta bloccando le notifiche di questa app: attivale nelle impostazioni del telefono.',
     'Filled in by itself': 'Si compila da solo',
     'Steps': 'Passi',
@@ -14590,6 +14593,7 @@ globalThis.TRACKER_SYNC = true;
     // Changed in the settings of the phone, or in those of the app: the other devices follow.
     if (prefs.language || shared().language) share('language', prefs.language || 'auto');
     if (info.reminder) share('reminder', (info.reminder.on ? 'on ' : 'off ') + info.reminder.time);
+    if (info.yesterday) share('yesterday', (info.yesterday.on ? 'on ' : 'off ') + info.yesterday.time);
   }
 
   /* ================= SETTINGS THAT FOLLOW THE USER ================= */
@@ -14671,8 +14675,11 @@ globalThis.TRACKER_SYNC = true;
       prefs.pulse = mergedPulse;
       if (JSON.stringify(mergedPulse) !== JSON.stringify(value)) share('pulse', mergedPulse);
     } else if (name === 'reminder') {
-      var parts = /^(on|off) (\d\d:\d\d)$/.exec(value);
-      if (phone && parts) phone.setReminder(parts[1] === 'on', parts[2]);
+      var rings = readTime(value);
+      if (phone && rings) phone.setReminder(rings.on, rings.time);
+    } else if (name === 'yesterday') {
+      var asks = readTime(value);
+      if (phone && phone.setYesterday && asks) phone.setYesterday(asks.on, asks.time);
     } else if (name === 'extras') {
       useExtras(value || {});
     }
@@ -14967,9 +14974,43 @@ globalThis.TRACKER_SYNC = true;
     });
   }
 
+  /** What the phone can ask about a day: the habits only done or not done, those with a scale, and the answers so far. */
+  function askAbout(ymd) {
+    var asked = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) {
+      var wasThere = ymd === state.today || !h.created_at || Analytics.dayOf(new Date(h.created_at)) <= ymd || habitValue(h.item_id, ymd) !== 0;
+      return wasThere && isAsked(h, ymd);
+    });
+    var habits = asked.filter(function (h) { return !isScale(h); });
+    var idOf = function (h) { return h.item_id; };
+    var isAnswered = function (h) { return habitValue(h.item_id, ymd) !== 0; };
+    var mood = (state.coreMap[ymd] || {}).mood;
+    var done = habits.filter(isAnswered).map(idOf);
+    var values = {}; // for the widget
+    asked.filter(isAnswered).forEach(function (h) { values[h.item_id] = habitValue(h.item_id, ymd); });
+    if (Analytics.hasValue(mood)) {
+      done.push('mood');
+      values.mood = Number(mood);
+    }
+    return {
+      day: ymd, done: done, values: values, scales: asked.filter(isScale).map(idOf),
+      habits: habits.map(function (h) {
+        return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
+      })
+    };
+  }
+
+  /** Whether the mood was logged lately: if not, a day without it is not unfinished. */
+  function usesMood() {
+    for (var back = 0; back < 14; back++) {
+      if (Analytics.hasValue((state.coreMap[Analytics.addDays(state.today, -back)] || {}).mood)) return true;
+    }
+    return false;
+  }
+
   /**
    * The Android app skips the reminder only when mood and every active habit are already filled in; otherwise in the
-   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done.
+   * reminder it asks for what is still missing: the mood, then the habits that are only done or not done. The day after it
+   * asks about the day before, if that was left unfinished (see isUnfinished in Today.java).
    */
   function tellLogged() {
     if (!phone || !isStarted || state.demo || state.picker) return;
@@ -14977,17 +15018,24 @@ globalThis.TRACKER_SYNC = true;
     if (logged !== lastLogged) phone.logged(logged);
     lastLogged = logged;
     if (!phone.ask) return;
-    var habits = Analytics.getFilteredItems(state.configItems, { block: 'habits', includeHidden: false, includeChildren: false }).filter(function (h) { return !isScale(h) && isAsked(h, state.today); });
-    var done = habits.filter(function (h) { return habitValue(h.item_id, state.today) !== 0; }).map(function (h) { return h.item_id; });
-    if (Analytics.hasValue((state.coreMap[state.today] || {}).mood)) done.push('mood');
-    var values = {}; // for the widget
-    done.forEach(function (id) { values[id] = id === 'mood' ? Number(state.coreMap[state.today].mood) : habitValue(id, state.today); });
-    var ask = JSON.stringify({ day: state.today, dayEnd: Analytics.getDayEnd(), done: done, values: values, habits: habits.map(function (h) {
-      return Object.assign({ id: h.item_id, name: h.name }, Analytics.isAvoid(h) ? { avoid: true } : {}, Analytics.hasRestDays(h) ? { rests: true } : {});
-    }) });
+    var yesterday = Analytics.addDays(state.today, -1);
+    var ask = JSON.stringify(Object.assign(askAbout(state.today), {
+      dayEnd: Analytics.getDayEnd(), before: askAbout(yesterday), usesMood: usesMood(), leave: prefs.yesterdayDismissed || '',
+      logged: [state.today, yesterday, Analytics.addDays(yesterday, -1)].filter(function (d) { return Analytics.isCheckinDay(d, state.coreMap, state.logMap); })
+    }));
     if (ask === lastAsk) return;
     lastAsk = ask;
     phone.ask(ask);
+  }
+
+  /** Opened from the question about yesterday: that is the day to show. */
+  function openAskedDay() {
+    var day = phone && phone.openDay ? phone.openDay() : '';
+    if (!Analytics.parseYMD(day) || day >= state.today || state.picker || state.demo || state.modalItem) return;
+    state.activeTab = 'today';
+    state.selectedDate = day;
+    state.weekAnchorDate = state.today;
+    keepDraft(render);
   }
 
   /** The answers given in the reminder. The app keeps them until they are among the days. */
@@ -18462,13 +18510,19 @@ globalThis.TRACKER_SYNC = true;
 
   function renderReminder(info) {
     var r = info.reminder || {};
+    var y = info.yesterday;
     return (
       '<label class="setting-row"><span><strong>' + tr('Remind me every day') + '</strong>' +
       '<small>' + tr('Only if mood or habits are still missing for today') + (phone && phone.ask ? '. ' + tr('You can answer in the notification, without opening the app') : '') + '</small></span>' +
       '<input type="checkbox" class="switch" role="switch" id="pref-reminder"' + (r.on ? ' checked' : '') + ' /></label>' +
       '<label class="setting-row"><strong>' + tr('Time') + '</strong>' +
       '<input type="time" class="text-input" id="pref-reminder-time" value="' + esc(r.time || '21:30') + '" /></label>' +
-      (r.on && r.blocked ? '<div class="setting-warn">' + tr('Android is blocking the notifications of this app: turn them on in the phone settings.') + '</div>' : '')
+      (y ? '<label class="setting-row"><span><strong>' + tr('Ask about yesterday too') + '</strong>' +
+        '<small>' + tr('The day after, only if something was left empty. If you log nothing for two days, it does not insist') + '</small></span>' +
+        '<input type="checkbox" class="switch" role="switch" id="pref-yesterday"' + (y.on ? ' checked' : '') + ' /></label>' : '') +
+      (y && y.on ? '<label class="setting-row"><strong>' + tr('Time of the question about yesterday') + '</strong>' +
+        '<input type="time" class="text-input" id="pref-yesterday-time" value="' + esc(y.time || '10:00') + '" /></label>' : '') +
+      ((r.on || (y && y.on)) && r.blocked ? '<div class="setting-warn">' + tr('Android is blocking the notifications of this app: turn them on in the phone settings.') + '</div>' : '')
     );
   }
 
@@ -18486,6 +18540,17 @@ globalThis.TRACKER_SYNC = true;
   function setReminder(on, time) {
     if (phone) phone.setReminder(on, time);
     share('reminder', (on ? 'on ' : 'off ') + time);
+  }
+
+  function setYesterday(on, time) {
+    if (phone && phone.setYesterday) phone.setYesterday(on, time);
+    share('yesterday', (on ? 'on ' : 'off ') + time);
+  }
+
+  /** 'on 21:30', as the devices tell it to each other, or null. */
+  function readTime(value) {
+    var parts = /^(on|off) (\d\d:\d\d)$/.exec(value || '');
+    return parts && { on: parts[1] === 'on', time: parts[2] };
   }
 
   /** The habits on the home screen of the phone, to tick without opening the app. */
@@ -18534,10 +18599,10 @@ globalThis.TRACKER_SYNC = true;
 
       (phone && phone.update ? settingRow(tr('Version {version}', { version: root.TRACKER_VERSION || '' }), updateText(), renderUpdateButton()) + renderUpdateNotice(info) : ''));
 
-    var reminderThere = /^(on|off) (\d\d:\d\d)$/.exec(shared().reminder || '');
+    var reminderThere = readTime(shared().reminder);
     var reminder = !phone && cloudIsOn() && !state.demo && reminderThere
       ? settingsCard(tr('Reminder'), '<div class="card-subtitle">' + tr('It rings on the phone.') + '</div>' +
-        renderReminder({ reminder: { on: reminderThere[1] === 'on', time: reminderThere[2] } }))
+        renderReminder({ reminder: reminderThere, yesterday: readTime(shared().yesterday) }))
       : phone
       ? settingsCard(tr('Reminder'), renderReminder(info) + renderWidgetRow(info))
       : state.mode === 'gas'
@@ -18546,7 +18611,7 @@ globalThis.TRACKER_SYNC = true;
         (isAndroid ? '<a class="btn btn-primary" target="_top" href="intent://settings#Intent;scheme=habittracker;package=io.github.habittracker;end">' + tr('Open the app settings') + '</a>' : ''))
       : '';
     // When the phone already rings, a second one would be too many.
-    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere[1] === 'on')) reminder += renderCalendarReminder();
+    if (!phone && state.mode === 'local' && !state.demo && !(cloudIsOn() && reminderThere && reminderThere.on)) reminder += renderCalendarReminder();
 
     var sync = state.demo ? '' : settingsCard(tr('Phone and computer'), state.mode === 'gas'
       ? '<div class="card-subtitle">' + tr('Your days are in your own Google Sheet: open the same address on the phone and on the computer to see the same data.') + '</div>'
@@ -21825,6 +21890,10 @@ globalThis.TRACKER_SYNC = true;
         var ringsAt = document.getElementById('pref-reminder-time').value || '21:30';
         setReminder(rings, ringsAt);
         render();
+      } else if (id === 'pref-yesterday' || id === 'pref-yesterday-time') {
+        var asksAt = document.getElementById('pref-yesterday-time'); // there only while it is on
+        setYesterday(document.getElementById('pref-yesterday').checked, (asksAt && asksAt.value) || (readTime(shared().yesterday) || {}).time || '10:00');
+        render();
       } else if (id === 'lock-show') {
         ['lock-password', 'lock-again'].forEach(function (name) {
           var field = document.getElementById(name);
@@ -22467,6 +22536,7 @@ globalThis.TRACKER_SYNC = true;
       if (phone) {
         takeAnswers();
         takeFromPhone();
+        openAskedDay();
         tellLogged();
       } else {
         returnToPlace();
@@ -22498,6 +22568,7 @@ globalThis.TRACKER_SYNC = true;
         applyTheme(prefs.theme);
         if (I18n.language() !== before) localizeItems(state.configItems.concat(state.picker ? state.picker.items : []));
         takeAnswers();
+        openAskedDay();
         takeFromPhone();
         lookForUpdate();
         maybeSendUsagePing();

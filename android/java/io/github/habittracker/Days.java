@@ -34,4 +34,16 @@ final class Days {
     static LocalDate asked(LocalDate rang, LocalTime time, int end) {
         return time.getHour() < end ? rang.minusDays(1) : rang;
     }
+
+    /**
+     * Whether the question about yesterday should have come today and did not, because the phone was off.
+     *
+     * @param shown   the last date it came, or "" if it never did: then nothing was missed
+     * @param evening the time of the reminder of today, or null. Once that has come, yesterday is not brought up any more
+     */
+    static boolean missedYesterday(LocalDateTime now, LocalTime time, String shown, LocalTime evening) {
+        LocalTime clock = now.toLocalTime();
+        if (shown.isEmpty() || shown.equals(now.toLocalDate().toString()) || clock.isBefore(time)) return false;
+        return evening == null || evening.isBefore(time) || clock.isBefore(evening);
+    }
 }

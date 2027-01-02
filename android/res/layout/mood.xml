@@ -10,7 +10,6 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/mood_1"
         android:padding="2dp"
         android:src="@drawable/mood_1" />
     <ImageView
@@ -19,7 +18,6 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/mood_2"
         android:padding="2dp"
         android:src="@drawable/mood_2" />
     <ImageView
@@ -28,7 +26,6 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/mood_3"
         android:padding="2dp"
         android:src="@drawable/mood_3" />
     <ImageView
@@ -37,7 +34,6 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/mood_4"
         android:padding="2dp"
         android:src="@drawable/mood_4" />
     <ImageView
@@ -46,7 +42,6 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/mood_5"
         android:padding="2dp"
         android:src="@drawable/mood_5" />
 </LinearLayout>
